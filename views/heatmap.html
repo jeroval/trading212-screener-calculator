@@ -1,0 +1,28 @@
+<section class="view" id="heatmap">
+ <article class="panel">
+  <div class="head">
+   <div>
+    <h2>
+     Heatmap par ligne
+    </h2>
+    <p>
+     Performance réalisée mensuelle de chaque instrument
+    </p>
+   </div>
+   <select id="heatMetric"><option value="pct">Rendement (%)</option><option value="eur">Résultat (€)</option></select>
+  </div>
+  <div class="filters heat-filters">
+   <span id="heatSummary">—</span>
+   <label>Positions <select id="heatStatus"><option value="open">Ouvertes</option><option value="period">Actives sur la période</option><option value="closed">Clôturées sur la période</option><option value="all">Toutes les lignes</option></select></label>
+   <label>Capital minimum <span class="input-suffix"><input id="heatMinCapital" min="0" step="100" type="number" value="0"/><i>€</i></span></label>
+   <label>Lignes <select id="heatLimit"><option value="30">30</option><option value="50">50</option><option value="100">100</option><option value="all">Toutes</option></select></label>
+  </div>
+  <div class="scroll">
+   <table class="heat" id="heatTable">
+   </table>
+  </div>
+ </article>
+ <aside>
+  Les positions ouvertes sont affichées par défaut et triées selon leur coût restant. Pour les positions clôturées, le capital historique correspond au coût estimé des titres achetés et vendus. Une position clôturée n’apparaît dans le filtre de période que si elle a eu une activité sur cette période. Un tiret indique que l’export ne contient pas de base de rendement fiable.
+ </aside>
+</section>

@@ -1,0 +1,210 @@
+<section class="view" id="tax">
+ <div class="tax-config">
+  <label>
+   Année des revenus
+   <select id="taxYear">
+   </select>
+  </label>
+  <label>
+   Type de compte
+   <select id="accountType">
+    <option value="cto">
+     Compte-titres ordinaire
+    </option>
+    <option value="pea">
+     PEA / PEA-PME
+    </option>
+    <option value="unknown">
+     À déterminer
+    </option>
+   </select>
+  </label>
+  <label>
+   Régime envisagé
+   <select id="taxRegime">
+    <option value="pfu">
+     PFU / taux forfaitaire
+    </option>
+    <option value="scale">
+     Barème progressif
+    </option>
+   </select>
+  </label>
+  <label>
+   Moins-values antérieures
+   <input id="priorLosses" min="0" step="0.01" type="number" value="0"/>
+  </label>
+  <label>
+   Crédit étranger retenu
+   <input id="eligibleCredit" min="0" step="0.01" type="number" value="0"/>
+  </label>
+  <button id="exportTax">
+   Exporter la matrice CSV
+  </button>
+ </div>
+ <div class="tax-warning" id="taxWarning">
+ </div>
+ <section class="realized-cards">
+  <article>
+   <small>
+    Dividendes bruts estimés
+   </small>
+   <strong id="taxDivGross">
+    —
+   </strong>
+   <span>
+    Net + retenue étrangère
+   </span>
+  </article>
+  <article>
+   <small>
+    Intérêts encaissés
+   </small>
+   <strong id="taxInterest">
+    —
+   </strong>
+   <span>
+    Intérêts espèces et prêt de titres
+   </span>
+  </article>
+  <article>
+   <small>
+    Plus-values brutes
+   </small>
+   <strong id="taxGains">
+    —
+   </strong>
+   <span>
+    Somme des ventes positives
+   </span>
+  </article>
+  <article>
+   <small>
+    Moins-values de l’année
+   </small>
+   <strong id="taxLosses">
+    —
+   </strong>
+   <span>
+    Somme des ventes négatives
+   </span>
+  </article>
+  <article>
+   <small>
+    Résultat après compensation
+   </small>
+   <strong id="taxNetCapital">
+    —
+   </strong>
+   <span>
+    Avant moins-values antérieures
+   </span>
+  </article>
+  <article>
+   <small>
+    Base après reports
+   </small>
+   <strong id="taxAfterLosses">
+    —
+   </strong>
+   <span>
+    Après saisie des pertes antérieures
+   </span>
+  </article>
+ </section>
+ <div class="grid tax-grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Matrice préparatoire de déclaration
+     </h2>
+     <p>
+      Suggestions de report à vérifier avec les formulaires officiels
+     </p>
+    </div>
+   </div>
+   <div class="scroll">
+    <table class="data tax-matrix">
+     <thead>
+      <tr>
+       <th>
+        Formulaire
+       </th>
+       <th>
+        Case / ligne
+       </th>
+       <th>
+        Nature
+       </th>
+       <th>
+        Montant suggéré
+       </th>
+       <th>
+        Fiabilité
+       </th>
+       <th>
+        Contrôle requis
+       </th>
+      </tr>
+     </thead>
+     <tbody id="taxMatrix">
+     </tbody>
+    </table>
+   </div>
+  </article>
+  <article class="panel">
+   <h2>
+    Checklist déclarative
+   </h2>
+   <div id="taxChecklist">
+   </div>
+  </article>
+ </div>
+ <article class="panel" style="margin-top:14px">
+  <div class="head">
+   <div>
+    <h2>
+     Détail préparatoire des cessions
+    </h2>
+    <p>
+     Prix de cession, coût estimé et résultat fourni par Trading 212
+    </p>
+   </div>
+   <button id="exportSales">
+    Exporter les cessions CSV
+   </button>
+  </div>
+  <div class="scroll mobile-long-table">
+   <table class="data">
+    <thead>
+     <tr>
+      <th>
+       Date
+      </th>
+      <th>
+       Instrument
+      </th>
+      <th>
+       Prix de cession
+      </th>
+      <th>
+       Coût estimé
+      </th>
+      <th>
+       Plus-value
+      </th>
+      <th>
+       Moins-value
+      </th>
+     </tr>
+    </thead>
+    <tbody id="taxSales">
+    </tbody>
+   </table>
+  </div>
+ </article>
+ <aside>
+  Cette vue n’est ni un IFU officiel ni un conseil fiscal. Elle prépare les montants détectables dans le CSV. Les règles de prix de revient, conventions fiscales, crédits d’impôt, reports antérieurs, opérations sur titres et enveloppes fiscales doivent être validés avant déclaration.
+ </aside>
+</section>

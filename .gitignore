@@ -1,0 +1,34 @@
+# Données financières personnelles
+data/*.csv
+!data/sample.csv
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# VS Code : conserver les configurations partagées uniquement
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# Outils JavaScript éventuels
+node_modules/
+dist/
+coverage/
+*.log
+
+# Python et serveurs locaux
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Variables locales et secrets
+.env
+.env.*
+!.env.example

@@ -1,0 +1,223 @@
+<section class="view" id="projections">
+ <div class="projection-layout">
+  <aside class="panel projection-settings">
+   <div class="head">
+    <div>
+     <h2>
+      Hypothèses
+     </h2>
+     <p>
+      Modifiez les paramètres pour simuler votre trajectoire.
+     </p>
+    </div>
+    <button id="projectionReset">
+     Valeurs du portefeuille
+    </button>
+   </div>
+   <label>
+    Capital initial (€)
+    <input id="projectionInitial" min="0" step="100" type="number"/>
+   </label>
+   <label>
+    Versement mensuel (€)
+    <input id="projectionMonthly" min="0" step="10" type="number"/>
+   </label>
+   <label>
+    Horizon
+    <span>
+     <b id="projectionYearsLabel">
+      20
+     </b>
+     ans
+    </span>
+    <input id="projectionYears" max="50" min="1" step="1" type="range" value="20"/>
+   </label>
+   <div class="scenario-inputs">
+    <label>
+     Prudent (%)
+     <input id="returnLow" step="0.1" type="number" value="3"/>
+    </label>
+    <label>
+     Central (%)
+     <input id="returnBase" step="0.1" type="number" value="7"/>
+    </label>
+    <label>
+     Dynamique (%)
+     <input id="returnHigh" step="0.1" type="number" value="10"/>
+    </label>
+   </div>
+   <label>
+    Frais annuels (%)
+    <input id="projectionFees" min="0" step="0.1" type="number" value="0.5"/>
+   </label>
+   <label>
+    Inflation annuelle (%)
+    <input id="projectionInflation" min="0" step="0.1" type="number" value="2"/>
+   </label>
+   <label>
+    Fiscalité estimée sur les gains (%)
+    <input id="projectionTax" min="0" step="0.1" type="number" value="30"/>
+   </label>
+   <label>
+    Capital cible (€)
+    <input id="projectionTarget" min="0" step="1000" type="number" value="500000"/>
+   </label>
+   <label>
+    Taux de retrait annuel (%)
+    <input id="withdrawalRate" min="0" step="0.1" type="number" value="4"/>
+   </label>
+  </aside>
+  <div>
+   <section class="realized-cards projection-cards">
+    <article>
+     <small>
+      Capital final net
+     </small>
+     <strong id="projectionFinal">
+      —
+     </strong>
+     <span>
+      Scénario central après fiscalité
+     </span>
+    </article>
+    <article>
+     <small>
+      Valeur réelle
+     </small>
+     <strong id="projectionReal">
+      —
+     </strong>
+     <span>
+      Corrigée de l’inflation
+     </span>
+    </article>
+    <article>
+     <small>
+      Versements cumulés
+     </small>
+     <strong id="projectionContrib">
+      —
+     </strong>
+     <span>
+      Capital initial inclus
+     </span>
+    </article>
+    <article>
+     <small>
+      Gains bruts
+     </small>
+     <strong id="projectionGains">
+      —
+     </strong>
+     <span>
+      Avant fiscalité estimée
+     </span>
+    </article>
+    <article>
+     <small>
+      Revenu passif mensuel
+     </small>
+     <strong id="projectionIncome">
+      —
+     </strong>
+     <span id="withdrawalLabel">
+      Selon le taux de retrait
+     </span>
+    </article>
+    <article>
+     <small>
+      Objectif atteint
+     </small>
+     <strong id="projectionGoal">
+      —
+     </strong>
+     <span id="projectionGoalDetail">
+      Capital cible
+     </span>
+    </article>
+   </section>
+   <article class="panel" style="margin-top:14px">
+    <div class="head">
+     <div>
+      <h2>
+       Projection du patrimoine
+      </h2>
+      <p>
+       Scénarios prudent, central et dynamique
+      </p>
+     </div>
+     <div class="projection-legend">
+      <span class="low">
+       ● Prudent
+      </span>
+      <span class="base">
+       ● Central
+      </span>
+      <span class="high">
+       ● Dynamique
+      </span>
+     </div>
+    </div>
+    <svg class="large" id="projectionChart">
+    </svg>
+   </article>
+  </div>
+ </div>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Tableau annuel
+     </h2>
+     <p>
+      Décomposition du scénario central
+     </p>
+    </div>
+   </div>
+   <div class="scroll">
+    <table class="data">
+     <thead>
+      <tr>
+       <th>
+        Année
+       </th>
+       <th>
+        Capital brut
+       </th>
+       <th>
+        Versements cumulés
+       </th>
+       <th>
+        Gains cumulés
+       </th>
+       <th>
+        Capital net estimé
+       </th>
+       <th>
+        Valeur réelle
+       </th>
+      </tr>
+     </thead>
+     <tbody id="projectionRows">
+     </tbody>
+    </table>
+   </div>
+  </article>
+  <article class="panel">
+   <h2>
+    Matrice de sensibilité
+   </h2>
+   <p>
+    Capital net selon le rendement et l’horizon
+   </p>
+   <div class="scroll">
+    <table class="heat sensitivity" id="sensitivityTable">
+    </table>
+   </div>
+  </article>
+ </div>
+ <aside>
+  Ces projections sont purement illustratives : rendement régulier, versements mensuels constants et fiscalité appliquée uniquement aux gains finaux. Elles ne constituent ni une promesse de rendement ni un conseil d’investissement.
+ </aside>
+</section>

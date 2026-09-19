@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Portfolio Studio: ouvrir dans Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8000/#summary",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Portfolio Studio: serveur local"
+    },
+    {
+      "name": "Portfolio Studio: ouvrir dans Edge",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:8000/#summary",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Portfolio Studio: serveur local"
+    }
+  ]
+}

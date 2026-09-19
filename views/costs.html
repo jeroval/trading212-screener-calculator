@@ -1,0 +1,162 @@
+<section class="view" id="costs">
+ <section class="realized-cards">
+  <article>
+   <small>
+    Coûts explicites
+   </small>
+   <strong id="allCosts">
+    —
+   </strong>
+   <span id="costPeriod">
+    —
+   </span>
+  </article>
+  <article>
+   <small>
+    Conversion
+   </small>
+   <strong id="fxCosts">
+    —
+   </strong>
+   <span id="fxOperations">
+    —
+   </span>
+  </article>
+  <article>
+   <small>
+    Retenues étrangères
+   </small>
+   <strong id="withholdingCosts">
+    —
+   </strong>
+   <span>
+    Converties en EUR
+   </span>
+  </article>
+  <article>
+   <small>
+    Taxes de transaction
+   </small>
+   <strong id="transactionTaxes">
+    —
+   </strong>
+   <span>
+    France et Royaume-Uni
+   </span>
+  </article>
+  <article>
+   <small>
+    Taux de coût
+   </small>
+   <strong id="totalCostRate">
+    —
+   </strong>
+   <span>
+    Coûts ÷ volume négocié
+   </span>
+  </article>
+  <article>
+   <small>
+    Spread
+   </small>
+   <strong>
+    Non disponible
+   </strong>
+   <span>
+    Bid/ask absent du CSV
+   </span>
+  </article>
+ </section>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Évolution mensuelle des coûts
+     </h2>
+     <p>
+      Frais de conversion, retenues, taxes et autres coûts
+     </p>
+    </div>
+    <select id="costMetric">
+     <option value="all">
+      Tous les coûts
+     </option>
+     <option value="fx">
+      Conversion
+     </option>
+     <option value="withholding">
+      Retenues
+     </option>
+     <option value="taxes">
+      Taxes de transaction
+     </option>
+     <option value="other">
+      Carte et frais de dépôt
+     </option>
+    </select>
+   </div>
+   <svg id="costChart">
+   </svg>
+  </article>
+  <article class="panel">
+   <h2>
+    Impact par type
+   </h2>
+   <p>
+    Montants convertis en euros
+   </p>
+   <div id="costTypes">
+   </div>
+  </article>
+ </div>
+ <article class="panel" style="margin-top:14px">
+  <div class="head">
+   <div>
+    <h2>
+     Analyse par devise
+    </h2>
+    <p>
+     Volumes et taux de change observés dans les opérations
+    </p>
+   </div>
+  </div>
+  <div class="scroll">
+   <table class="data">
+    <thead>
+     <tr>
+      <th>
+       Devise
+      </th>
+      <th>
+       Opérations
+      </th>
+      <th>
+       Achats
+      </th>
+      <th>
+       Ventes
+      </th>
+      <th>
+       Taux moyen
+      </th>
+      <th>
+       Minimum
+      </th>
+      <th>
+       Maximum
+      </th>
+      <th>
+       Frais de change
+      </th>
+     </tr>
+    </thead>
+    <tbody id="currencyRows">
+    </tbody>
+   </table>
+  </div>
+ </article>
+ <aside>
+  Le spread et le slippage exigent un prix bid/ask ou un cours de référence horodaté au moment de l’ordre. Le CSV Trading 212 ne fournit que le prix exécuté.
+ </aside>
+</section>

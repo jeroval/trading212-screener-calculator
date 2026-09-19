@@ -1,0 +1,181 @@
+<section class="view" id="performance">
+ <p class="view-period">Période affichée : <b id="performancePeriod">—</b></p>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Performance mois par mois
+     </h2>
+     <p>
+      Survolez une barre pour le détail
+     </p>
+    </div>
+    <select id="perfMetric">
+     <option value="pct">
+      Performance (%)
+     </option>
+     <option value="eur">
+      Résultat (€)
+     </option>
+     <option value="income">
+      Revenus (€)
+     </option>
+     <option value="realized">
+      Plus-values (€)
+     </option>
+    </select>
+   </div>
+   <svg class="large" id="performanceChart">
+   </svg>
+  </article>
+  <article class="panel">
+   <h2>
+    Statistiques
+   </h2>
+   <div class="stats">
+    <div>
+     <small>
+      Meilleur mois
+     </small>
+     <strong id="best">
+      —
+     </strong>
+    </div>
+    <div>
+     <small>
+      Pire mois
+     </small>
+     <strong id="worst">
+      —
+     </strong>
+    </div>
+    <div>
+     <small>
+      Mois positifs
+     </small>
+     <strong id="wins">
+      —
+     </strong>
+    </div>
+    <div>
+     <small>
+      Profit factor
+     </small>
+     <strong id="factor">
+      —
+     </strong>
+    </div>
+   </div>
+  </article>
+ </div>
+ <section class="realized-cards">
+  <article>
+   <small>
+    Gain réalisé pondéré
+   </small>
+   <strong id="realizedPct">
+    —
+   </strong>
+   <span>
+    Résultat ÷ coût des titres vendus
+   </span>
+  </article>
+  <article>
+   <small>
+    Ventes gagnantes
+   </small>
+   <strong id="tradeWinRate">
+    —
+   </strong>
+   <span id="tradeCount">
+    —
+   </span>
+  </article>
+  <article>
+   <small>
+    Gain moyen
+   </small>
+   <strong id="avgWin">
+    —
+   </strong>
+   <span>
+    Par vente gagnante
+   </span>
+  </article>
+  <article>
+   <small>
+    Perte moyenne
+   </small>
+   <strong id="avgLoss">
+    —
+   </strong>
+   <span>
+    Par vente perdante
+   </span>
+  </article>
+  <article>
+   <small>
+    Ratio gain / perte
+   </small>
+   <strong id="payoff">
+    —
+   </strong>
+   <span>
+    Gain moyen ÷ perte moyenne
+   </span>
+  </article>
+  <article>
+   <small>
+    Espérance par vente
+   </small>
+   <strong id="expectancy">
+    —
+   </strong>
+   <span>
+    Résultat moyen observé
+   </span>
+  </article>
+ </section>
+ <div class="grid">
+  <article class="panel wide">
+   <h2>
+    Attribution des gains réalisés
+   </h2>
+   <p>
+    Contribution de chaque instrument au résultat des ventes
+   </p>
+   <div id="realizedAttribution">
+   </div>
+  </article>
+  <article class="panel">
+   <h2>
+    Extrêmes
+   </h2>
+   <p>
+    Meilleure et moins bonne vente individuelle
+   </p>
+   <div class="stats">
+    <div>
+     <small>
+      Meilleure vente
+     </small>
+     <strong id="bestTrade">
+      —
+     </strong>
+    </div>
+    <div>
+     <small>
+      Pire vente
+     </small>
+     <strong id="worstTrade">
+      —
+     </strong>
+    </div>
+   </div>
+  </article>
+ </div>
+ <aside>
+  Le gain réalisé pondéré est fondé sur les ventes présentes dans l’export. Le rendement mensuel reste une estimation : résultat du mois ÷ coût moyen investi. Une performance TWR exacte nécessite la valeur de marché de chaque ligne en fin de mois.
+ </aside>
+</section>

@@ -1,0 +1,170 @@
+<section class="view" id="dividends">
+ <div class="taxbar">
+  <div>
+   <b>
+    Mode d’affichage
+   </b>
+   <div class="switch" id="taxMode">
+    <button data-tax="gross">
+     Brut estimé
+    </button>
+    <button class="active" data-tax="net">
+     Net encaissé
+    </button>
+    <button data-tax="flat">
+     Après fiscalité simulée
+    </button>
+   </div>
+  </div>
+  <label>
+   Taux fiscal simulé
+   <input id="taxRate" max="100" min="0" step="0.1" type="number" value="30"/>
+   %
+  </label>
+ </div>
+ <section class="realized-cards">
+  <article>
+   <small id="dividendModeLabel">
+    Dividendes nets
+   </small>
+   <strong id="dividendTotal">
+    —
+   </strong>
+   <span id="dividendCount">
+    —
+   </span>
+  </article>
+  <article>
+   <small>
+    Brut estimé
+   </small>
+   <strong id="dividendGross">
+    —
+   </strong>
+   <span>
+    Net + retenues étrangères
+   </span>
+  </article>
+  <article>
+   <small>
+    Retenues étrangères
+   </small>
+   <strong id="dividendTax">
+    —
+   </strong>
+   <span id="withholdingRate">
+    —
+   </span>
+  </article>
+  <article>
+   <small>
+    Rendement sur coût
+   </small>
+   <strong id="yieldOnCost">
+    —
+   </strong>
+   <span>
+    Dividendes nets ÷ coût ouvert
+   </span>
+  </article>
+  <article>
+   <small>
+    Moyenne mensuelle
+   </small>
+   <strong id="monthlyDividendAvg">
+    —
+   </strong>
+   <span>
+    Sur la période visible
+   </span>
+  </article>
+  <article>
+   <small>
+    Payeurs
+   </small>
+   <strong id="payerCount">
+    —
+   </strong>
+   <span>
+    Instruments distincts
+   </span>
+  </article>
+ </section>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Calendrier des dividendes perçus
+     </h2>
+     <p>
+      Montants mensuels selon le mode fiscal sélectionné
+     </p>
+    </div>
+   </div>
+   <svg id="dividendChart">
+   </svg>
+  </article>
+  <article class="panel">
+   <h2>
+    Principaux payeurs
+   </h2>
+   <p>
+    Contribution aux dividendes perçus
+   </p>
+   <div id="dividendPayers">
+   </div>
+  </article>
+ </div>
+ <article class="panel" style="margin-top:14px">
+  <div class="head">
+   <div>
+    <h2>
+     Historique des paiements
+    </h2>
+    <p>
+     Date de paiement, montant brut estimé, retenue et net reçu
+    </p>
+   </div>
+   <select id="dividendTicker">
+    <option value="all">
+     Tous les instruments
+    </option>
+   </select>
+  </div>
+  <div class="scroll">
+   <table class="data">
+    <thead>
+     <tr>
+      <th>
+       Date
+      </th>
+      <th>
+       Instrument
+      </th>
+      <th>
+       Société
+      </th>
+      <th>
+       Brut estimé
+      </th>
+      <th>
+       Retenue
+      </th>
+      <th>
+       Net encaissé
+      </th>
+      <th>
+       Après simulation
+      </th>
+     </tr>
+    </thead>
+    <tbody id="dividendRows">
+    </tbody>
+   </table>
+  </div>
+ </article>
+ <aside>
+  Simulation indicative uniquement. Le taux est modifiable ; le calcul réel dépend du compte utilisé, de votre résidence fiscale, des conventions internationales, des crédits d’impôt et de l’option fiscale retenue.
+ </aside>
+</section>

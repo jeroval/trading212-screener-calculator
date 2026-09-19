@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Portfolio Studio: générer les vues hors ligne",
+      "type": "process",
+      "command": "python3",
+      "args": ["scripts/build-views.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Portfolio Studio: serveur local",
+      "type": "process",
+      "command": "python3",
+      "args": ["-u", "scripts/trading212_connector.py", "--no-open", "--port", "8000"],
+      "dependsOn": "Portfolio Studio: générer les vues hors ligne",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "portfolio-studio",
+        "pattern": {
+          "regexp": "^(.*)$",
+          "message": 1
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": "Portfolio Studio connecté.*"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "silent",
+        "clear": true
+      }
+    }
+  ]
+}

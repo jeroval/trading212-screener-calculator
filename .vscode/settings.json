@@ -1,0 +1,14 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "html.format.wrapLineLength": 110,
+  "javascript.format.semicolons": "insert",
+  "liveServer.settings.port": 8000,
+  "liveServer.settings.root": "/",
+  "workbench.colorCustomizations": {
+    "activityBar.activeBorder": "#6ea2ff",
+    "statusBar.background": "#121b2c"
+  }
+}

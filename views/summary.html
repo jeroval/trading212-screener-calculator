@@ -1,0 +1,146 @@
+<section class="view active" id="summary">
+ <p class="view-period">Période des graphiques : <b id="summaryPeriod">—</b></p>
+ <article class="panel live-portfolio" id="livePortfolio" hidden>
+  <div class="head"><div><h2>Portefeuille actuel · API Trading 212</h2><p id="liveSyncDate">Instantané connecté</p></div><span class="badge">Temps réel différé</span></div>
+  <section class="realized-cards live-cards">
+   <article><small>Valeur totale</small><strong id="liveTotalValue">—</strong><span>Investissements + trésorerie</span></article>
+   <article><small>Valeur des positions</small><strong id="liveCurrentValue">—</strong><span id="livePositionCount">—</span></article>
+   <article><small>Capital investi</small><strong id="liveTotalCost">—</strong><span>Prix de revient API</span></article>
+   <article><small>Résultat latent</small><strong id="liveUnrealized">—</strong><span id="liveUnrealizedPct">—</span></article>
+   <article><small>Trésorerie disponible</small><strong id="liveCash">—</strong><span id="liveCurrency">—</span></article>
+  </section>
+  <div class="scroll"><table class="data live-table"><thead><tr><th>Position</th><th>Quantité</th><th>Prix moyen</th><th>Cours actuel</th><th>Coût</th><th>Valeur actuelle</th><th>Latent</th><th>Latent (%)</th></tr></thead><tbody id="livePositionRows"></tbody></table></div>
+ </article>
+ <section class="cards">
+ <article>
+  <small>
+   Capital ajusté
+  </small>
+  <strong id="capital">
+   —
+  </strong>
+  <span>
+   Flux externes nets + gains et revenus
+  </span>
+ </article>
+ <article>
+  <small>
+   Performance totale
+  </small>
+  <strong id="return">
+   —
+  </strong>
+  <span id="returnEur">
+   —
+  </span>
+ </article>
+ <article>
+  <small>
+   Résultat réalisé
+  </small>
+  <strong id="realized">
+   —
+  </strong>
+  <span>
+   Ventes clôturées
+  </span>
+ </article>
+ <article>
+  <small>
+   Revenus
+  </small>
+  <strong id="income">
+   —
+  </strong>
+  <span>
+   Dividendes et intérêts
+  </span>
+ </article>
+ <article>
+  <small>
+   Volatilité annualisée
+  </small>
+  <strong id="volatility">
+   —
+  </strong>
+  <span id="drawdown">
+   Drawdown : —
+  </span>
+ </article>
+ </section>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Croissance du capital
+     </h2>
+     <p>
+      Capital apporté et résultat réalisé cumulé
+     </p>
+    </div>
+    <select id="lineMetric">
+     <option value="capital">
+     Capital total
+     </option>
+     <option value="pnl">
+      Gains cumulés
+     </option>
+     <option value="contrib">
+      Flux externes nets
+     </option>
+    </select>
+   </div>
+   <svg id="capitalChart">
+   </svg>
+  </article>
+  <article class="panel">
+   <h2>
+    Répartition actuelle
+   </h2>
+   <p>
+    Positions ouvertes au coût restant
+   </p>
+   <div class="allocation">
+    <div data-total="—" id="donut">
+    </div>
+    <div id="alloc">
+    </div>
+   </div>
+  </article>
+ </div>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head">
+    <div>
+     <h2>
+      Performance mensuelle
+     </h2>
+     <p>
+      Résultat mensuel rapporté au capital moyen
+     </p>
+    </div>
+    <div class="switch">
+     <button class="active" data-unit="pct">
+      %
+     </button>
+     <button data-unit="eur">
+      €
+     </button>
+    </div>
+   </div>
+   <svg id="monthChart">
+   </svg>
+  </article>
+  <article class="panel">
+   <h2>
+    Meilleures lignes
+   </h2>
+   <p>
+    Résultats réalisés et revenus
+   </p>
+   <div id="top">
+   </div>
+  </article>
+ </div>
+</section>

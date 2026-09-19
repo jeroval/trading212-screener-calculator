@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Portfolio Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand"><span class="brand-mark">P</span><div><strong>Portfolio Studio</strong><small>Trading 212 Analytics</small></div></div>
+      <p class="menu-label">Vue globale</p>
+      <nav class="tool-nav">
+        <button class="tab" data-view="data"><span>＋</span>Données & imports</button>
+        <button class="tab active" data-view="summary"><span>◫</span>Synthèse</button>
+        <button class="tab" data-view="performance"><span>↗</span>Performance</button>
+        <button class="tab" data-view="positions"><span>≡</span>Positions</button>
+        <button class="tab" data-view="heatmap"><span>▦</span>Heatmap</button>
+      </nav>
+      <p class="menu-label">Analyse</p>
+      <nav class="tool-nav">
+        <button class="tab" data-view="activity"><span>◎</span>Activité</button>
+        <button class="tab" data-view="costs"><span>€</span>Frais & change</button>
+        <button class="tab" data-view="dividends"><span>↓</span>Dividendes</button>
+      </nav>
+      <p class="menu-label">Outils</p>
+      <nav class="tool-nav">
+        <button class="tab" data-view="projections"><span>⌁</span>Projections</button>
+        <button class="tab" data-view="tax"><span>§</span>Fiscalité française</button>
+      </nav>
+      <div class="privacy-note">Calculs locaux<br><span>Aucune donnée envoyée</span></div>
+    </aside>
+
+    <main class="workspace">
+      <header class="workspace-header">
+        <div><h1 id="pageTitle">Synthèse</h1><p id="subtitle">Analyse locale de votre export Trading 212</p></div>
+        <div class="actions">
+          <button id="openWindow" title="Ouvrir cet outil dans une nouvelle fenêtre">Nouvelle fenêtre</button>
+          <button id="privacyToggle" class="privacy-toggle" type="button" aria-pressed="false" aria-label="Masquer les montants" title="Masquer les montants en euros"><span class="eye-icon" aria-hidden="true"></span></button>
+          <button id="print">Exporter</button>
+          <label class="import">Importer CSV<input id="file" type="file" accept=".csv,text/csv" multiple></label>
+        </div>
+      </header>
+      <div class="toolbar">
+        <div id="periods"><button data-range="3">3M</button><button data-range="6">6M</button><button class="active" data-range="12">1A</button><button data-range="ytd">YTD</button><button data-range="max">MAX</button></div>
+        <div class="chart-controls">
+          <span class="range-label" id="rangeLabel">—</span>
+          <span class="drag-hint">Glissez sur un graphique pour zoomer</span>
+          <button id="rangeBack" hidden title="Revenir à la plage précédente">↶ Retour</button>
+          <label>Intervalle <select id="chartInterval"><option value="month">Mensuel</option><option value="quarter">Trimestriel</option><option value="year">Annuel</option></select></label>
+          <div class="zoom">Zoom <input id="zoom" type="range" min="3" max="12" value="12"><button id="zin">+</button><button id="zout">−</button></div>
+        </div>
+      </div>
+      <div id="viewHost" aria-live="polite"><div class="loading">Chargement des outils…</div></div>
+      <footer>Les données restent dans votre navigateur. Les métriques réalisées n’incluent pas les plus-values latentes absentes de l’export.</footer>
+    </main>
+  </div>
+  <script src="views.bundle.js"></script>
+  <script src="shell.js"></script>
+</body>
+</html>
