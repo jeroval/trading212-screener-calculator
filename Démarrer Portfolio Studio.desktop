@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Démarrer Portfolio Studio
+GenericName=Analyse de portefeuille
+Comment=Démarrer le serveur local puis ouvrir Portfolio Studio
+Exec=/home/jeroval/Github/trading212-calculator/start-connected.sh --debug
+Path=/home/jeroval/Github/trading212-calculator
+Icon=office-chart-area
+Terminal=false
+Categories=Office;Finance;
+StartupNotify=true

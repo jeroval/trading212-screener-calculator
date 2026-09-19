@@ -27,6 +27,8 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+logs/
+cache/
 
 # Variables locales et secrets
 .env

@@ -13,6 +13,18 @@ const money = new Intl.NumberFormat('fr-FR', {
         year: '2-digit'
     }),
     C = ['#6ea2ff', '#35d39e', '#a88bff', '#f5b955', '#ff7892', '#55c9e8', '#a5d568', '#ee8e55'];
+const PRIORITY_PORTFOLIO = [
+    { targetWeight: 15, currency: 'EUR', isin: 'IE00BYVQ9F29', yahooTicker: 'NQSE.DE', name: 'iShares Nasdaq 100 UCITS ETF EUR Hedged Acc', category: 'Actions · croissance cyclique', sourceTickers: ['NQSE'] },
+    { targetWeight: 20, currency: 'EUR', isin: 'NL0011683594', yahooTicker: 'TDIV.AS', name: 'VanEck Morningstar Developed Markets Dividend Leaders UCITS ETF', category: 'Actions · défensif, value et qualité', sourceTickers: ['TDIV'] },
+    { targetWeight: 5, currency: 'USD', isin: 'IE00BM67HM91', yahooTicker: 'XDW0.L', name: 'Xtrackers MSCI World Energy UCITS ETF 1C', category: 'Actions · énergie', sourceTickers: ['XDW0'] },
+    { targetWeight: 5, currency: 'USD', isin: 'IE00BDFBTQ78', yahooTicker: 'GDIG.L', name: 'VanEck S&P Global Mining UCITS ETF A', category: 'Actions · métaux industriels', sourceTickers: ['GDIG', 'GIGB'] },
+    { targetWeight: 20, currency: 'USD', isin: 'IE00BGYWFS63', yahooTicker: 'VDTA.L', name: 'Vanguard USD Treasury Bond UCITS ETF Acc', category: 'Obligations · souveraines USA', sourceTickers: ['VDTA'] },
+    { targetWeight: 5, currency: 'EUR', isin: 'LU0290357176', yahooTicker: 'X57E.DE', name: 'Xtrackers Eurozone Government Bond 5-7 UCITS ETF 1C', category: 'Obligations · souveraines zone euro', sourceTickers: ['X57E'] },
+    { targetWeight: 9, currency: 'USD', isin: 'IE000JXFRNI0', yahooTicker: 'TI5A.AS', name: 'iShares USD TIPS 0-5 UCITS ETF USD Acc', category: 'Obligations · inflation USA', sourceTickers: ['TI5A'] },
+    { targetWeight: 6, currency: 'EUR', isin: 'LU1645380442', yahooTicker: 'CHSN.DE', name: 'UBS Core BBG Euro Inflation Linked Bond 1-10 UCITS ETF EUR Acc', category: 'Obligations · inflation zone euro', sourceTickers: ['CHSN'] },
+    { targetWeight: 10, currency: 'USD', isin: 'IE00B4ND3602', yahooTicker: 'IGLN.L', name: 'iShares Physical Gold ETC', category: 'Actifs réels · or', sourceTickers: ['EGLN', 'SGLN'] },
+    { targetWeight: 5, currency: 'USD', isin: 'IE00BZ1NCS44', yahooTicker: 'ROLL.L', name: 'iShares Bloomberg Roll Select Commodity Swap UCITS ETF USD', category: 'Actifs réels · matières premières', sourceTickers: ['ROLL'] }
+];
 const S = {
         data: [],
         a: null,
@@ -28,6 +40,13 @@ const S = {
         privacy: false,
         live: null,
         connectorAvailable: false,
+        connectorVersion: 0,
+        apiSession: false,
+        tiingoSession: false,
+        tiingoRateLimit: null,
+        tiingoQuotaTimer: null,
+        tiingoPlan: [],
+        historyTimer: null,
         imports: [],
         duplicateCount: 0,
         demoLoaded: false
@@ -176,8 +195,39 @@ function readCsvFile(file) {
     })
 }
 
-async function connectorRequest(path, options = {}) {
-    const response = await fetch(`/api/trading212/${path}`, {
+function clientLog(level, event, details = {}) {
+    if (location.protocol === 'file:') return;
+    const payload = {
+        level,
+        event,
+        route: location.hash || '#summary',
+        protocol: location.protocol,
+        ...details
+    };
+    fetch('/api/debug/client-log', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portfolio-Request': '1' },
+        body: JSON.stringify(payload)
+    }).catch(() => {})
+}
+
+window.addEventListener('error', event => clientLog('error', 'javascript_error', {
+    message: event.message || 'Erreur JavaScript',
+    source: event.filename || '',
+    line: event.lineno || 0,
+    column: event.colno || 0,
+    stack: event.error?.stack || ''
+}));
+
+window.addEventListener('unhandledrejection', event => clientLog('error', 'unhandled_rejection', {
+    message: event.reason?.message || String(event.reason || 'Promesse rejetée'),
+    stack: event.reason?.stack || ''
+}));
+
+async function providerRequest(provider, path, options = {}) {
+    const started = performance.now();
+    const response = await fetch(`/api/${provider}/${path}`, {
         ...options,
         cache: 'no-store',
         headers: {
@@ -188,9 +238,18 @@ async function connectorRequest(path, options = {}) {
     });
     let payload;
     try { payload = await response.json() } catch (_) { payload = {}; }
-    if (!response.ok) throw new Error(payload.error || `Erreur du connecteur (${response.status})`);
+    const durationMs = Math.round(performance.now() - started);
+    if (!response.ok) {
+        const message = payload.error || `Erreur du connecteur (${response.status})`;
+        clientLog('warning', 'connector_request_failed', { message, source: `${provider}/${path}`, status: response.status, durationMs });
+        throw new Error(message)
+    }
+    clientLog('debug', 'connector_request_succeeded', { source: `${provider}/${path}`, status: response.status, durationMs });
     return payload
 }
+
+const connectorRequest = (path, options = {}) => providerRequest('trading212', path, options);
+const tiingoRequest = (path, options = {}) => providerRequest('tiingo', path, options);
 
 function apiCurrency(value, currency = 'EUR') {
     try {
@@ -207,18 +266,514 @@ function setApiMessage(message, error = false) {
     target.classList.toggle('negative', error)
 }
 
+function setHistoryMessage(message, error = false) {
+    const target = document.querySelector('#apiHistoryMessage');
+    if (!target) return;
+    target.textContent = message;
+    target.classList.toggle('negative', error)
+}
+
+function setTiingoMessage(message, error = false, price = false) {
+    const target = document.querySelector(price ? '#tiingoPriceMessage' : '#tiingoMessage');
+    if (!target) return;
+    target.textContent = message;
+    target.classList.toggle('negative', error)
+}
+
+function renderTiingoQuota() {
+    const quota = document.querySelector('#tiingoQuota'), rate = S.tiingoRateLimit;
+    if (!quota || !rate) return;
+    const budget = Math.max(1, Number(rate.budgetPerHour) || 45),
+        used = Math.max(0, Number(rate.usedLastHour) || 0),
+        remaining = Math.max(0, Number(rate.remaining) || 0),
+        progress = document.querySelector('#tiingoQuotaProgress'),
+        reset = rate.nextResetAt ? new Date(rate.nextResetAt) : null,
+        resetMs = reset && Number.isFinite(reset.getTime()) ? reset.getTime() - Date.now() : 0;
+    document.querySelector('#tiingoQuotaUsed').textContent = `${used} / ${budget}`;
+    progress.max = budget;
+    progress.value = used;
+    progress.setAttribute('aria-valuetext', `${used} appels utilisés sur ${budget}`);
+    document.querySelector('#tiingoQuotaRemaining').textContent = `${remaining} appel${remaining > 1 ? 's' : ''} disponible${remaining > 1 ? 's' : ''}`;
+    document.querySelector('#tiingoQuotaReset').textContent = resetMs > 0
+        ? `Prochain crédit dans ${resetMs < 3_600_000 ? `${Math.max(1, Math.ceil(resetMs / 60_000))} min` : `${Math.floor(resetMs / 3_600_000)} h ${Math.ceil((resetMs % 3_600_000) / 60_000)} min`}`
+        : used ? 'Actualisation du compteur en cours…' : 'Aucun appel récent';
+    quota.classList.toggle('warning', remaining <= 10 && remaining > 3);
+    quota.classList.toggle('critical', remaining <= 3);
+    clearTimeout(S.tiingoQuotaTimer);
+    if (resetMs > 0) S.tiingoQuotaTimer = setTimeout(refreshTiingoQuota, Math.min(resetMs + 1000, 60_000))
+}
+
+function updateTiingoQuota(rateLimit) {
+    if (!rateLimit) return;
+    S.tiingoRateLimit = rateLimit;
+    renderTiingoQuota()
+}
+
+async function refreshTiingoQuota() {
+    if (location.protocol === 'file:') return;
+    try {
+        const status = await tiingoRequest('status');
+        updateTiingoQuota(status.rateLimit)
+    } catch (_) { /* Le prochain état de connexion réessaiera. */ }
+}
+
+function setTiingoDateDefaults() {
+    const from = document.querySelector('#tiingoFrom'),
+        to = document.querySelector('#tiingoTo');
+    if (!from || !to) return;
+    const now = new Date(), today = now.toISOString().slice(0, 10);
+    now.setUTCMonth(now.getUTCMonth() - 3);
+    if (!from.value) from.value = now.toISOString().slice(0, 10);
+    if (!to.value) to.value = today;
+    from.max = today;
+    to.max = today
+}
+
+function renderTiingoConnection() {
+    const status = document.querySelector('#tiingoStatus');
+    if (!status) return;
+    const connected = Boolean(S.tiingoSession);
+    status.textContent = connected ? 'Tiingo connecté' : S.connectorAvailable ? 'Prêt à connecter' : 'Mode hors ligne';
+    status.className = `api-status ${connected ? 'online' : S.connectorAvailable ? 'ready' : 'offline'}`;
+    document.querySelector('#tiingoConnect').hidden = connected;
+    document.querySelector('#tiingoDisconnect').hidden = !connected;
+    document.querySelector('#tiingoToken').disabled = connected;
+    document.querySelector('#tiingoTest').hidden = !connected;
+    renderTiingoPlan();
+    setTiingoDateDefaults()
+}
+
+function tiingoPlanDefaults() {
+    const start = new Date();
+    start.setUTCFullYear(start.getUTCFullYear() - 3);
+    const input = document.querySelector('#tiingoPlanFrom');
+    if (input && !input.value) input.value = start.toISOString().slice(0, 10)
+}
+
+function saveTiingoPlan() {
+    try {
+        localStorage.setItem('portfolioTiingoPlan', JSON.stringify(S.tiingoPlan.map(item => ({
+            name: item.name,
+            ticker: item.ticker,
+            provider: item.provider || 'tiingo',
+            from: item.from,
+            enabled: item.enabled,
+            isin: item.isin || '',
+            currency: item.currency || '',
+            targetWeight: item.targetWeight || 0,
+            category: item.category || '',
+            sourceTickers: item.sourceTickers || [],
+            brokerTicker: item.brokerTicker || ''
+        }))))
+    } catch (_) { /* Le plan reste utilisable pour la session courante. */ }
+}
+
+function renderTiingoPlan() {
+    const body = document.querySelector('#tiingoPlanRows');
+    if (!body) return;
+    body.innerHTML = S.tiingoPlan.map((item, index) => `<tr>
+        <td><input type="checkbox" data-plan-index="${index}" data-plan-field="enabled" ${item.enabled ? 'checked' : ''} ${item.ticker ? '' : 'disabled'} aria-label="Suivre ${e(item.ticker || item.name)}"></td>
+        <td><input type="text" data-plan-index="${index}" data-plan-field="name" maxlength="80" value="${e(item.name || '')}" placeholder="Nom facultatif">${item.isin ? `<small>${e(item.category)} · cible ${e(item.targetWeight)} % · ${e(item.currency)}<br>ISIN ${e(item.isin)} · Trading 212 ${e((item.brokerTicker || item.sourceTickers?.join(' / ') || '—'))}</small>` : ''}${item.materiality ? `<small>Actuel ${P.format(item.materiality.currentWeight)} · historique ${P.format(item.materiality.historicalWeight)} · impact ${P.format(item.materiality.impactWeight)}</small>` : ''}</td>
+        <td><select data-plan-index="${index}" data-plan-field="provider"><option value="yahoo" ${item.provider === 'yahoo' ? 'selected' : ''}>Yahoo</option><option value="tiingo" ${item.provider !== 'yahoo' ? 'selected' : ''}>Tiingo</option></select></td>
+        <td><input type="text" data-plan-index="${index}" data-plan-field="ticker" maxlength="64" value="${e(item.ticker || '')}" placeholder="À valider" spellcheck="false"></td>
+        <td><input type="date" data-plan-index="${index}" data-plan-field="from" value="${e(item.from)}"></td>
+        <td class="plan-state ${item.error ? 'negative' : ''}">${e(item.state || (item.enabled ? 'À estimer' : 'Non suivi'))}</td>
+        <td><button type="button" data-plan-remove="${index}" title="Retirer du plan">×</button></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun titre dans le plan.</td></tr>';
+    const active = S.tiingoPlan.filter(item => item.enabled).length;
+    const needsTiingo = S.tiingoPlan.some(item => item.enabled && item.provider === 'tiingo');
+    document.querySelector('#tiingoPlanSync').disabled = !active || (needsTiingo && !S.tiingoSession);
+    document.querySelector('#tiingoPlanEstimate').disabled = !active;
+    tiingoPlanDefaults()
+}
+
+function addTiingoPlanItem(name, ticker, from, provider = 'yahoo', enabled = true, state = 'À estimer') {
+    ticker = ticker.trim().toUpperCase();
+    const validTicker = provider === 'yahoo' ? /^[A-Z0-9][A-Z0-9.\-^=:]{0,63}$/.test(ticker) : /^[A-Z0-9][A-Z0-9.\-^:]{0,31}$/.test(ticker);
+    if (!validTicker || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+        setTiingoMessage('Le symbole fournisseur ou la date de début est invalide.', true, false);
+        return false
+    }
+    if (S.tiingoPlan.some(item => item.ticker === ticker && item.provider === provider)) {
+        setTiingoMessage(`${ticker} figure déjà dans le plan ${provider}.`, true, false);
+        return false
+    }
+    S.tiingoPlan.push({ name: name.trim(), ticker, from, provider, enabled, state });
+    saveTiingoPlan();
+    renderTiingoPlan();
+    return true
+}
+
+function loadPriorityPortfolio() {
+    let added = 0, updated = 0;
+    PRIORITY_PORTFOLIO.forEach(preset => {
+        const rows = S.data.filter(row => String(row.ISIN || '').toUpperCase() === preset.isin),
+            dates = rows.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
+            brokerTickers = [...new Set(rows.map(row => String(row.Ticker || '').toUpperCase()).filter(Boolean))],
+            existing = S.tiingoPlan.find(item => item.isin === preset.isin);
+        if (existing) {
+            existing.from = dates[0] || existing.from;
+            existing.brokerTicker = brokerTickers.join(' / ') || existing.brokerTicker;
+            existing.targetWeight = preset.targetWeight;
+            existing.category = preset.category;
+            existing.provider = 'yahoo';
+            existing.ticker = preset.yahooTicker;
+            existing.enabled = true;
+            existing.state = 'Yahoo vérifié par ISIN';
+            updated++;
+            return
+        }
+        S.tiingoPlan.push({
+            ...preset,
+            sourceTickers: [...preset.sourceTickers],
+            brokerTicker: brokerTickers.join(' / '),
+            provider: 'yahoo',
+            ticker: preset.yahooTicker,
+            from: dates[0] || '2023-06-14',
+            enabled: true,
+            state: 'Yahoo vérifié par ISIN',
+        });
+        added++
+    });
+    saveTiingoPlan();
+    renderTiingoPlan();
+    evaluateTiingoMateriality(false);
+    setTiingoMessage(`Allocation prioritaire chargée : ${added} ajout(s), ${updated} mise(s) à jour. Les 10 symboles Yahoo ont été vérifiés par ISIN et sont sélectionnés.`)
+}
+
+function refreshPriorityPortfolioMatches() {
+    let changed = false;
+    S.tiingoPlan.filter(item => item.isin).forEach(item => {
+        const rows = S.data.filter(row => String(row.ISIN || '').toUpperCase() === item.isin),
+            dates = rows.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
+            tickers = [...new Set(rows.map(row => String(row.Ticker || '').toUpperCase()).filter(Boolean))];
+        if (dates[0] && dates[0] !== item.from) {
+            item.from = dates[0];
+            changed = true
+        }
+        if (tickers.length && tickers.join(' / ') !== item.brokerTicker) {
+            item.brokerTicker = tickers.join(' / ');
+            changed = true
+        }
+    });
+    if (changed) {
+        saveTiingoPlan();
+        renderTiingoPlan()
+    }
+}
+
+function tiingoMaterialitySettings() {
+    return {
+        minWeight: Math.max(0, n(document.querySelector('#tiingoMinWeight')?.value)) / 100,
+        minImpact: Math.max(0, n(document.querySelector('#tiingoMinImpact')?.value)) / 100,
+        maxBatch: Math.max(1, Math.min(45, Math.round(n(document.querySelector('#tiingoMaxBatch')?.value) || 12))),
+        keepPriority: Boolean(document.querySelector('#tiingoKeepPriority')?.checked)
+    }
+}
+
+function tiingoPlanSourceTickers(item) {
+    const values = [
+        ...(item.sourceTickers || []),
+        ...String(item.brokerTicker || '').split('/'),
+    ].map(value => String(value).trim().toUpperCase()).filter(Boolean);
+    if (item.isin) {
+        S.data.filter(row => String(row.ISIN || '').toUpperCase() === item.isin)
+            .forEach(row => values.push(String(row.Ticker || '').trim().toUpperCase()))
+    }
+    return new Set(values.filter(Boolean))
+}
+
+function tiingoMateriality(item, settings) {
+    const lines = S.a?.lines || [],
+        peak = line => Math.max(line.cost || 0, ...Object.values(line.months || {}).flatMap(month => [month.startCost || 0, month.endCost || 0])),
+        totalPeak = lines.reduce((sum, line) => sum + peak(line), 0),
+        totalImpact = lines.reduce((sum, line) => sum + Math.abs(line.pnl || 0), 0),
+        sourceTickers = tiingoPlanSourceTickers(item),
+        matchingLines = lines.filter(line => sourceTickers.has(String(line.ticker || '').toUpperCase())),
+        historicalCapital = matchingLines.reduce((sum, line) => sum + peak(line), 0),
+        historicalWeight = totalPeak ? historicalCapital / totalPeak : 0,
+        impactWeight = totalImpact ? matchingLines.reduce((sum, line) => sum + Math.abs(line.pnl || 0), 0) / totalImpact : 0,
+        positions = Array.isArray(S.live?.positions) ? S.live.positions : [],
+        totalCurrent = positions.reduce((sum, position) => sum + Math.max(0, n(position.walletImpact?.currentValue)), 0),
+        currentValue = positions.filter(position => {
+            const instrument = position.instrument || {};
+            return (item.isin && String(instrument.isin || '').toUpperCase() === item.isin) || sourceTickers.has(String(instrument.ticker || '').toUpperCase())
+        }).reduce((sum, position) => sum + Math.max(0, n(position.walletImpact?.currentValue)), 0),
+        currentWeight = totalCurrent ? currentValue / totalCurrent : 0,
+        targetWeight = Math.max(0, n(item.targetWeight)) / 100,
+        priority = Boolean(item.isin && PRIORITY_PORTFOLIO.some(preset => preset.isin === item.isin)),
+        recommended = (settings.keepPriority && priority) || Math.max(targetWeight, currentWeight, historicalWeight) >= settings.minWeight || impactWeight >= settings.minImpact;
+    let suggestedFrom = item.from;
+    if (!priority && S.a?.months?.length && matchingLines.length) {
+        const bookByMonth = new Map(S.a.months.map(month => [month.month, Math.max(0, month.endBook || 0)])),
+            qualifying = [];
+        matchingLines.forEach(line => Object.entries(line.months || {}).forEach(([month, values]) => {
+            const book = bookByMonth.get(month) || 0,
+                weight = book ? Math.max(0, values.endCost || values.startCost || 0) / book : 0;
+            if (weight >= settings.minWeight || Math.abs(values.pnl || 0) >= settings.minImpact * Math.max(1, totalImpact)) qualifying.push(month)
+        }));
+        if (qualifying.length) suggestedFrom = `${qualifying.sort()[0]}-01`
+    }
+    return { currentWeight, historicalWeight, impactWeight, targetWeight, historicalCapital, priority, recommended, suggestedFrom }
+}
+
+function evaluateTiingoMateriality(applySelection = false) {
+    const settings = tiingoMaterialitySettings();
+    let retained = 0, ignored = 0;
+    S.tiingoPlan.forEach(item => {
+        item.materiality = tiingoMateriality(item, settings);
+        if (applySelection) {
+            item.enabled = Boolean(item.ticker && item.materiality.recommended);
+            if (item.enabled && item.materiality.suggestedFrom) item.from = item.materiality.suggestedFrom
+        }
+        if (!item.ticker) item.state = 'Symbole fournisseur à valider';
+        else if (item.materiality.recommended) {
+            retained++;
+            if (applySelection) item.state = 'Retenu par le filtre économique'
+        } else {
+            ignored++;
+            if (applySelection) item.state = 'Ignoré · impact insuffisant'
+        }
+    });
+    if (applySelection) saveTiingoPlan();
+    renderTiingoPlan();
+    const target = document.querySelector('#tiingoMaterialityMessage');
+    if (target) target.textContent = `${retained} ligne(s) significative(s), ${ignored} ignorée(s) · seuil de poids ${P.format(settings.minWeight)} · seuil d’impact ${P.format(settings.minImpact)} · plafond ${settings.maxBatch} appels par lot.`;
+    try { localStorage.setItem('portfolioTiingoPolicy', JSON.stringify(settings)) } catch (_) { /* Préférences non persistées. */ }
+}
+
+function addManualTiingoPlanItem() {
+    const name = document.querySelector('#tiingoPlanName'),
+        provider = document.querySelector('#tiingoPlanProvider'),
+        ticker = document.querySelector('#tiingoPlanTicker'),
+        from = document.querySelector('#tiingoPlanFrom');
+    if (addTiingoPlanItem(name.value, ticker.value, from.value, provider.value)) {
+        name.value = '';
+        ticker.value = '';
+        setTiingoMessage('Titre ajouté au plan. Aucun appel Tiingo n’a été effectué.')
+    }
+}
+
+function suggestedTiingoTicker(value) {
+    return String(value || '').toUpperCase().replace(/_(US|UK|GB|DE|FR|NL|ES|IT|CH|CA|AU)_EQ$/, '').replace(/_EQ$/, '')
+}
+
+function suggestOpenPositionsForTiingo() {
+    const positions = Array.isArray(S.live?.positions) ? S.live.positions : [];
+    if (!positions.length) {
+        setTiingoMessage('Connectez Trading 212 pour proposer les positions ouvertes, ou ajoutez les symboles manuellement.', true);
+        return
+    }
+    let added = 0;
+    const fallback = new Date();
+    fallback.setUTCFullYear(fallback.getUTCFullYear() - 3);
+    positions.forEach(position => {
+        const instrument = position.instrument || {},
+            sourceTicker = String(instrument.ticker || ''),
+            ticker = suggestedTiingoTicker(sourceTicker),
+            dates = S.data.filter(row => {
+                const rowTicker = String(row.Ticker || '').toUpperCase();
+                return /buy/i.test(String(row.Action || '')) && (rowTicker === sourceTicker.toUpperCase() || rowTicker === ticker)
+            }).map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
+            from = dates[0] || fallback.toISOString().slice(0, 10);
+        const priority = S.tiingoPlan.find(item => item.isin && item.sourceTickers?.includes(sourceTicker.toUpperCase()));
+        if (priority) {
+            priority.brokerTicker = sourceTicker;
+            priority.from = dates[0] || priority.from;
+            return
+        }
+        if (ticker && !S.tiingoPlan.some(item => item.ticker === ticker)) {
+            S.tiingoPlan.push({
+                name: instrument.name || sourceTicker,
+                ticker,
+                provider: 'tiingo',
+                from,
+                enabled: false,
+                state: 'Suggestion à confirmer',
+            });
+            added++
+        }
+    });
+    saveTiingoPlan();
+    renderTiingoPlan();
+    evaluateTiingoMateriality(false);
+    setTiingoMessage(`${added} proposition(s) ajoutée(s), désactivées par défaut. Vérifiez les symboles puis cochez ceux à suivre.`)
+}
+
+function activeTiingoPlanPayload() {
+    const today = new Date().toISOString().slice(0, 10);
+    return S.tiingoPlan.filter(item => item.enabled).map(item => ({ provider: item.provider || 'tiingo', ticker: item.ticker.trim().toUpperCase(), from: item.from, to: today }))
+}
+
+function applyTiingoPlanEstimate(result) {
+    const byTicker = new Map((result.items || []).map(item => [`${item.provider}:${item.ticker}`, item]));
+    S.tiingoPlan.forEach(item => {
+        const estimate = byTicker.get(`${item.provider || 'tiingo'}:${item.ticker.trim().toUpperCase()}`);
+        if (!estimate) return;
+        item.error = false;
+        item.state = estimate.cached ? 'À jour · 0 appel' : `${estimate.requiredRequests} appel(s) requis`
+    });
+    renderTiingoPlan()
+}
+
+async function estimateTiingoPlan() {
+    const items = activeTiingoPlanPayload();
+    if (!items.length) return;
+    setTiingoMessage('Estimation locale du plan, sans appel à Tiingo…');
+    try {
+        const result = await providerRequest('market', 'plan/estimate', { method: 'POST', body: JSON.stringify({ items }) });
+        updateTiingoQuota(result.tiingoRateLimit);
+        applyTiingoPlanEstimate(result);
+        const maxBatch = tiingoMaterialitySettings().maxBatch,
+            canSync = result.canSync && result.requiredRequests <= maxBatch;
+        setTiingoMessage(`${items.length} titre(s) · ${result.requestsByProvider?.yahoo || 0} appel(s) Yahoo + ${result.requestsByProvider?.tiingo || 0} Tiingo · plafond ${maxBatch} · ${result.tiingoRateLimit?.remaining ?? 0} crédits Tiingo disponibles. ${canSync ? 'Le lot peut être lancé.' : 'Réduisez la sélection ou attendez.'}`, !canSync)
+    } catch (error) {
+        setTiingoMessage(error.message, true)
+    }
+}
+
+async function syncTiingoPlan() {
+    const items = activeTiingoPlanPayload(), button = document.querySelector('#tiingoPlanSync');
+    const needsTiingo = items.some(item => item.provider === 'tiingo');
+    if (!items.length || (needsTiingo && !S.tiingoSession)) return;
+    button.disabled = true;
+    setTiingoMessage('Validation du budget puis synchronisation des seules plages manquantes…');
+    try {
+        const maxRequests = tiingoMaterialitySettings().maxBatch,
+            result = await providerRequest('market', 'plan/sync', { method: 'POST', body: JSON.stringify({ items, maxRequests }) }),
+            byTicker = new Map((result.items || []).map(item => [`${item.provider}:${item.ticker}`, item]));
+        updateTiingoQuota(result.tiingoRateLimit);
+        S.tiingoPlan.forEach(item => {
+            const synced = byTicker.get(`${item.provider || 'tiingo'}:${item.ticker.trim().toUpperCase()}`);
+            if (!synced) return;
+            item.error = false;
+            item.state = `${synced.priceCount} cours · ${synced.apiRequests ? `${synced.apiRequests} appel` : 'cache'}`
+        });
+        renderTiingoPlan();
+        setTiingoMessage(`Plan synchronisé : ${result.requestsByProvider?.yahoo || 0} appel(s) Yahoo, ${result.requestsByProvider?.tiingo || 0} Tiingo · quota Tiingo ${result.tiingoRateLimit?.usedLastHour || 0}/45.`)
+    } catch (error) {
+        setTiingoMessage(error.message, true)
+    } finally {
+        renderTiingoPlan()
+    }
+}
+
+async function checkTiingo() {
+    if (location.protocol === 'file:') {
+        S.tiingoSession = false;
+        renderTiingoConnection();
+        setTiingoMessage('L’API Tiingo nécessite le lancement connecté via Démarrer Portfolio Studio.desktop.');
+        return
+    }
+    try {
+        const status = await tiingoRequest('status');
+        S.tiingoSession = Boolean(status.connected);
+        updateTiingoQuota(status.rateLimit);
+        renderTiingoConnection();
+        setTiingoMessage(status.connected
+            ? `Session Tiingo active · ${status.rateLimit?.usedLastHour || 0}/45 appels utilisés sur la dernière heure.`
+            : `Saisissez votre jeton API Tiingo gratuit · ${status.rateLimit?.usedLastHour || 0}/45 appels utilisés sur la dernière heure.`)
+    } catch (error) {
+        S.tiingoSession = false;
+        renderTiingoConnection();
+        setTiingoMessage(`Connecteur Tiingo indisponible : ${error.message}`, true)
+    }
+}
+
+async function connectTiingo() {
+    if (!S.connectorAvailable) {
+        setTiingoMessage('Connecteur indisponible. Utilisez Démarrer Portfolio Studio.desktop.', true);
+        return
+    }
+    const input = document.querySelector('#tiingoToken'),
+        token = input.value.trim(),
+        button = document.querySelector('#tiingoConnect');
+    if (!token) {
+        setTiingoMessage('Saisissez votre jeton API Tiingo.', true);
+        return
+    }
+    button.disabled = true;
+    setTiingoMessage('Validation sécurisée du jeton auprès de Tiingo…');
+    try {
+        const result = await tiingoRequest('connect', { method: 'POST', body: JSON.stringify({ token }) });
+        S.tiingoSession = true;
+        updateTiingoQuota(result.rateLimit);
+        input.value = '';
+        renderTiingoConnection();
+        setTiingoMessage(`Tiingo connecté · ${result.rateLimit?.usedLastHour || 1}/45 appels utilisés sur la dernière heure. Le jeton reste uniquement en mémoire.`)
+    } catch (error) {
+        setTiingoMessage(error.message, true)
+    } finally {
+        input.value = '';
+        button.disabled = false
+    }
+}
+
+async function disconnectTiingo() {
+    try { await tiingoRequest('session', { method: 'DELETE' }) } catch (_) { /* Session locale déjà arrêtée. */ }
+    S.tiingoSession = false;
+    document.querySelector('#tiingoPricePreview').hidden = true;
+    renderTiingoConnection();
+    setTiingoMessage('Session Tiingo déconnectée et jeton effacé de la mémoire.')
+}
+
+async function fetchTiingoPreview() {
+    const ticker = document.querySelector('#tiingoTicker').value.trim().toUpperCase(),
+        from = document.querySelector('#tiingoFrom').value,
+        to = document.querySelector('#tiingoTo').value,
+        button = document.querySelector('#tiingoFetch'),
+        preview = document.querySelector('#tiingoPricePreview');
+    if (!ticker || !from || !to || from > to) {
+        setTiingoMessage('Saisissez un symbole et une période valides.', true, true);
+        return
+    }
+    button.disabled = true;
+    preview.hidden = true;
+    setTiingoMessage(`Recherche des cours de ${ticker}…`, false, true);
+    try {
+        const result = await tiingoRequest(`prices?ticker=${encodeURIComponent(ticker)}&from=${from}&to=${to}`),
+            prices = Array.isArray(result.prices) ? result.prices : [],
+            shown = prices.slice(-8).reverse();
+        updateTiingoQuota(result.rateLimit);
+        document.querySelector('#tiingoPriceRows').innerHTML = shown.map(row => `<tr><td>${e(String(row.date || '').slice(0, 10))}</td><td>${n(row.close).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td><td>${n(row.adjClose).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td><td>${n(row.divCash).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td><td>${n(row.splitFactor || 1).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucun cours sur cette période.</td></tr>';
+        preview.hidden = false;
+        const source = result.cacheHit ? 'cache local, aucun appel API' : `${result.apiRequests} appel API`;
+        setTiingoMessage(`${result.count || 0} séance(s) pour ${result.ticker} · ${source} · ${result.rateLimit?.usedLastHour || 0}/45 appels utilisés sur la dernière heure.`, !prices.length, true)
+    } catch (error) {
+        setTiingoMessage(error.message, true, true)
+    } finally {
+        button.disabled = false
+    }
+}
+
+function setHistoryDateDefaults() {
+    const from = document.querySelector('#apiHistoryFrom'),
+        to = document.querySelector('#apiHistoryTo');
+    if (!from || !to) return;
+    const today = new Date().toISOString().slice(0, 10),
+        dates = S.data.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
+        fallback = `${new Date().getUTCFullYear() - 3}-01-01`;
+    if (!from.value) from.value = dates[0] || fallback;
+    if (!to.value) to.value = today;
+    to.max = today;
+    from.max = today
+}
+
 function renderApiConnection() {
     const status = document.querySelector('#apiStatus');
     if (!status) return;
-    const connected = Boolean(S.live?.connected);
-    status.textContent = connected ? `Connecté · ${S.live.environment === 'demo' ? 'démo' : 'réel'}` : S.connectorAvailable ? 'Connecteur prêt' : 'Mode CSV autonome';
+    const connected = Boolean(S.live?.connected || S.apiSession),
+        environment = S.live?.environment || document.querySelector('#apiEnvironment')?.value || 'live';
+    status.textContent = connected ? `Connecté · ${environment === 'demo' ? 'démo' : 'réel'}` : S.connectorAvailable ? 'Connecteur prêt' : 'Mode CSV autonome';
     status.className = `api-status ${connected ? 'online' : S.connectorAvailable ? 'ready' : 'offline'}`;
     document.querySelector('#apiConnect').hidden = connected;
     document.querySelector('#apiRefresh').hidden = !connected;
     document.querySelector('#apiDisconnect').hidden = !connected;
     document.querySelector('#apiKey').disabled = connected;
     document.querySelector('#apiSecret').disabled = connected;
-    document.querySelector('#apiEnvironment').disabled = connected
+    document.querySelector('#apiEnvironment').disabled = connected;
+    document.querySelector('#apiHistorySync').disabled = !connected || S.connectorVersion < 2;
+    setHistoryDateDefaults()
 }
 
 function renderLivePortfolio() {
@@ -261,29 +816,136 @@ function renderLivePortfolio() {
 }
 
 function applyApiSnapshot(snapshot) {
+    S.apiSession = true;
     S.live = snapshot;
     renderApiConnection();
     renderLivePortfolio();
-    setApiMessage(`Synchronisation réussie : ${snapshot.positions?.length || 0} position(s) ouverte(s).`)
+    evaluateTiingoMateriality(false);
+    setApiMessage(`Synchronisation réussie : ${snapshot.positions?.length || 0} position(s) ouverte(s).`);
+    clientLog('info', 'snapshot_applied', { message: `${snapshot.positions?.length || 0} position(s)` })
+}
+
+function mergeApiHistory(rows) {
+    rows = validateTrading212Rows(rows);
+    if (S.demoLoaded) {
+        S.data = [];
+        S.imports = [];
+        S.duplicateCount = 0;
+        S.demoLoaded = false
+    }
+    const merged = [...S.data],
+        known = new Set(occurrenceAwareKeys(merged)),
+        keys = occurrenceAwareKeys(rows);
+    let added = 0,
+        duplicates = 0;
+    rows.forEach((row, index) => {
+        if (known.has(keys[index])) duplicates++;
+        else {
+            known.add(keys[index]);
+            merged.push(row);
+            added++
+        }
+    });
+    merged.sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)']));
+    const dates = rows.map(row => row['Time (UTC)']).filter(Boolean).sort();
+    S.imports.push({
+        name: 'API Trading 212 · historique',
+        total: rows.length,
+        added,
+        duplicates,
+        start: dates[0] || '',
+        end: dates.at(-1) || '',
+        status: 'Synchronisé'
+    });
+    S.duplicateCount += duplicates;
+    if (merged.length) rebuildDataset(merged, 'CSV + historique API');
+    else renderDataManager();
+    return { added, duplicates }
+}
+
+async function pollHistorySync() {
+    clearTimeout(S.historyTimer);
+    const button = document.querySelector('#apiHistorySync'),
+        progress = document.querySelector('#apiHistoryProgress');
+    try {
+        const status = await connectorRequest('history/status');
+        progress.hidden = status.status === 'idle';
+        progress.value = status.progress || 0;
+        setHistoryMessage(status.message || 'Synchronisation historique en cours…', status.status === 'error');
+        if (status.status === 'running') {
+            button.disabled = true;
+            S.historyTimer = setTimeout(pollHistorySync, 5000);
+            return
+        }
+        if (status.status === 'complete') {
+            const result = await connectorRequest('history/result'),
+                merged = mergeApiHistory(Array.isArray(result.rows) ? result.rows : []);
+            progress.value = 100;
+            setHistoryMessage(`${result.rowCount || 0} opération(s) reçue(s) · ${merged.added} ajoutée(s) · ${merged.duplicates} doublon(s) ignoré(s).`)
+        }
+        button.disabled = !S.apiSession
+    } catch (error) {
+        button.disabled = !S.apiSession;
+        setHistoryMessage(error.message, true)
+    }
+}
+
+async function syncTrading212History() {
+    const from = document.querySelector('#apiHistoryFrom').value,
+        to = document.querySelector('#apiHistoryTo').value,
+        button = document.querySelector('#apiHistorySync'),
+        progress = document.querySelector('#apiHistoryProgress');
+    if (!from || !to || from > to) {
+        setHistoryMessage('Choisissez une période historique valide.', true);
+        return
+    }
+    button.disabled = true;
+    progress.hidden = false;
+    progress.value = 0;
+    setHistoryMessage('Démarrage de la synchronisation historique…');
+    clientLog('info', 'history_sync_requested', { message: `Période ${from} à ${to}` });
+    try {
+        await connectorRequest('history/sync', { method: 'POST', body: JSON.stringify({ from, to }) });
+        pollHistorySync()
+    } catch (error) {
+        button.disabled = false;
+        setHistoryMessage(error.message, true)
+    }
 }
 
 async function checkConnector() {
     if (location.protocol === 'file:') {
         S.connectorAvailable = false;
         renderApiConnection();
+        renderTiingoConnection();
         setApiMessage('Pour utiliser l’API, lancez : python3 scripts/trading212_connector.py');
+        checkTiingo();
         return
     }
     try {
         const status = await connectorRequest('status');
         S.connectorAvailable = Boolean(status.available);
+        S.connectorVersion = Number(status.version || 1);
+        S.apiSession = Boolean(status.connected);
         renderApiConnection();
-        if (status.connected) applyApiSnapshot(await connectorRequest('snapshot'));
+        renderTiingoConnection();
+        if (status.connected) {
+            try {
+                applyApiSnapshot(await connectorRequest('snapshot'))
+            } catch (error) {
+                setApiMessage(`Connecteur actif, mais actualisation momentanément impossible : ${error.message}`, true)
+            }
+            if (S.connectorVersion >= 2) pollHistorySync();
+            else setHistoryMessage('Le connecteur actif est une ancienne version. Déconnectez-le puis relancez Portfolio Studio.', true)
+        }
         else setApiMessage('Connecteur local prêt. Saisissez une nouvelle clé API en lecture seule.')
+        await checkTiingo()
     } catch (_) {
         S.connectorAvailable = false;
         renderApiConnection();
+        renderTiingoConnection();
         setApiMessage('Ce serveur ne fournit pas le connecteur sécurisé. Lancez scripts/trading212_connector.py.', true)
+        setTiingoMessage('Ce serveur ne fournit pas le connecteur Tiingo sécurisé.', true)
     }
 }
 
@@ -305,7 +967,8 @@ async function connectTrading212() {
     setApiMessage('Connexion et récupération des positions…');
     try {
         applyApiSnapshot(await connectorRequest('connect', { method: 'POST', body: JSON.stringify({ apiKey, secret, environment }) }));
-        document.querySelector('#apiKey').value = ''
+        document.querySelector('#apiKey').value = '';
+        pollHistorySync()
     } catch (error) {
         setApiMessage(error.message, true)
     } finally {
@@ -321,11 +984,14 @@ async function refreshTrading212() {
 }
 
 async function disconnectTrading212() {
+    clearTimeout(S.historyTimer);
     try { await connectorRequest('session', { method: 'DELETE' }) } catch (_) { /* Session locale déjà arrêtée. */ }
+    S.apiSession = false;
     S.live = null;
     renderApiConnection();
     renderLivePortfolio();
-    setApiMessage('Session API déconnectée et identifiants effacés de la mémoire.')
+    setApiMessage('Session API déconnectée et identifiants effacés de la mémoire.');
+    setHistoryMessage('Synchronisation historique arrêtée.')
 }
 
 function validateTrading212Rows(rows) {
@@ -404,7 +1070,8 @@ function renderDataManager() {
     document.querySelector('#coveragePeriod').textContent = dates.length ? `${dates[0].slice(0,4)} → ${dates.at(-1).slice(0,4)}` : '—';
     document.querySelector('#coverageDetail').textContent = dates.length ? `${new Date(dates[0]).toLocaleDateString('fr-FR')} au ${new Date(dates.at(-1)).toLocaleDateString('fr-FR')}` : 'Aucune donnée';
     document.querySelector('#importRows').innerHTML = S.imports.length ? S.imports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString('fr-FR')+' → '+new Date(item.end).toLocaleDateString('fr-FR'):'—'}</td><td>${item.total.toLocaleString('fr-FR')}</td><td class="positive">${item.added.toLocaleString('fr-FR')}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString('fr-FR')}</td><td><span class="badge">${e(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Aucun fichier importé.</td></tr>';
-    renderDataQuality()
+    renderDataQuality();
+    setHistoryDateDefaults()
 }
 
 function dataQuality(rows) {
@@ -1702,6 +2369,12 @@ function render() {
 function rebuildDataset(rows, name) {
     S.data = rows;
     S.a = analyse(rows);
+    refreshPriorityPortfolioMatches();
+    evaluateTiingoMateriality(false);
+    clientLog('info', 'dataset_rebuilt', {
+        message: `${rows.length} opération(s), ${S.a?.months?.length || 0} mois, ${S.a?.lines?.length || 0} instrument(s)`,
+        source: name
+    });
     S.customRange = null;
     S.rangeHistory = [];
     let max = S.a.months.length,
@@ -1876,6 +2549,33 @@ document.querySelector('#privacyToggle').onclick = () => setPrivacy(!S.privacy);
 document.querySelector('#apiConnect').onclick = connectTrading212;
 document.querySelector('#apiRefresh').onclick = refreshTrading212;
 document.querySelector('#apiDisconnect').onclick = disconnectTrading212;
+document.querySelector('#apiHistorySync').onclick = syncTrading212History;
+document.querySelector('#tiingoConnect').onclick = connectTiingo;
+document.querySelector('#tiingoDisconnect').onclick = disconnectTiingo;
+document.querySelector('#tiingoFetch').onclick = fetchTiingoPreview;
+document.querySelector('#tiingoPlanAdd').onclick = addManualTiingoPlanItem;
+document.querySelector('#tiingoLoadPriority').onclick = loadPriorityPortfolio;
+document.querySelector('#tiingoImportPositions').onclick = suggestOpenPositionsForTiingo;
+document.querySelector('#tiingoPlanEstimate').onclick = estimateTiingoPlan;
+document.querySelector('#tiingoPlanSync').onclick = syncTiingoPlan;
+document.querySelector('#tiingoApplyMateriality').onclick = () => evaluateTiingoMateriality(true);
+document.querySelector('#tiingoPlanRows').addEventListener('change', event => {
+    const index = Number(event.target.dataset.planIndex), field = event.target.dataset.planField;
+    if (!Number.isInteger(index) || !field || !S.tiingoPlan[index]) return;
+    S.tiingoPlan[index][field] = field === 'enabled' ? event.target.checked : event.target.value;
+    S.tiingoPlan[index].state = S.tiingoPlan[index].enabled ? 'À réestimer' : 'Non suivi';
+    S.tiingoPlan[index].error = false;
+    saveTiingoPlan();
+    renderTiingoPlan()
+});
+document.querySelector('#tiingoPlanRows').addEventListener('click', event => {
+    const index = Number(event.target.dataset.planRemove);
+    if (!Number.isInteger(index) || !S.tiingoPlan[index]) return;
+    S.tiingoPlan.splice(index, 1);
+    saveTiingoPlan();
+    renderTiingoPlan();
+    setTiingoMessage('Titre retiré du plan. Le cache existant est conservé pour éviter un futur téléchargement.')
+});
 projectionView();
 taxView();
 renderDataManager();
@@ -1885,6 +2585,45 @@ const privacyObserver = new MutationObserver(() => {
 privacyObserver.observe(document.querySelector('#viewHost'), { childList: true, characterData: true, subtree: true });
 let savedPrivacy = false;
 try { savedPrivacy = localStorage.getItem('portfolioPrivacy') === '1' } catch (_) { /* Stockage local indisponible. */ }
+try {
+    const savedPlan = JSON.parse(localStorage.getItem('portfolioTiingoPlan') || '[]');
+    if (Array.isArray(savedPlan)) S.tiingoPlan = savedPlan.filter(item => item && typeof item.ticker === 'string' && typeof item.from === 'string').slice(0, 100).map(item => ({
+        name: String(item.name || '').slice(0, 80),
+        ticker: String(item.ticker).toUpperCase().slice(0, 64),
+        provider: item.provider === 'yahoo' || item.provider === 'tiingo' ? item.provider : '',
+        from: String(item.from).slice(0, 10),
+        enabled: Boolean(item.enabled && String(item.ticker || '').trim()),
+        isin: String(item.isin || '').slice(0, 12),
+        currency: String(item.currency || '').slice(0, 3),
+        targetWeight: n(item.targetWeight),
+        category: String(item.category || '').slice(0, 100),
+        sourceTickers: Array.isArray(item.sourceTickers) ? item.sourceTickers.map(value => String(value).slice(0, 32)) : [],
+        brokerTicker: String(item.brokerTicker || '').slice(0, 100),
+        state: item.enabled ? 'À estimer' : item.isin && !String(item.ticker || '').trim() ? 'Symbole Tiingo à valider' : 'Non suivi'
+    }))
+} catch (_) { S.tiingoPlan = [] }
+S.tiingoPlan.forEach(item => {
+    const preset = PRIORITY_PORTFOLIO.find(candidate => candidate.isin === item.isin);
+    if (preset && (!item.provider || !item.ticker)) {
+        item.provider = 'yahoo';
+        item.ticker = preset.yahooTicker;
+        item.enabled = true;
+        item.state = 'Yahoo vérifié par ISIN'
+    } else if (!item.provider) item.provider = 'tiingo'
+});
+try {
+    const policy = JSON.parse(localStorage.getItem('portfolioTiingoPolicy') || '{}');
+    if (Number.isFinite(Number(policy.minWeight))) document.querySelector('#tiingoMinWeight').value = String(Number(policy.minWeight) * 100);
+    if (Number.isFinite(Number(policy.minImpact))) document.querySelector('#tiingoMinImpact').value = String(Number(policy.minImpact) * 100);
+    if (Number.isFinite(Number(policy.maxBatch))) document.querySelector('#tiingoMaxBatch').value = String(Math.max(1, Math.min(45, Number(policy.maxBatch))));
+    if (typeof policy.keepPriority === 'boolean') document.querySelector('#tiingoKeepPriority').checked = policy.keepPriority
+} catch (_) { /* Politique économique par défaut. */ }
+if (!S.tiingoPlan.length) loadPriorityPortfolio();
 setPrivacy(savedPrivacy);
 renderApiConnection();
+renderTiingoConnection();
+clientLog('info', 'application_loaded', {
+    message: `Viewport ${window.innerWidth}x${window.innerHeight}`,
+    userAgent: navigator.userAgent
+});
 checkConnector();
