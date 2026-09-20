@@ -69,11 +69,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = (ROOT / "shell.js").read_text(encoding="utf-8")
         application = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("views.bundle.js?v=20260920-profile1", index)
-        self.assertIn("i18n.js?v=20260920-profile1", index)
-        self.assertIn("shell.js?v=20260920-profile1", index)
-        self.assertIn("views/${name}.html?v=20260920-profile1", shell)
-        self.assertIn("app.js?v=20260920-profile1", shell)
+        self.assertIn("views.bundle.js?v=20260920-card1", index)
+        self.assertIn("i18n.js?v=20260920-card1", index)
+        self.assertIn("shell.js?v=20260920-card1", index)
+        self.assertIn("views/${name}.html?v=20260920-card1", shell)
+        self.assertIn("app.js?v=20260920-card1", shell)
         self.assertIn("if (subtitle) subtitle.textContent", application)
 
     def test_language_selector_translates_static_and_dynamic_interface(self):
@@ -194,6 +194,25 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Estimation FIFO", profile)
         self.assertIn("Aucun score global", profile)
         self.assertNotRegex(profile, r'id="profileRiskScore"')
+
+    def test_card_dashboard_separates_spending_cashback_and_estimated_categories(self):
+        card = (ROOT / "views" / "card.html").read_text(encoding="utf-8")
+        application = (ROOT / "app.js").read_text(encoding="utf-8")
+        shell = (ROOT / "shell.js").read_text(encoding="utf-8")
+        identifiers = set(re.findall(r'id="([^"]+)"', card))
+        required = {
+            "cardSpend", "cardCashback", "cardNetCost", "cardCashbackRate",
+            "cardAverageSpend", "cardActiveDays", "cardMonthlyChart",
+            "cardCategories", "cardMerchants", "cardTransactionRows",
+        }
+        self.assertTrue(required.issubset(identifiers))
+        self.assertEqual(len(identifiers), len(set(identifiers)))
+        self.assertIn("'card'", shell)
+        self.assertIn("function renderCardDashboard", application)
+        self.assertIn("row.Action === 'Card debit'", application)
+        self.assertIn("/cashback/i.test", application)
+        self.assertIn("function cardCategory", application)
+        self.assertIn("estimations calculées dans le navigateur", card)
 
     def test_api_only_mode_hides_csv_summary_indicators(self):
         summary = (ROOT / "views" / "summary.html").read_text(encoding="utf-8")

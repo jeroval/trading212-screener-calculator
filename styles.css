@@ -128,6 +128,7 @@ body.source-without-history #monthlyPerformancePanel,
 body.source-without-history #topLinesPanel,
 body.source-without-history .tab[data-view="performance"],
 body.source-without-history .tab[data-view="activity"],
+body.source-without-history .tab[data-view="card"],
 body.source-without-history .tab[data-view="costs"],
 body.source-without-history .tab[data-view="dividends"],
 body.source-without-history .tab[data-view="tax"],
@@ -2406,4 +2407,121 @@ main.workspace {
     color: var(--muted);
     font-size: .72rem;
     line-height: 1.25;
+}
+
+.card-coverage-panel {
+    margin-bottom: 16px
+}
+
+.card-coverage-panel > p {
+    margin: 10px 0 0;
+    color: var(--muted)
+}
+
+.card-summary-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 16px
+}
+
+.card-analysis-grid {
+    align-items: stretch
+}
+
+.card-monthly-chart {
+    display: flex;
+    min-height: 265px;
+    gap: 12px;
+    align-items: flex-end;
+    overflow-x: auto;
+    padding: 18px 4px 4px
+}
+
+.card-month {
+    display: grid;
+    flex: 1 0 74px;
+    max-width: 110px;
+    gap: 4px;
+    text-align: center
+}
+
+.card-bar-space {
+    display: flex;
+    height: 155px;
+    align-items: flex-end;
+    justify-content: center;
+    border-bottom: 1px solid var(--line)
+}
+
+.card-bar-space i {
+    display: block;
+    width: min(44px, 72%);
+    min-height: 3px;
+    border-radius: 7px 7px 2px 2px;
+    background: linear-gradient(180deg, #6ea2ff, #596eea)
+}
+
+.card-month b {
+    font-size: .76rem
+}
+
+.card-month span,
+.card-month small {
+    color: var(--muted);
+    font-size: .68rem;
+    white-space: nowrap
+}
+
+.card-transactions td:nth-child(3) small {
+    display: block;
+    max-width: 330px;
+    margin-top: 3px;
+    overflow: hidden;
+    color: var(--muted);
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.card-kind {
+    display: inline-flex;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700
+}
+
+.card-kind.payment {
+    color: #8eb7ff;
+    background: rgba(110, 162, 255, .13)
+}
+
+.card-kind.reward {
+    color: #55dcae;
+    background: rgba(53, 211, 158, .13)
+}
+
+.card-kind.fee {
+    color: #ffc56b;
+    background: rgba(245, 185, 85, .13)
+}
+
+.card-method-note {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+    background: var(--card)
+}
+
+@media(max-width:850px) {
+    .card-summary-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}
+
+@media(max-width:480px) {
+    .card-summary-cards {
+        grid-template-columns: 1fr
+    }
 }

@@ -194,7 +194,8 @@ function csv(t) {
 }
 
 const fingerprintFields = [
-    'Action', 'Time (UTC)', 'ISIN', 'Ticker', 'Name', 'Notes', 'No. of shares',
+    'Action', 'Time (UTC)', 'ISIN', 'Ticker', 'Name', 'Notes', 'Merchant',
+    'Merchant name', 'Merchant Name', 'Description', 'Reference', 'No. of shares',
     'Price / share', 'Currency (Price / share)', 'Exchange rate', 'Result',
     'Currency (Result)', 'Total', 'Currency (Total)', 'Withholding tax',
     'Currency (Withholding tax)', 'Stamp duty reserve tax',
@@ -460,7 +461,7 @@ function activateDataSource(source, renderDataset = true) {
     S.openingBalance = S.coverageSettings[source].openingBalance;
     document.body.classList.toggle('source-without-history', source === 'api' && !S.data.length);
     if (source === 'api' && !S.data.length) {
-        const historicalViews = new Set(['performance', 'activity', 'costs', 'dividends', 'tax', 'heatmap', 'positions']),
+        const historicalViews = new Set(['performance', 'activity', 'card', 'costs', 'dividends', 'tax', 'heatmap', 'positions']),
             currentView = document.querySelector('.view.active')?.id;
         if (historicalViews.has(currentView) && typeof activateTool === 'function') activateTool('summary')
     }
@@ -2156,6 +2157,122 @@ function activity() {
     activityBars(Object.values(months), document.querySelector('#flowMetric').value)
 }
 
+function cardCategory(label) {
+    const value = String(label || '').toLowerCase();
+    const categories = [
+        ['Alimentation', /carrefour|auchan|leclerc|intermarch|monoprix|lidl|aldi|casino|supermarch|grocery|market/],
+        ['Restaurants', /restaurant|cafe|café|bar\b|uber eats|deliveroo|just eat|mcdonald|burger|pizza|bakery|boulanger/],
+        ['Transport', /sncf|ratp|uber\b|bolt\b|taxi|parking|péage|peage|totalenergies|shell|esso|bp\b/],
+        ['Abonnements', /netflix|spotify|amazon prime|disney|apple\.com|google|microsoft|adobe|subscription/],
+        ['Shopping', /amazon|zalando|ikea|decathlon|fnac|darty|zara|h&m|uniqlo|shopping/],
+        ['Voyages', /hotel|booking|airbnb|air france|easyjet|ryanair|transavia|expedia/],
+        ['Santé', /pharmacie|pharmacy|doctolib|medical|optique|optical/]
+    ];
+    return categories.find(([, pattern]) => pattern.test(value))?.[0] || 'Autres'
+}
+
+function cardMerchant(row) {
+    const candidates = [row.Merchant, row['Merchant name'], row['Merchant Name'], row.Name, row.Notes, row.Description, row.Reference];
+    return candidates.map(value => String(value || '').trim()).find(Boolean) || 'Commerçant non renseigné'
+}
+
+function cardDescription(row, merchant) {
+    const candidates = [row.Notes, row.Description, row.Reference, row.Name];
+    return candidates.map(value => String(value || '').trim()).find(value => value && value !== merchant) || ''
+}
+
+function cardAmount(row) {
+    if (!String(row.Total || '').trim()) return null;
+    const value = baseAmount(row, 'Total');
+    return value === null ? null : Math.abs(value)
+}
+
+function renderCardDashboard() {
+    const root = document.querySelector('#card');
+    if (!root) return;
+    const months = new Set((S.a ? visible() : []).map(item => item.month)),
+        inPeriod = row => !months.size || months.has(String(row['Time (UTC)'] || '').slice(0, 7)),
+        relevant = S.data.filter(row => inPeriod(row) && (row.Action === 'Card debit' || row.Action === 'New card cost' || /cashback/i.test(row.Action || ''))),
+        purchases = relevant.filter(row => row.Action === 'Card debit'),
+        cashbacks = relevant.filter(row => /cashback/i.test(row.Action || '')),
+        fees = relevant.filter(row => row.Action === 'New card cost'),
+        knownPurchases = purchases.map(row => ({ row, amount: cardAmount(row), merchant: cardMerchant(row) })).filter(item => item.amount !== null),
+        knownCashbacks = cashbacks.map(row => cardAmount(row)).filter(value => value !== null),
+        knownFees = fees.map(row => cardAmount(row)).filter(value => value !== null),
+        spend = knownPurchases.reduce((sum, item) => sum + item.amount, 0),
+        cashback = knownCashbacks.reduce((sum, value) => sum + value, 0),
+        feeTotal = knownFees.reduce((sum, value) => sum + value, 0),
+        unknownAmounts = relevant.length - knownPurchases.length - knownCashbacks.length - knownFees.length,
+        identifiedMerchants = knownPurchases.filter(item => item.merchant !== 'Commerçant non renseigné').length,
+        activeDays = new Set(purchases.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean)).size;
+
+    document.querySelector('#cardPeriod').textContent = S.a ? visiblePeriodLabel() : 'Aucune période';
+    document.querySelector('#cardSpend').textContent = purchases.length ? money.format(spend) : '—';
+    document.querySelector('#cardSpendCount').textContent = `${purchases.length} paiement(s)`;
+    document.querySelector('#cardCashback').textContent = cashbacks.length ? money.format(cashback) : money.format(0);
+    document.querySelector('#cardCashbackCount').textContent = `${cashbacks.length} versement(s)`;
+    document.querySelector('#cardNetCost').textContent = relevant.length ? money.format(spend + feeTotal - cashback) : '—';
+    document.querySelector('#cardCashbackRate').textContent = spend ? P.format(cashback / spend) : '—';
+    document.querySelector('#cardAverageSpend').textContent = knownPurchases.length ? money.format(spend / knownPurchases.length) : '—';
+    document.querySelector('#cardActiveDays').textContent = activeDays ? activeDays.toLocaleString('fr-FR') : '—';
+    document.querySelector('#cardFrequency').textContent = activeDays ? `${(purchases.length / activeDays).toLocaleString('fr-FR',{maximumFractionDigits:1})} paiement(s) par jour actif` : 'Aucune utilisation';
+
+    const status = document.querySelector('#cardDataStatus'), message = document.querySelector('#cardDataMessage');
+    if (!relevant.length) {
+        status.textContent = 'Aucune opération';
+        status.className = 'quality-status info';
+        message.textContent = 'Aucune opération carte ou cashback dans la période affichée.'
+    } else if (unknownAmounts) {
+        status.textContent = 'Données partielles';
+        status.className = 'quality-status warn';
+        message.textContent = `${unknownAmounts} montant(s) sont exclus faute de devise ou de conversion fiable. ${identifiedMerchants}/${purchases.length} commerçant(s) sont identifiables.`
+    } else {
+        status.textContent = 'Données disponibles';
+        status.className = 'quality-status ok';
+        message.textContent = `${relevant.length} opération(s) détectée(s), dont ${identifiedMerchants}/${purchases.length} paiement(s) avec un libellé identifiable.`
+    }
+
+    const byMonth = new Map();
+    relevant.forEach(row => {
+        const month = String(row['Time (UTC)'] || '').slice(0, 7);
+        if (!month) return;
+        const item = byMonth.get(month) || { month, spend: 0, cashback: 0, fees: 0 };
+        const amount = cardAmount(row);
+        if (amount === null) return;
+        if (row.Action === 'Card debit') item.spend += amount;
+        else if (row.Action === 'New card cost') item.fees += amount;
+        else item.cashback += amount;
+        byMonth.set(month, item)
+    });
+    const monthly = [...byMonth.values()].sort((left, right) => left.month.localeCompare(right.month)),
+        monthlyMax = Math.max(1, ...monthly.map(item => item.spend));
+    document.querySelector('#cardMonthlyChart').innerHTML = monthly.length ? monthly.map(item => {
+        const net = item.spend + item.fees - item.cashback, height = Math.max(3, item.spend / monthlyMax * 100);
+        return `<div class="card-month" title="${e(mn(item.month))} · ${e(money.format(item.spend))}"><div class="card-bar-space"><i style="height:${height}%"></i></div><b>${e(money.format(item.spend))}</b><span>${e(mn(item.month))}</span><small>Net ${e(money.format(net))}</small></div>`
+    }).join('') : '<div class="empty">Aucune dépense carte sur la période.</div>';
+
+    const categoryTotals = new Map(), merchantTotals = new Map();
+    knownPurchases.forEach(item => {
+        const category = cardCategory(`${item.merchant} ${item.row.Notes || ''} ${item.row.Description || ''}`);
+        categoryTotals.set(category, (categoryTotals.get(category) || 0) + item.amount);
+        merchantTotals.set(item.merchant, (merchantTotals.get(item.merchant) || 0) + item.amount)
+    });
+    const renderBreakdown = (selector, entries) => {
+        const sorted = [...entries].sort((left, right) => right[1] - left[1]), maximum = Math.max(1, ...sorted.map(item => item[1]));
+        document.querySelector(selector).innerHTML = sorted.length ? sorted.slice(0, 8).map(([label, value], index) => `<div class="alloc-row"><div class="alloc-name"><span><i class="dot" style="background:${C[index%C.length]}"></i>${e(label)}</span><span>${e(money.format(value))}</span></div><div class="track"><div class="fill" style="width:${value/maximum*100}%;background:${C[index%C.length]}"></div></div></div>`).join('') : '<div class="empty">Aucune information disponible.</div>'
+    };
+    renderBreakdown('#cardCategories', categoryTotals);
+    renderBreakdown('#cardMerchants', merchantTotals);
+
+    const transactions = relevant.map(row => {
+        const amount = cardAmount(row), merchant = cardMerchant(row), purchase = row.Action === 'Card debit', reward = /cashback/i.test(row.Action || '');
+        return { row, amount, merchant, description: cardDescription(row, merchant), category: purchase ? cardCategory(`${merchant} ${row.Notes || ''} ${row.Description || ''}`) : '—', type: purchase ? 'Paiement' : reward ? 'Cashback' : 'Frais de carte' }
+    }).sort((left, right) => String(right.row['Time (UTC)'] || '').localeCompare(String(left.row['Time (UTC)'] || '')));
+    document.querySelector('#cardTransactionCount').textContent = `${transactions.length} opération(s)`;
+    document.querySelector('#cardTransactionRows').innerHTML = transactions.slice(0, 50).map(item => `<tr><td>${formatDay(item.row['Time (UTC)'])}</td><td><span class="card-kind ${item.type === 'Cashback' ? 'reward' : item.type === 'Paiement' ? 'payment' : 'fee'}">${e(item.type)}</span></td><td><b>${e(item.merchant)}</b>${item.description ? `<small>${e(item.description)}</small>` : ''}</td><td>${e(item.category)}</td><td class="${item.type === 'Cashback' ? 'positive' : 'negative'}">${item.amount === null ? 'Non calculable' : `${item.type === 'Cashback' ? '+' : '−'}${e(money.format(item.amount))}`}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune opération carte sur la période.</td></tr>';
+    maskPrivateValues()
+}
+
 function seriesBars(selector, a, key, color = '#6ea2ff') {
     a = aggregateTimeSeries(a, [key]);
     let svg = document.querySelector(selector),
@@ -3150,6 +3267,7 @@ function render() {
         realizedInsights()
     });
     runPanelRender('profile', renderProfile);
+    runPanelRender('card', renderCardDashboard);
     runPanelRender('heatmap', heat);
     runPanelRender('positions', positions);
     runPanelRender('activity', activity);

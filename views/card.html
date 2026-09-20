@@ -1,0 +1,57 @@
+<section class="view" id="card">
+  <p class="view-period">Période affichée : <b id="cardPeriod">—</b></p>
+
+  <article class="panel card-coverage-panel">
+    <div class="head">
+      <div>
+        <h2>Carte Trading 212</h2>
+        <p>Dépenses et récompenses identifiées dans l’export actif</p>
+      </div>
+      <span class="quality-status info" id="cardDataStatus">Aucune opération</span>
+    </div>
+    <p id="cardDataMessage">Importez un export contenant des opérations « Card debit » ou « Cashback ».</p>
+  </article>
+
+  <section class="realized-cards card-summary-cards">
+    <article><small>Dépenses carte</small><strong id="cardSpend">—</strong><span id="cardSpendCount">—</span></article>
+    <article><small>Cashback reçu</small><strong id="cardCashback">—</strong><span id="cardCashbackCount">—</span></article>
+    <article><small>Coût net</small><strong id="cardNetCost">—</strong><span>Dépenses + frais − cashback</span></article>
+    <article><small>Taux de cashback</small><strong id="cardCashbackRate">—</strong><span>Cashback ÷ dépenses observées</span></article>
+    <article><small>Panier moyen</small><strong id="cardAverageSpend">—</strong><span>Par paiement documenté</span></article>
+    <article><small>Jours d’utilisation</small><strong id="cardActiveDays">—</strong><span id="cardFrequency">—</span></article>
+  </section>
+
+  <div class="grid card-analysis-grid">
+    <article class="panel wide">
+      <div class="head"><div><h2>Dépenses mensuelles</h2><p>Paiements, cashback et coût net observés</p></div></div>
+      <div id="cardMonthlyChart" class="card-monthly-chart"></div>
+    </article>
+    <article class="panel">
+      <h2>Catégories estimées</h2>
+      <p>Classement local d’après le libellé du commerçant</p>
+      <div id="cardCategories"></div>
+    </article>
+  </div>
+
+  <div class="grid card-analysis-grid">
+    <article class="panel">
+      <h2>Principaux commerçants</h2>
+      <p>Cumul des paiements identifiables</p>
+      <div id="cardMerchants"></div>
+    </article>
+    <article class="panel wide">
+      <div class="head">
+        <div><h2>Dernières opérations</h2><p>Les libellés proviennent uniquement de l’export Trading 212</p></div>
+        <span class="badge" id="cardTransactionCount">0 opération</span>
+      </div>
+      <div class="scroll">
+        <table class="data card-transactions">
+          <thead><tr><th>Date</th><th>Type</th><th>Commerçant ou libellé</th><th>Catégorie estimée</th><th>Montant</th></tr></thead>
+          <tbody id="cardTransactionRows"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+
+  <aside class="card-method-note">Les catégories sont des estimations calculées dans le navigateur. Un libellé absent ou générique ne permet pas d’identifier le commerçant avec fiabilité.</aside>
+</section>
