@@ -1,6 +1,5 @@
 import http.client
 import json
-import re
 import threading
 import tempfile
 import unittest
@@ -11,15 +10,18 @@ from unittest.mock import patch
 
 from scripts.trading212_connector import (
     ConnectorServer,
-    TiingoError,
-    fetch_tiingo_prices,
+    RATE_LIMIT_STATE,
+    Trading212Error,
+    fetch_snapshot,
+    fetch_recent_activity,
     history_worker,
     log_frontend_event,
-    missing_date_ranges,
     report_payload,
     report_ranges,
-    sync_tiingo_plan,
-    validate_tiingo_plan,
+    save_daily_snapshot,
+    load_snapshots,
+    rate_limit_snapshot,
+    record_rate_limit,
 )
 
 
@@ -32,7 +34,6 @@ class ConnectorSecurityTests(unittest.TestCase):
 
     def tearDown(self):
         self.server.clear_credentials()
-        self.server.clear_tiingo_token()
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=2)
@@ -85,20 +86,39 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertGreaterEqual(payload["version"], 2)
 
-    def test_tiingo_status_exposes_quota_without_consuming_it(self):
-        before = self.server.tiingo_usage()["usedLastHour"]
-        status, payload = self.request("GET", "/api/tiingo/status")
-        self.assertEqual(status, 200)
-        self.assertEqual(payload["rateLimit"]["budgetPerHour"], 45)
-        self.assertEqual(payload["rateLimit"]["usedLastHour"], before)
-        self.assertEqual(payload["rateLimit"]["remaining"], 45 - before)
-        self.assertEqual(self.server.tiingo_usage()["usedLastHour"], before)
+    def test_static_files_disable_stale_browser_cache(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        connection.request("GET", "/views/summary.html")
+        response = connection.getresponse()
+        response.read()
+        connection.close()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Cache-Control"), "no-cache")
 
     def test_history_requires_an_authenticated_session(self):
         body = json.dumps({"from": "2025-01-01", "to": "2025-12-31"})
         status, payload = self.request("POST", "/api/trading212/history/sync", body)
         self.assertEqual(status, 401)
         self.assertIn("session", payload["error"])
+
+    @patch("scripts.trading212_connector.fetch_recent_activity")
+    def test_recent_activity_endpoint_requires_session_and_then_uses_cache(self, fetch_recent_activity):
+        status, _ = self.request("GET", "/api/trading212/activity")
+        self.assertEqual(status, 401)
+        self.server.set_credentials("KEY", "SECRET", "demo")
+        fetch_recent_activity.return_value = {
+            "syncedAt": "2026-09-20T10:00:00Z",
+            "scope": "latest-50-per-category",
+            "orders": {"items": [], "hasMore": False, "count": 0},
+            "dividends": {"items": [], "hasMore": False, "count": 0},
+            "transactions": {"items": [], "hasMore": False, "count": 0},
+        }
+        first_status, first = self.request("GET", "/api/trading212/activity")
+        second_status, second = self.request("GET", "/api/trading212/activity")
+        self.assertEqual((first_status, second_status), (200, 200))
+        self.assertFalse(first["cached"])
+        self.assertTrue(second["cached"])
+        fetch_recent_activity.assert_called_once()
 
     @patch("scripts.trading212_connector.fetch_snapshot")
     def test_credentials_stay_in_memory_and_disconnect_clears_them(self, fetch_snapshot):
@@ -119,103 +139,6 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertFalse(payload["connected"])
         self.assertIsNone(self.server.credentials)
-
-    @patch("scripts.trading212_connector.fetch_tiingo_connection")
-    def test_tiingo_token_stays_in_memory_and_disconnect_clears_it(self, validate_token):
-        body = json.dumps({"token": "TEST_TIINGO_TOKEN"})
-        status, payload = self.request("POST", "/api/tiingo/connect", body)
-        self.assertEqual(status, 200)
-        self.assertTrue(payload["connected"])
-        self.assertEqual(self.server.tiingo_token, "TEST_TIINGO_TOKEN")
-        validate_token.assert_called_once_with(self.server, "TEST_TIINGO_TOKEN")
-
-        status, payload = self.request("DELETE", "/api/tiingo/session")
-        self.assertEqual(status, 200)
-        self.assertFalse(payload["connected"])
-        self.assertIsNone(self.server.tiingo_token)
-
-
-class TiingoCacheAndBudgetTests(unittest.TestCase):
-    def test_plan_rejects_duplicate_symbols_before_any_download(self):
-        with self.assertRaises(TiingoError):
-            validate_tiingo_plan([
-                {"ticker": "AAPL", "from": "2026-01-01", "to": "2026-02-01"},
-                {"ticker": "aapl", "from": "2026-01-01", "to": "2026-02-01"},
-            ])
-
-    def test_missing_ranges_only_include_uncached_dates(self):
-        missing = missing_date_ranges("2026-01-01", "2026-01-31", [
-            ["2026-01-01", "2026-01-10"],
-            ["2026-01-20", "2026-01-31"],
-        ])
-        self.assertEqual(missing, [("2026-01-11", "2026-01-19")])
-
-    def test_hard_budget_stays_below_fifty_requests_per_hour(self):
-        with tempfile.TemporaryDirectory() as directory, patch("scripts.trading212_connector.CACHE_DIR", Path(directory)):
-            server = ConnectorServer(("127.0.0.1", 0))
-            try:
-                for _ in range(45):
-                    server.reserve_tiingo_request()
-                self.assertEqual(server.tiingo_usage()["remaining"], 0)
-                with self.assertRaises(TiingoError):
-                    server.reserve_tiingo_request()
-            finally:
-                server.server_close()
-
-    @patch("scripts.trading212_connector.tiingo_json")
-    def test_plan_is_cancelled_before_download_when_budget_is_insufficient(self, tiingo_json):
-        with tempfile.TemporaryDirectory() as directory, patch("scripts.trading212_connector.CACHE_DIR", Path(directory)):
-            server = ConnectorServer(("127.0.0.1", 0))
-            try:
-                for _ in range(45):
-                    server.reserve_tiingo_request()
-                with self.assertRaises(TiingoError):
-                    sync_tiingo_plan(server, "TOKEN", [{
-                        "ticker": "AAPL", "from": "2026-01-01", "to": "2026-01-31",
-                    }])
-                tiingo_json.assert_not_called()
-            finally:
-                server.server_close()
-
-    @patch("scripts.trading212_connector.tiingo_json")
-    def test_plan_respects_per_sync_request_ceiling_before_download(self, tiingo_json):
-        with tempfile.TemporaryDirectory() as directory, patch("scripts.trading212_connector.CACHE_DIR", Path(directory)):
-            server = ConnectorServer(("127.0.0.1", 0))
-            try:
-                with self.assertRaises(TiingoError):
-                    sync_tiingo_plan(server, "TOKEN", [
-                        {"ticker": "AAPL", "from": "2026-01-01", "to": "2026-01-31"},
-                        {"ticker": "MSFT", "from": "2026-01-01", "to": "2026-01-31"},
-                    ], max_requests=1)
-                tiingo_json.assert_not_called()
-            finally:
-                server.server_close()
-
-    @patch("scripts.trading212_connector.tiingo_json")
-    def test_second_identical_price_query_uses_cache_without_api_call(self, tiingo_json):
-        tiingo_json.return_value = [{
-            "date": "2026-01-02T00:00:00.000Z",
-            "close": 100,
-            "adjClose": 99,
-            "divCash": 0,
-            "splitFactor": 1,
-        }]
-
-        class FakeServer:
-            tiingo_cache_lock = threading.Lock()
-
-            @staticmethod
-            def tiingo_usage():
-                return {"usedLastHour": 1, "budgetPerHour": 45, "remaining": 44}
-
-        with tempfile.TemporaryDirectory() as directory, patch("scripts.trading212_connector.CACHE_DIR", Path(directory)):
-            first = fetch_tiingo_prices(FakeServer(), "TOKEN", "AAPL", "2026-01-01", "2026-01-05")
-            second = fetch_tiingo_prices(FakeServer(), "TOKEN", "AAPL", "2026-01-01", "2026-01-05")
-        self.assertEqual(first["apiRequests"], 1)
-        self.assertTrue(second["cacheHit"])
-        self.assertEqual(second["apiRequests"], 0)
-        self.assertEqual(tiingo_json.call_count, 1)
-
 
 class HistoricalReportTests(unittest.TestCase):
     def test_long_period_is_split_into_annual_reports_without_gaps(self):
@@ -252,6 +175,79 @@ class HistoricalReportTests(unittest.TestCase):
         self.assertEqual(job["rows"][0]["Action"], "Deposit")
 
 
+class MaintainedApiReportTests(unittest.TestCase):
+    def tearDown(self):
+        RATE_LIMIT_STATE.clear()
+
+    def test_rate_limit_snapshot_keeps_only_public_counters(self):
+        record_rate_limit("/equity/positions?ticker=TEST", {
+            "x-ratelimit-limit": "50",
+            "x-ratelimit-period": "60",
+            "x-ratelimit-remaining": "47",
+            "x-ratelimit-reset": "1770000000",
+            "x-ratelimit-used": "3",
+            "authorization": "MUST_NOT_BE_STORED",
+        })
+        quota = rate_limit_snapshot()[0]
+        self.assertEqual(quota["endpoint"], "/equity/positions")
+        self.assertEqual(quota["remaining"], 47)
+        self.assertNotIn("authorization", quota)
+        self.assertNotIn("MUST_NOT_BE_STORED", json.dumps(quota))
+
+    @patch("scripts.trading212_connector.upstream_json")
+    def test_recent_activity_uses_exactly_three_read_only_requests(self, upstream_json):
+        upstream_json.side_effect = [
+            {"items": [{"id": 1}], "nextPagePath": "/next/orders"},
+            {"items": [{"reference": "DIV"}], "nextPagePath": None},
+            {"items": [], "nextPagePath": None},
+        ]
+        payload = fetch_recent_activity(("KEY", "SECRET"), "demo")
+        self.assertEqual(upstream_json.call_count, 3)
+        self.assertEqual(
+            [call.args[0] for call in upstream_json.call_args_list],
+            [
+                "/equity/history/orders?limit=50",
+                "/equity/history/dividends?limit=50",
+                "/equity/history/transactions?limit=50",
+            ],
+        )
+        self.assertTrue(payload["orders"]["hasMore"])
+        self.assertEqual(payload["dividends"]["count"], 1)
+
+    @patch("scripts.trading212_connector.reference_data")
+    @patch("scripts.trading212_connector.upstream_json")
+    def test_snapshot_keeps_core_data_when_pending_orders_are_forbidden(self, upstream_json, reference_data):
+        def response(path, *_args, **_kwargs):
+            if path == "/equity/account/summary":
+                return {"currency": "EUR", "totalValue": 100}
+            if path == "/equity/positions":
+                return []
+            if path == "/equity/orders":
+                raise Trading212Error(403, "Permission insuffisante")
+            raise AssertionError(path)
+        upstream_json.side_effect = response
+        reference_data.return_value = {"instruments": [], "exchanges": []}
+        with patch("scripts.trading212_connector.save_daily_snapshot"):
+            snapshot = fetch_snapshot(("KEY", "SECRET"), "demo")
+        self.assertTrue(snapshot["connected"])
+        self.assertEqual(snapshot["pendingOrders"], [])
+        self.assertEqual(len(snapshot["warnings"]), 1)
+        self.assertIn("Permission insuffisante", snapshot["warnings"][0])
+
+    @patch("scripts.trading212_connector.upstream_json")
+    def test_recent_activity_preserves_other_categories_after_one_failure(self, upstream_json):
+        upstream_json.side_effect = [
+            Trading212Error(403, "Permission history absente"),
+            {"items": [{"reference": "DIV"}], "nextPagePath": None},
+            {"items": [{"type": "DEPOSIT"}], "nextPagePath": None},
+        ]
+        payload = fetch_recent_activity(("KEY", "SECRET"), "demo")
+        self.assertTrue(payload["orders"]["unavailable"])
+        self.assertEqual(payload["dividends"]["count"], 1)
+        self.assertEqual(payload["transactions"]["count"], 1)
+        self.assertEqual(len(payload["warnings"]), 1)
+
+
 class DiagnosticLogTests(unittest.TestCase):
     def test_frontend_log_discards_unapproved_sensitive_fields(self):
         with self.assertLogs("portfolio_studio.frontend", level="INFO") as captured:
@@ -268,19 +264,48 @@ class DiagnosticLogTests(unittest.TestCase):
         self.assertNotIn("MUST_NOT_BE_LOGGED", output)
         self.assertNotIn("Total", output)
 
+    def test_dashboard_diagnostics_use_the_dedicated_logger(self):
+        with self.assertLogs("portfolio_studio.dashboard", level="WARNING") as captured:
+            log_frontend_event({
+                "level": "warning",
+                "event": "chart_partial_data",
+                "message": "Courbe partielle",
+                "source": "summary.capital",
+            }, "request-dashboard")
+        output = "\n".join(captured.output)
+        self.assertIn("chart_partial_data", output)
+        self.assertIn("summary.capital", output)
 
-class PriorityPortfolioTests(unittest.TestCase):
-    def test_priority_allocation_contains_the_ten_isins_and_totals_one_hundred_percent(self):
-        source = (Path(__file__).resolve().parent.parent / "app.js").read_text(encoding="utf-8")
-        block = source.split("const PRIORITY_PORTFOLIO = [", 1)[1].split("];", 1)[0]
-        weights = [int(value) for value in re.findall(r"targetWeight:\s*(\d+)", block)]
-        isins = set(re.findall(r"isin:\s*'([A-Z0-9]{12})'", block))
-        self.assertEqual(len(weights), 10)
-        self.assertEqual(sum(weights), 100)
-        self.assertEqual(isins, {
-            "IE00BYVQ9F29", "NL0011683594", "IE00BM67HM91", "IE00BDFBTQ78", "IE00BGYWFS63",
-            "LU0290357176", "IE000JXFRNI0", "LU1645380442", "IE00B4ND3602", "IE00BZ1NCS44",
-        })
+
+class LocalSnapshotTests(unittest.TestCase):
+    def test_daily_snapshot_is_sanitized_and_replaced_without_credentials(self):
+        snapshot = {
+            "syncedAt": "2026-09-20T08:00:00+00:00",
+            "account": {
+                "currency": "EUR", "totalValue": 1200,
+                "investments": {"currentValue": 1000, "totalCost": 900, "unrealizedProfitLoss": 100},
+                "cash": {"availableToTrade": 200},
+            },
+            "positions": [{
+                "instrument": {"ticker": "TEST", "isin": "XX0000000000"},
+                "quantity": 2, "currentPrice": 500,
+                "walletImpact": {"currentValue": 1000, "totalCost": 900, "unrealizedProfitLoss": 100},
+            }],
+            "apiKey": "MUST_NOT_BE_STORED", "secret": "MUST_NOT_BE_STORED",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("scripts.trading212_connector.LOCAL_DATA_DIR", root), patch("scripts.trading212_connector.SNAPSHOT_FILE", root / "portfolio-snapshots.json"):
+                save_daily_snapshot(snapshot)
+                snapshot["syncedAt"] = "2026-09-20T18:00:00+00:00"
+                snapshot["account"]["totalValue"] = 1250
+                save_daily_snapshot(snapshot)
+                records = load_snapshots()
+                raw = (root / "portfolio-snapshots.json").read_text(encoding="utf-8")
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["totalValue"], 1250)
+        self.assertNotIn("MUST_NOT_BE_STORED", raw)
+
 
 if __name__ == "__main__":
     unittest.main()

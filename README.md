@@ -1,5 +1,7 @@
 # Portfolio Studio
 
+L’interface peut être basculée à tout moment entre **🇫🇷 Français** et **🇬🇧 English (UK)** depuis le sélecteur situé dans l’en-tête. Le choix est conservé localement dans le navigateur et s’applique aussi aux vues chargées après un import ou une synchronisation.
+
 Application locale d'analyse d'exports Trading 212.
 
 ## Ouvrir l'application
@@ -40,8 +42,8 @@ Les journaux sont séparés par domaine, limités à 5 Mo par fichier et conserv
 - `logs/access.log` : méthode, chemin, statut HTTP, durée, identifiant de requête et navigateur ;
 - `logs/trading212-api.log` : endpoint appelé, durée, statut et compteurs de quota renvoyés par Trading 212 ;
 - `logs/history.log` : découpage annuel, génération, attente et téléchargement des rapports ;
-- `logs/frontend.log` : erreurs JavaScript, promesses rejetées et événements importants de l’interface ;
-- `logs/tiingo-api.log` : endpoint, statut et durée des appels de cours, sans jeton ni données financières personnelles ;
+- `logs/frontend.log` : connexions, imports et événements importants de l’interface ;
+- `logs/dashboard.log` : erreurs de calcul, graphiques incomplets, panneaux en échec et contrôles de rendu ;
 - `logs/errors.log` : agrégation de tous les avertissements et erreurs.
 
 Le dossier `logs/` est ignoré par Git. Les corps des requêtes API, les lignes financières, les clés, les secrets, les cookies et les en-têtes d’authentification ne sont jamais journalisés. Pour suivre tous les journaux :
@@ -54,21 +56,37 @@ Le navigateur s’ouvre sur l’interface de connexion. Utilisez une clé nouvel
 
 Le fichier **Démarrer Portfolio Studio.desktop** reste dans le dépôt : vous pouvez le copier sur le bureau, l’épingler ou en créer d’autres raccourcis selon vos préférences.
 
-L’API fournit les positions, cours et résultats latents actuels. Le bouton **Synchroniser l’historique** demande également à Trading 212 des rapports CSV annuels contenant les ordres, dividendes, intérêts, frais et mouvements de trésorerie. Ces rapports sont fusionnés avec les CSV locaux et les doublons sont ignorés. La préparation de plusieurs années peut prendre quelques minutes à cause des quotas officiels.
+L’API fournit les positions, cours et résultats latents actuels. Le bouton **Synchroniser l’historique** demande également à Trading 212 des rapports annuels contenant les ordres, dividendes, intérêts, frais et mouvements de trésorerie. La préparation de plusieurs années peut prendre quelques minutes à cause des quotas officiels.
 
-## Cours historiques Tiingo
+Les données API et les fichiers CSV locaux sont conservés dans deux jeux strictement séparés. Une connexion ou une actualisation API active le jeu API ; un import de fichier active le jeu CSV. Lorsque les deux existent, le sélecteur **Source active** permet de basculer toutes les vues et tous les calculs. Aucune opération API n’est fusionnée silencieusement avec une opération CSV.
 
-Dans **Données & imports**, saisissez uniquement le jeton disponible sur la [page API Token de Tiingo](https://api.tiingo.com/account/api/token). Ne saisissez jamais le mot de passe du compte. Le jeton est validé par le connecteur local, conservé uniquement en mémoire puis effacé à la déconnexion ou à l’arrêt.
+La page **Rapport API** complète cette synchronisation avec des fonctions strictement en lecture seule :
 
-Portfolio Studio impose un budget local strict de **45 requêtes Tiingo par heure**, inférieur à la limite gratuite de 50. Les cours téléchargés sont placés dans `cache/tiingo/`, ignoré par Git. Toute période déjà couverte est relue localement sans appel ; une période élargie ne télécharge que les intervalles manquants. Le compteur est conservé après un redémarrage afin qu’un redémarrage du connecteur ne contourne pas cette protection.
+- ventilation des liquidités disponibles, réservées et affectées aux paniers ;
+- gains réalisés et latents tels que déclarés par Trading 212 ;
+- positions enrichies avec ancienneté, poids, disponibilité, type et devise ;
+- ordres actuellement en attente ;
+- compteurs de quota observés pour chaque endpoint ;
+- rapprochement explicite entre le réalisé API et le réalisé calculé depuis l’historique de la source active ;
+- consultation des 50 événements les plus récents pour les ordres, dividendes et mouvements de compte.
 
-La jauge **Quota Tiingo protégé** affiche en permanence les appels utilisés, les crédits disponibles et le délai avant la récupération du prochain crédit dans la fenêtre glissante d’une heure. Elle passe en orange à dix crédits restants et en rouge à trois. Son rafraîchissement consulte uniquement le compteur du connecteur local et ne consomme aucun appel Tiingo.
+Le chargement initial consomme au maximum cinq appels : compte, positions, ordres en attente, instruments et places de marché. Les deux référentiels sont mis en cache pendant 24 heures. Une actualisation courante utilise trois appels, et le bouton d’activité récente utilise trois appels supplémentaires puis garde le résultat cinq minutes. Les événements récents ne sont jamais fusionnés automatiquement avec les calculs de la source active : ils servent au contrôle et indiquent clairement lorsqu’une pagination supplémentaire existe.
 
-Le **Plan de suivi des cours** constitue la liste blanche Tiingo. Pour chaque titre, choisissez le symbole exact, la date de début et activez ou non la case **Suivre**. Les positions ouvertes de Trading 212 peuvent être proposées, mais elles restent désactivées tant que vous n’avez pas vérifié la correspondance du symbole. **Estimer sans télécharger** interroge uniquement le cache local. **Valider et synchroniser la sélection** est la seule action qui lance le lot Tiingo. Le serveur recalcule alors le coût et annule intégralement le lot avant le premier appel si le budget disponible est insuffisant.
+## Couverture, bilan et instantanés
 
-Le bouton **Charger mon allocation prioritaire** installe la stratégie cible de 100 % décrite dans le projet : 45 % actions, 40 % obligations souveraines et indexées sur l’inflation, et 15 % actifs réels. Les dix lignes sont identifiées par ISIN, devise et poids cible. Les premiers achats et tickers Trading 212 sont rapprochés automatiquement après import des CSV. Les symboles Tiingo restent volontairement vides et les lignes désactivées jusqu’à vérification : un même ticker court peut désigner un instrument américain différent de l’UCITS européen détenu.
+La synthèse distingue la **période affichée** de la **couverture réellement importée**. Tant que l’historique depuis l’ouverture n’est pas confirmé ou qu’aucune valeur initiale datée n’est fournie, les résultats issus d’une période partielle restent identifiés comme tels. Les dépôts, retraits, résultats réalisés et revenus restent visibles comme activité observée, sans être présentés comme les totaux du compte.
 
-Le **Filtre économique** évite de consommer du quota sur des lignes négligeables. Par défaut, une ligne est recommandée si sa pondération cible, actuelle ou historique atteint 2 %, ou si elle représente au moins 1 % de la contribution absolue aux résultats. L’allocation prioritaire peut être conservée indépendamment de ces seuils. Pour les autres titres, la date suggérée commence au premier mois où la ligne devient significative. Le plafond par synchronisation est fixé à 12 appels par défaut et il est vérifié côté serveur avant le premier téléchargement. Une ligne exclue peut toujours être cochée manuellement comme exception explicite.
+Une fois l’API connectée, le bilan rapproche la valeur actuelle avec les apports nets, le résultat réalisé, les revenus, les frais et le latent renvoyé par Trading 212. Un écart résiduel signale notamment un historique incomplet, une conversion de devise ou une opération non reconnue. La confirmation d’historique et la valeur initiale ne sont conservées que pendant la session du navigateur.
+
+Le connecteur enregistre au maximum un instantané de valorisation par jour dans `local-data/portfolio-snapshots.json`. Une nouvelle actualisation le même jour remplace l’instantané précédent. Le fichier contient uniquement les valorisations utiles — jamais la clé ni le secret API — et le dossier `local-data/` est ignoré par Git. Cette collecte ne reconstitue pas le passé, mais permet de fiabiliser progressivement les performances de marché futures.
+
+Le graphique **Évolution du capital** fonctionne dans les deux modes indépendamment :
+
+- avec seulement des CSV, il sélectionne automatiquement **Capital reconstitué (CSV)** ;
+- avec seulement la connexion API, il sélectionne automatiquement **Valeur du portefeuille (API)** et utilise les instantanés enregistrés ;
+- avec les deux sources, le sélecteur global **Source active** recalcule tout le tableau de bord depuis la source choisie, sans mélange.
+
+Les périodes, le zoom et le regroupement mensuel, trimestriel ou annuel fonctionnent également en mode API seul. Le premier jour de collecte ne fournit naturellement qu’un point : Trading 212 ne transmettant pas les anciennes valorisations quotidiennes, la courbe de marché exacte commence au premier instantané local et s’enrichit ensuite sans reconstituer artificiellement le passé.
 
 Après une modification des fichiers de `views/`, régénérez ce paquet :
 
@@ -94,12 +112,17 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 - `styles.css` : design system et mise en page responsive.
 - `views/` : une vue HTML indépendante par outil.
 - `scripts/build-views.py` : génération du paquet de vues hors ligne.
+- `scripts/audit_portfolio_data.py` : audit en lecture seule de la qualité des exports CSV.
 - `scripts/trading212_connector.py` : passerelle locale en lecture seule vers l’API Trading 212.
 - `start-connected.sh` : lancement simple du mode API connecté.
 - `tests/` : tests automatisés du connecteur et de ses protections.
 - `data/` : exports Trading 212 chargés automatiquement.
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
+
+La page **Rééquilibrage** compare toutes les positions ouvertes à des pondérations cibles modifiables. Avec l’API, elle utilise les valeurs de marché et les liquidités disponibles ; avec des CSV seuls, elle reste utilisable mais signale explicitement que les coûts restants ne sont qu’une approximation des poids actuels. Deux modes sont proposés : achats seulement, ou achats et ventes. Un seuil d’ordre minimum, un nouvel apport, une répartition égale et l’allocation stratégique 45/40/15 peuvent être simulés. Les recommandations restent locales et aucun endpoint de passage d’ordre n’est appelé.
+
+La page **Déclaration fiscale** n’essaie pas de fabriquer un IFU : l’IFU est normalement établi par l’établissement payeur. Elle choisit automatiquement l’année de revenus correspondant à la campagne (`déclaration N = revenus N − 1`), compare les catégories détectées dans les CSV aux rubriques à contrôler et relègue les calculs détaillés dans une section avancée. Par défaut, l’année proposée est celle de la campagne courante lorsqu’elle existe dans les données importées.
 
 Les graphiques temporels disposent d’une accroche au point le plus proche. Faites glisser horizontalement sur un graphique pour dessiner une zone et appliquer cette période à l’ensemble du tableau de bord. Le bouton **Retour** restaure la plage précédente. L’intervalle peut être regroupé par mois, trimestre ou année depuis la barre supérieure.
 
@@ -118,6 +141,16 @@ Le sélecteur CSV accepte plusieurs fichiers simultanément. Vous pouvez égalem
 Les exports dont les périodes se chevauchent sont fusionnés. Le dédoublonnage utilise d'abord la colonne `ID` de Trading 212 puis, en son absence — notamment pour les dividendes — une empreinte des champs de l'opération. Le nombre d'occurrences identiques au sein d'un même fichier est préservé. Les fichiers sources ne sont jamais modifiés.
 
 La vue **Données & imports** contrôle aussi les valeurs invalides, les historiques de positions incomplets, les prix de revient impossibles à reconstituer et les montants en devise sans taux exploitable. Les splits et distributions ajustent les quantités sans créer artificiellement un gain ou une perte. Les paiements par carte sont traités comme des sorties de trésorerie ; les frais de carte, de dépôt et de conversion sont comptés dans les coûts explicites.
+
+### Audit reproductible des CSV
+
+Pour contrôler les exports de `manual_data/` sans les modifier :
+
+```sh
+python3 scripts/audit_portfolio_data.py manual_data
+```
+
+Ajoutez `--json` pour obtenir le détail exploitable par un autre outil. Une sortie avec le code `1` signifie qu’au moins une donnée bloque la fiabilité d’un agrégat : nombre invalide, montant non convertible, vente sans historique suffisant ou base fiscale nulle inexpliquée. Les montants en devise sans taux réel sont exclus et signalés ; ils ne sont jamais additionnés comme des euros et le taux `1` n’est jamais utilisé comme approximation. Un ajustement implicite de quantité n’est accepté que pour une clôture dont le prix de revient exporté correspond au coût reconstitué à 1 % près, et reste visible comme avertissement.
 
 Les dates sont classées selon `Time (UTC)`. Pour la préparation fiscale, vérifiez manuellement les opérations proches du changement d'année, les conventions fiscales et tout prix de revient signalé par le contrôle qualité.
 

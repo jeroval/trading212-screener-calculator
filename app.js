@@ -13,21 +13,11 @@ const money = new Intl.NumberFormat('fr-FR', {
         year: '2-digit'
     }),
     C = ['#6ea2ff', '#35d39e', '#a88bff', '#f5b955', '#ff7892', '#55c9e8', '#a5d568', '#ee8e55'];
-const PRIORITY_PORTFOLIO = [
-    { targetWeight: 15, currency: 'EUR', isin: 'IE00BYVQ9F29', yahooTicker: 'NQSE.DE', name: 'iShares Nasdaq 100 UCITS ETF EUR Hedged Acc', category: 'Actions · croissance cyclique', sourceTickers: ['NQSE'] },
-    { targetWeight: 20, currency: 'EUR', isin: 'NL0011683594', yahooTicker: 'TDIV.AS', name: 'VanEck Morningstar Developed Markets Dividend Leaders UCITS ETF', category: 'Actions · défensif, value et qualité', sourceTickers: ['TDIV'] },
-    { targetWeight: 5, currency: 'USD', isin: 'IE00BM67HM91', yahooTicker: 'XDW0.L', name: 'Xtrackers MSCI World Energy UCITS ETF 1C', category: 'Actions · énergie', sourceTickers: ['XDW0'] },
-    { targetWeight: 5, currency: 'USD', isin: 'IE00BDFBTQ78', yahooTicker: 'GDIG.L', name: 'VanEck S&P Global Mining UCITS ETF A', category: 'Actions · métaux industriels', sourceTickers: ['GDIG', 'GIGB'] },
-    { targetWeight: 20, currency: 'USD', isin: 'IE00BGYWFS63', yahooTicker: 'VDTA.L', name: 'Vanguard USD Treasury Bond UCITS ETF Acc', category: 'Obligations · souveraines USA', sourceTickers: ['VDTA'] },
-    { targetWeight: 5, currency: 'EUR', isin: 'LU0290357176', yahooTicker: 'X57E.DE', name: 'Xtrackers Eurozone Government Bond 5-7 UCITS ETF 1C', category: 'Obligations · souveraines zone euro', sourceTickers: ['X57E'] },
-    { targetWeight: 9, currency: 'USD', isin: 'IE000JXFRNI0', yahooTicker: 'TI5A.AS', name: 'iShares USD TIPS 0-5 UCITS ETF USD Acc', category: 'Obligations · inflation USA', sourceTickers: ['TI5A'] },
-    { targetWeight: 6, currency: 'EUR', isin: 'LU1645380442', yahooTicker: 'CHSN.DE', name: 'UBS Core BBG Euro Inflation Linked Bond 1-10 UCITS ETF EUR Acc', category: 'Obligations · inflation zone euro', sourceTickers: ['CHSN'] },
-    { targetWeight: 10, currency: 'USD', isin: 'IE00B4ND3602', yahooTicker: 'IGLN.L', name: 'iShares Physical Gold ETC', category: 'Actifs réels · or', sourceTickers: ['EGLN', 'SGLN'] },
-    { targetWeight: 5, currency: 'USD', isin: 'IE00BZ1NCS44', yahooTicker: 'ROLL.L', name: 'iShares Bloomberg Roll Select Commodity Swap UCITS ETF USD', category: 'Actifs réels · matières premières', sourceTickers: ['ROLL'] }
-];
 const S = {
         data: [],
+        datasets: { csv: [], api: [] },
         a: null,
+        activeSource: 'none',
         range: 12,
         unit: 'pct',
         sort: 'pnl',
@@ -39,16 +29,23 @@ const S = {
         rangeHistory: [],
         privacy: false,
         live: null,
+        apiActivity: null,
+        capitalSourceAuto: true,
+        rebalanceTargets: {},
         connectorAvailable: false,
         connectorVersion: 0,
         apiSession: false,
-        tiingoSession: false,
-        tiingoRateLimit: null,
-        tiingoQuotaTimer: null,
-        tiingoPlan: [],
+        baseCurrency: 'EUR',
         historyTimer: null,
+        historyConfirmed: false,
+        openingBalance: null,
         imports: [],
         duplicateCount: 0,
+        duplicateCounts: { csv: 0, api: 0 },
+        coverageSettings: {
+            csv: { historyConfirmed: false, openingBalance: null },
+            api: { historyConfirmed: false, openingBalance: null }
+        },
         demoLoaded: false
     },
     n = x => parseFloat(String(x || '').replace(',', '.')) || 0,
@@ -60,6 +57,43 @@ const S = {
         "'": '&#39;'
     } [c])),
     mn = m => D.format(new Date(m + '-15T12:00:00Z'));
+
+const currencyColumns = {
+    'Total': 'Currency (Total)',
+    'Result': 'Currency (Result)',
+    'Charge amount': 'Currency (Charge amount)',
+    'Deposit fee': 'Currency (Deposit fee)',
+    'Withholding tax': 'Currency (Withholding tax)',
+    'Stamp duty reserve tax': 'Currency (Stamp duty reserve tax)',
+    'Currency conversion fee': 'Currency (Currency conversion fee)',
+    'French transaction tax': 'Currency (French transaction tax)'
+};
+
+function datasetBaseCurrency(rows) {
+    const counts = new Map();
+    rows.filter(row => row.Action === 'Deposit').forEach(row => {
+        const currency = String(row['Currency (Total)'] || row['Currency (Charge amount)'] || '').trim().toUpperCase();
+        if (currency) counts.set(currency, (counts.get(currency) || 0) + 1)
+    });
+    if (!counts.size) rows.forEach(row => {
+        const currency = String(row['Currency (Total)'] || '').trim().toUpperCase();
+        if (currency) counts.set(currency, (counts.get(currency) || 0) + 1)
+    });
+    return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || 'EUR'
+}
+
+function baseAmount(row, field, baseCurrency = S.baseCurrency) {
+    const raw = String(row[field] || '').trim();
+    if (!raw) return 0;
+    const value = Number(raw.replace(',', '.')),
+        currency = String(row[currencyColumns[field]] || '').trim().toUpperCase();
+    if (!Number.isFinite(value)) return null;
+    if (!value) return 0;
+    if (!currency) return null;
+    if (currency === baseCurrency) return value;
+    const rate = n(row['Exchange rate']);
+    return rate > 0 && Math.abs(rate - 1) > 1e-8 ? value / rate : null
+}
 
 const currencyPattern = /[+\-−]?\s*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})*|\d+)(?:[,.]\d+)?\s*(?:[kM]\s*)?(?:€|£|¥|\$US|\$|EUR|USD|GBP|CHF)/gi;
 
@@ -212,7 +246,51 @@ function clientLog(level, event, details = {}) {
     }).catch(() => {})
 }
 
-window.addEventListener('error', event => clientLog('error', 'javascript_error', {
+const loggedDashboardIssues = new Set();
+
+function dashboardLog(level, event, message, source = '', error = null) {
+    const key = `${event}|${source}|${message}`;
+    if (loggedDashboardIssues.has(key)) return;
+    loggedDashboardIssues.add(key);
+    clientLog(level, event, {
+        message,
+        source,
+        stack: error?.stack || ''
+    })
+}
+
+function runPanelRender(panel, callback) {
+    try {
+        callback();
+        document.querySelector(`#${panel} > .dashboard-render-error`)?.remove()
+    } catch (error) {
+        dashboardLog('error', 'panel_render_error', error?.message || String(error), panel, error);
+        const view = document.querySelector(`#${panel}`);
+        if (view && !view.querySelector(':scope > .dashboard-render-error')) {
+            const notice = document.createElement('aside');
+            notice.className = 'dashboard-render-error';
+            notice.textContent = `Affichage partiellement indisponible (${panel}). Le diagnostic a été enregistré dans logs/dashboard.log.`;
+            view.prepend(notice)
+        }
+    }
+}
+
+function validateDashboardRender() {
+    const host = document.querySelector('#viewHost');
+    if (!host) return;
+    const invalidText = host.textContent.match(/\b(?:NaN|undefined|null)\b/i);
+    if (invalidText) dashboardLog('error', 'dashboard_invalid_text', `Valeur invalide affichée : ${invalidText[0]}`, document.querySelector('.view.active')?.id || 'unknown');
+    const ids = new Set();
+    host.querySelectorAll('[id]').forEach(node => {
+        if (ids.has(node.id)) dashboardLog('error', 'dashboard_duplicate_id', `Identifiant HTML dupliqué : ${node.id}`, document.querySelector('.view.active')?.id || 'unknown');
+        ids.add(node.id)
+    });
+    if (S.a) host.querySelectorAll('svg').forEach(svg => {
+        if (!svg.childNodes.length && svg.closest('.view')?.classList.contains('active')) dashboardLog('warning', 'chart_empty_render', `Graphique vide : ${svg.id || 'sans identifiant'}`, svg.closest('.view')?.id || 'unknown')
+    })
+}
+
+window.addEventListener('error', event => clientLog('error', 'dashboard_javascript_error', {
     message: event.message || 'Erreur JavaScript',
     source: event.filename || '',
     line: event.lineno || 0,
@@ -220,14 +298,14 @@ window.addEventListener('error', event => clientLog('error', 'javascript_error',
     stack: event.error?.stack || ''
 }));
 
-window.addEventListener('unhandledrejection', event => clientLog('error', 'unhandled_rejection', {
+window.addEventListener('unhandledrejection', event => clientLog('error', 'dashboard_unhandled_rejection', {
     message: event.reason?.message || String(event.reason || 'Promesse rejetée'),
     stack: event.reason?.stack || ''
 }));
 
-async function providerRequest(provider, path, options = {}) {
+async function connectorRequest(path, options = {}) {
     const started = performance.now();
-    const response = await fetch(`/api/${provider}/${path}`, {
+    const response = await fetch(`/api/trading212/${path}`, {
         ...options,
         cache: 'no-store',
         headers: {
@@ -241,15 +319,12 @@ async function providerRequest(provider, path, options = {}) {
     const durationMs = Math.round(performance.now() - started);
     if (!response.ok) {
         const message = payload.error || `Erreur du connecteur (${response.status})`;
-        clientLog('warning', 'connector_request_failed', { message, source: `${provider}/${path}`, status: response.status, durationMs });
+        clientLog('warning', 'connector_request_failed', { message, source: path, status: response.status, durationMs });
         throw new Error(message)
     }
-    clientLog('debug', 'connector_request_succeeded', { source: `${provider}/${path}`, status: response.status, durationMs });
+    clientLog('debug', 'connector_request_succeeded', { source: path, status: response.status, durationMs });
     return payload
 }
-
-const connectorRequest = (path, options = {}) => providerRequest('trading212', path, options);
-const tiingoRequest = (path, options = {}) => providerRequest('tiingo', path, options);
 
 function apiCurrency(value, currency = 'EUR') {
     try {
@@ -257,6 +332,17 @@ function apiCurrency(value, currency = 'EUR') {
     } catch (_) {
         return `${n(value).toLocaleString('fr-FR')} ${currency}`
     }
+}
+
+function finiteApiNumber(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null
+}
+
+function apiCurrencyOrDash(value, currency = 'EUR') {
+    const parsed = finiteApiNumber(value);
+    return parsed === null ? '—' : apiCurrency(parsed, currency)
 }
 
 function setApiMessage(message, error = false) {
@@ -273,477 +359,234 @@ function setHistoryMessage(message, error = false) {
     target.classList.toggle('negative', error)
 }
 
-function setTiingoMessage(message, error = false, price = false) {
-    const target = document.querySelector(price ? '#tiingoPriceMessage' : '#tiingoMessage');
-    if (!target) return;
-    target.textContent = message;
-    target.classList.toggle('negative', error)
-}
-
-function renderTiingoQuota() {
-    const quota = document.querySelector('#tiingoQuota'), rate = S.tiingoRateLimit;
-    if (!quota || !rate) return;
-    const budget = Math.max(1, Number(rate.budgetPerHour) || 45),
-        used = Math.max(0, Number(rate.usedLastHour) || 0),
-        remaining = Math.max(0, Number(rate.remaining) || 0),
-        progress = document.querySelector('#tiingoQuotaProgress'),
-        reset = rate.nextResetAt ? new Date(rate.nextResetAt) : null,
-        resetMs = reset && Number.isFinite(reset.getTime()) ? reset.getTime() - Date.now() : 0;
-    document.querySelector('#tiingoQuotaUsed').textContent = `${used} / ${budget}`;
-    progress.max = budget;
-    progress.value = used;
-    progress.setAttribute('aria-valuetext', `${used} appels utilisés sur ${budget}`);
-    document.querySelector('#tiingoQuotaRemaining').textContent = `${remaining} appel${remaining > 1 ? 's' : ''} disponible${remaining > 1 ? 's' : ''}`;
-    document.querySelector('#tiingoQuotaReset').textContent = resetMs > 0
-        ? `Prochain crédit dans ${resetMs < 3_600_000 ? `${Math.max(1, Math.ceil(resetMs / 60_000))} min` : `${Math.floor(resetMs / 3_600_000)} h ${Math.ceil((resetMs % 3_600_000) / 60_000)} min`}`
-        : used ? 'Actualisation du compteur en cours…' : 'Aucun appel récent';
-    quota.classList.toggle('warning', remaining <= 10 && remaining > 3);
-    quota.classList.toggle('critical', remaining <= 3);
-    clearTimeout(S.tiingoQuotaTimer);
-    if (resetMs > 0) S.tiingoQuotaTimer = setTimeout(refreshTiingoQuota, Math.min(resetMs + 1000, 60_000))
-}
-
-function updateTiingoQuota(rateLimit) {
-    if (!rateLimit) return;
-    S.tiingoRateLimit = rateLimit;
-    renderTiingoQuota()
-}
-
-async function refreshTiingoQuota() {
-    if (location.protocol === 'file:') return;
-    try {
-        const status = await tiingoRequest('status');
-        updateTiingoQuota(status.rateLimit)
-    } catch (_) { /* Le prochain état de connexion réessaiera. */ }
-}
-
-function setTiingoDateDefaults() {
-    const from = document.querySelector('#tiingoFrom'),
-        to = document.querySelector('#tiingoTo');
-    if (!from || !to) return;
-    const now = new Date(), today = now.toISOString().slice(0, 10);
-    now.setUTCMonth(now.getUTCMonth() - 3);
-    if (!from.value) from.value = now.toISOString().slice(0, 10);
-    if (!to.value) to.value = today;
-    from.max = today;
-    to.max = today
-}
-
-function renderTiingoConnection() {
-    const status = document.querySelector('#tiingoStatus');
-    if (!status) return;
-    const connected = Boolean(S.tiingoSession);
-    status.textContent = connected ? 'Tiingo connecté' : S.connectorAvailable ? 'Prêt à connecter' : 'Mode hors ligne';
-    status.className = `api-status ${connected ? 'online' : S.connectorAvailable ? 'ready' : 'offline'}`;
-    document.querySelector('#tiingoConnect').hidden = connected;
-    document.querySelector('#tiingoDisconnect').hidden = !connected;
-    document.querySelector('#tiingoToken').disabled = connected;
-    document.querySelector('#tiingoTest').hidden = !connected;
-    renderTiingoPlan();
-    setTiingoDateDefaults()
-}
-
-function tiingoPlanDefaults() {
-    const start = new Date();
-    start.setUTCFullYear(start.getUTCFullYear() - 3);
-    const input = document.querySelector('#tiingoPlanFrom');
-    if (input && !input.value) input.value = start.toISOString().slice(0, 10)
-}
-
-function saveTiingoPlan() {
-    try {
-        localStorage.setItem('portfolioTiingoPlan', JSON.stringify(S.tiingoPlan.map(item => ({
-            name: item.name,
-            ticker: item.ticker,
-            provider: item.provider || 'tiingo',
-            from: item.from,
-            enabled: item.enabled,
-            isin: item.isin || '',
-            currency: item.currency || '',
-            targetWeight: item.targetWeight || 0,
-            category: item.category || '',
-            sourceTickers: item.sourceTickers || [],
-            brokerTicker: item.brokerTicker || ''
-        }))))
-    } catch (_) { /* Le plan reste utilisable pour la session courante. */ }
-}
-
-function renderTiingoPlan() {
-    const body = document.querySelector('#tiingoPlanRows');
-    if (!body) return;
-    body.innerHTML = S.tiingoPlan.map((item, index) => `<tr>
-        <td><input type="checkbox" data-plan-index="${index}" data-plan-field="enabled" ${item.enabled ? 'checked' : ''} ${item.ticker ? '' : 'disabled'} aria-label="Suivre ${e(item.ticker || item.name)}"></td>
-        <td><input type="text" data-plan-index="${index}" data-plan-field="name" maxlength="80" value="${e(item.name || '')}" placeholder="Nom facultatif">${item.isin ? `<small>${e(item.category)} · cible ${e(item.targetWeight)} % · ${e(item.currency)}<br>ISIN ${e(item.isin)} · Trading 212 ${e((item.brokerTicker || item.sourceTickers?.join(' / ') || '—'))}</small>` : ''}${item.materiality ? `<small>Actuel ${P.format(item.materiality.currentWeight)} · historique ${P.format(item.materiality.historicalWeight)} · impact ${P.format(item.materiality.impactWeight)}</small>` : ''}</td>
-        <td><select data-plan-index="${index}" data-plan-field="provider"><option value="yahoo" ${item.provider === 'yahoo' ? 'selected' : ''}>Yahoo</option><option value="tiingo" ${item.provider !== 'yahoo' ? 'selected' : ''}>Tiingo</option></select></td>
-        <td><input type="text" data-plan-index="${index}" data-plan-field="ticker" maxlength="64" value="${e(item.ticker || '')}" placeholder="À valider" spellcheck="false"></td>
-        <td><input type="date" data-plan-index="${index}" data-plan-field="from" value="${e(item.from)}"></td>
-        <td class="plan-state ${item.error ? 'negative' : ''}">${e(item.state || (item.enabled ? 'À estimer' : 'Non suivi'))}</td>
-        <td><button type="button" data-plan-remove="${index}" title="Retirer du plan">×</button></td>
-    </tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun titre dans le plan.</td></tr>';
-    const active = S.tiingoPlan.filter(item => item.enabled).length;
-    const needsTiingo = S.tiingoPlan.some(item => item.enabled && item.provider === 'tiingo');
-    document.querySelector('#tiingoPlanSync').disabled = !active || (needsTiingo && !S.tiingoSession);
-    document.querySelector('#tiingoPlanEstimate').disabled = !active;
-    tiingoPlanDefaults()
-}
-
-function addTiingoPlanItem(name, ticker, from, provider = 'yahoo', enabled = true, state = 'À estimer') {
-    ticker = ticker.trim().toUpperCase();
-    const validTicker = provider === 'yahoo' ? /^[A-Z0-9][A-Z0-9.\-^=:]{0,63}$/.test(ticker) : /^[A-Z0-9][A-Z0-9.\-^:]{0,31}$/.test(ticker);
-    if (!validTicker || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
-        setTiingoMessage('Le symbole fournisseur ou la date de début est invalide.', true, false);
-        return false
+function signedExternalFlow(row) {
+    const action = row.Action || '', total = baseAmount(row, 'Total');
+    if (action === 'Deposit') {
+        const chargeRaw = String(row['Charge amount'] || '').trim();
+        return chargeRaw ? baseAmount(row, 'Charge amount') : total
     }
-    if (S.tiingoPlan.some(item => item.ticker === ticker && item.provider === provider)) {
-        setTiingoMessage(`${ticker} figure déjà dans le plan ${provider}.`, true, false);
-        return false
-    }
-    S.tiingoPlan.push({ name: name.trim(), ticker, from, provider, enabled, state });
-    saveTiingoPlan();
-    renderTiingoPlan();
-    return true
+    if (action === 'Withdrawal' || action === 'Card debit') return total > 0 ? -total : total;
+    return 0
 }
 
-function loadPriorityPortfolio() {
-    let added = 0, updated = 0;
-    PRIORITY_PORTFOLIO.forEach(preset => {
-        const rows = S.data.filter(row => String(row.ISIN || '').toUpperCase() === preset.isin),
-            dates = rows.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
-            brokerTickers = [...new Set(rows.map(row => String(row.Ticker || '').toUpperCase()).filter(Boolean))],
-            existing = S.tiingoPlan.find(item => item.isin === preset.isin);
-        if (existing) {
-            existing.from = dates[0] || existing.from;
-            existing.brokerTicker = brokerTickers.join(' / ') || existing.brokerTicker;
-            existing.targetWeight = preset.targetWeight;
-            existing.category = preset.category;
-            existing.provider = 'yahoo';
-            existing.ticker = preset.yahooTicker;
-            existing.enabled = true;
-            existing.state = 'Yahoo vérifié par ISIN';
-            updated++;
-            return
+function externalFlowSummary(rows, from = '') {
+    return rows.reduce((summary, row) => {
+        const day = String(row['Time (UTC)'] || '').slice(0, 10);
+        if (from && day < from) return summary;
+        const flow = signedExternalFlow(row);
+        if (flow === null) {
+            summary.unavailable++;
+            return summary
         }
-        S.tiingoPlan.push({
-            ...preset,
-            sourceTickers: [...preset.sourceTickers],
-            brokerTicker: brokerTickers.join(' / '),
-            provider: 'yahoo',
-            ticker: preset.yahooTicker,
-            from: dates[0] || '2023-06-14',
-            enabled: true,
-            state: 'Yahoo vérifié par ISIN',
-        });
-        added++
-    });
-    saveTiingoPlan();
-    renderTiingoPlan();
-    evaluateTiingoMateriality(false);
-    setTiingoMessage(`Allocation prioritaire chargée : ${added} ajout(s), ${updated} mise(s) à jour. Les 10 symboles Yahoo ont été vérifiés par ISIN et sont sélectionnés.`)
+        if (flow > 0) summary.deposits += flow;
+        if (flow < 0) summary.withdrawals += Math.abs(flow);
+        summary.net += flow;
+        if (flow) summary.flows.push({ date: day, value: flow });
+        return summary
+    }, { deposits: 0, withdrawals: 0, net: 0, flows: [], unavailable: 0 })
 }
 
-function refreshPriorityPortfolioMatches() {
-    let changed = false;
-    S.tiingoPlan.filter(item => item.isin).forEach(item => {
-        const rows = S.data.filter(row => String(row.ISIN || '').toUpperCase() === item.isin),
-            dates = rows.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
-            tickers = [...new Set(rows.map(row => String(row.Ticker || '').toUpperCase()).filter(Boolean))];
-        if (dates[0] && dates[0] !== item.from) {
-            item.from = dates[0];
-            changed = true
-        }
-        if (tickers.length && tickers.join(' / ') !== item.brokerTicker) {
-            item.brokerTicker = tickers.join(' / ');
-            changed = true
-        }
-    });
-    if (changed) {
-        saveTiingoPlan();
-        renderTiingoPlan()
-    }
+function observedComponents(rows, from = '', baseCurrency = S.baseCurrency) {
+    return rows.reduce((totals, row) => {
+        const day = String(row['Time (UTC)'] || '').slice(0, 10), action = row.Action || '';
+        if (from && day < from) return totals;
+        const relevant = action === 'Market sell' || /Dividend|Interest|cashback/i.test(action) ||
+            action === 'Deposit' || action === 'New card cost' || action === 'Currency conversion';
+        if (!relevant) return totals;
+        let value;
+        if (action === 'Market sell') value = baseAmount(row, 'Result', baseCurrency);
+        else if (/Dividend|Interest|cashback/i.test(action)) value = baseAmount(row, 'Total', baseCurrency);
+        else if (action === 'Deposit') value = baseAmount(row, 'Deposit fee', baseCurrency);
+        else value = baseAmount(row, 'Total', baseCurrency);
+        if (value === null) totals.unavailable++;
+        else if (action === 'Market sell') totals.realized += value;
+        else if (/Dividend|Interest|cashback/i.test(action)) totals.income += value;
+        else if (action === 'Deposit' || action === 'New card cost' || action === 'Currency conversion') totals.costs += value;
+        return totals
+    }, { realized: 0, income: 0, costs: 0, unavailable: 0 })
 }
 
-function tiingoMaterialitySettings() {
+function accountTotalValue() {
+    const account = S.live?.account || {}, investments = account.investments || {}, cash = account.cash || {};
+    const explicit = account.totalValue === null || account.totalValue === undefined ? NaN : Number(account.totalValue);
+    if (Number.isFinite(explicit)) return explicit;
+    return n(investments.currentValue) + n(cash.total ?? cash.availableToTrade)
+}
+
+function coverageDiagnostics() {
+    const ordered = [...S.data].filter(row => row['Time (UTC)']).sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)'])),
+        first = ordered[0], last = ordered.at(-1),
+        snapshots = S.activeSource === 'api' && Array.isArray(S.live?.snapshots) ? S.live.snapshots : [],
+        firstSnapshot = snapshots.map(item => item.date).filter(Boolean).sort()[0] || '',
+        historyGaps = ordered.length ? dataQuality(ordered).insufficientHistory : 0,
+        mode = S.openingBalance && ordered.length ? 'baseline' : S.historyConfirmed && ordered.length && !historyGaps ? 'complete' : ordered.length ? 'partial' : 'none';
     return {
-        minWeight: Math.max(0, n(document.querySelector('#tiingoMinWeight')?.value)) / 100,
-        minImpact: Math.max(0, n(document.querySelector('#tiingoMinImpact')?.value)) / 100,
-        maxBatch: Math.max(1, Math.min(45, Math.round(n(document.querySelector('#tiingoMaxBatch')?.value) || 12))),
-        keepPriority: Boolean(document.querySelector('#tiingoKeepPriority')?.checked)
+        mode,
+        first: String(first?.['Time (UTC)'] || '').slice(0, 10),
+        last: String(last?.['Time (UTC)'] || '').slice(0, 10),
+        firstAction: first?.Action || '',
+        firstSnapshot,
+        historyGaps,
+        startsWithDeposit: first?.Action === 'Deposit'
     }
 }
 
-function tiingoPlanSourceTickers(item) {
-    const values = [
-        ...(item.sourceTickers || []),
-        ...String(item.brokerTicker || '').split('/'),
-    ].map(value => String(value).trim().toUpperCase()).filter(Boolean);
-    if (item.isin) {
-        S.data.filter(row => String(row.ISIN || '').toUpperCase() === item.isin)
-            .forEach(row => values.push(String(row.Ticker || '').trim().toUpperCase()))
+function formatDay(value) {
+    if (!value) return '—';
+    const parsed = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
+    return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString('fr-FR')
+}
+
+function sourceProfile() {
+    const hasApi = Boolean(S.live?.connected),
+        hasApiHistory = Boolean(S.datasets.api.length), hasCsv = Boolean(S.datasets.csv.length);
+    return { hasApi, hasApiHistory, hasCsv, apiOnly: S.activeSource === 'api', csvOnly: S.activeSource === 'csv' }
+}
+
+function sourceTitle(source = S.activeSource) {
+    return source === 'api' ? 'API Trading 212' : source === 'csv' ? 'fichiers CSV' : 'aucune source'
+}
+
+function activateDataSource(source, renderDataset = true) {
+    if (!['api', 'csv'].includes(source)) return;
+    const previous = S.activeSource;
+    if (['api', 'csv'].includes(previous)) {
+        S.coverageSettings[previous] = { historyConfirmed: S.historyConfirmed, openingBalance: S.openingBalance }
     }
-    return new Set(values.filter(Boolean))
-}
-
-function tiingoMateriality(item, settings) {
-    const lines = S.a?.lines || [],
-        peak = line => Math.max(line.cost || 0, ...Object.values(line.months || {}).flatMap(month => [month.startCost || 0, month.endCost || 0])),
-        totalPeak = lines.reduce((sum, line) => sum + peak(line), 0),
-        totalImpact = lines.reduce((sum, line) => sum + Math.abs(line.pnl || 0), 0),
-        sourceTickers = tiingoPlanSourceTickers(item),
-        matchingLines = lines.filter(line => sourceTickers.has(String(line.ticker || '').toUpperCase())),
-        historicalCapital = matchingLines.reduce((sum, line) => sum + peak(line), 0),
-        historicalWeight = totalPeak ? historicalCapital / totalPeak : 0,
-        impactWeight = totalImpact ? matchingLines.reduce((sum, line) => sum + Math.abs(line.pnl || 0), 0) / totalImpact : 0,
-        positions = Array.isArray(S.live?.positions) ? S.live.positions : [],
-        totalCurrent = positions.reduce((sum, position) => sum + Math.max(0, n(position.walletImpact?.currentValue)), 0),
-        currentValue = positions.filter(position => {
-            const instrument = position.instrument || {};
-            return (item.isin && String(instrument.isin || '').toUpperCase() === item.isin) || sourceTickers.has(String(instrument.ticker || '').toUpperCase())
-        }).reduce((sum, position) => sum + Math.max(0, n(position.walletImpact?.currentValue)), 0),
-        currentWeight = totalCurrent ? currentValue / totalCurrent : 0,
-        targetWeight = Math.max(0, n(item.targetWeight)) / 100,
-        priority = Boolean(item.isin && PRIORITY_PORTFOLIO.some(preset => preset.isin === item.isin)),
-        recommended = (settings.keepPriority && priority) || Math.max(targetWeight, currentWeight, historicalWeight) >= settings.minWeight || impactWeight >= settings.minImpact;
-    let suggestedFrom = item.from;
-    if (!priority && S.a?.months?.length && matchingLines.length) {
-        const bookByMonth = new Map(S.a.months.map(month => [month.month, Math.max(0, month.endBook || 0)])),
-            qualifying = [];
-        matchingLines.forEach(line => Object.entries(line.months || {}).forEach(([month, values]) => {
-            const book = bookByMonth.get(month) || 0,
-                weight = book ? Math.max(0, values.endCost || values.startCost || 0) / book : 0;
-            if (weight >= settings.minWeight || Math.abs(values.pnl || 0) >= settings.minImpact * Math.max(1, totalImpact)) qualifying.push(month)
-        }));
-        if (qualifying.length) suggestedFrom = `${qualifying.sort()[0]}-01`
+    S.activeSource = source;
+    S.data = [...S.datasets[source]];
+    S.duplicateCount = S.duplicateCounts[source] || 0;
+    S.historyConfirmed = S.coverageSettings[source].historyConfirmed;
+    S.openingBalance = S.coverageSettings[source].openingBalance;
+    document.body.classList.toggle('source-without-history', source === 'api' && !S.data.length);
+    if (source === 'api' && !S.data.length) {
+        const historicalViews = new Set(['performance', 'activity', 'costs', 'dividends', 'tax', 'heatmap', 'positions']),
+            currentView = document.querySelector('.view.active')?.id;
+        if (historicalViews.has(currentView) && typeof activateTool === 'function') activateTool('summary')
     }
-    return { currentWeight, historicalWeight, impactWeight, targetWeight, historicalCapital, priority, recommended, suggestedFrom }
-}
-
-function evaluateTiingoMateriality(applySelection = false) {
-    const settings = tiingoMaterialitySettings();
-    let retained = 0, ignored = 0;
-    S.tiingoPlan.forEach(item => {
-        item.materiality = tiingoMateriality(item, settings);
-        if (applySelection) {
-            item.enabled = Boolean(item.ticker && item.materiality.recommended);
-            if (item.enabled && item.materiality.suggestedFrom) item.from = item.materiality.suggestedFrom
-        }
-        if (!item.ticker) item.state = 'Symbole fournisseur à valider';
-        else if (item.materiality.recommended) {
-            retained++;
-            if (applySelection) item.state = 'Retenu par le filtre économique'
-        } else {
-            ignored++;
-            if (applySelection) item.state = 'Ignoré · impact insuffisant'
-        }
-    });
-    if (applySelection) saveTiingoPlan();
-    renderTiingoPlan();
-    const target = document.querySelector('#tiingoMaterialityMessage');
-    if (target) target.textContent = `${retained} ligne(s) significative(s), ${ignored} ignorée(s) · seuil de poids ${P.format(settings.minWeight)} · seuil d’impact ${P.format(settings.minImpact)} · plafond ${settings.maxBatch} appels par lot.`;
-    try { localStorage.setItem('portfolioTiingoPolicy', JSON.stringify(settings)) } catch (_) { /* Préférences non persistées. */ }
-}
-
-function addManualTiingoPlanItem() {
-    const name = document.querySelector('#tiingoPlanName'),
-        provider = document.querySelector('#tiingoPlanProvider'),
-        ticker = document.querySelector('#tiingoPlanTicker'),
-        from = document.querySelector('#tiingoPlanFrom');
-    if (addTiingoPlanItem(name.value, ticker.value, from.value, provider.value)) {
-        name.value = '';
-        ticker.value = '';
-        setTiingoMessage('Titre ajouté au plan. Aucun appel Tiingo n’a été effectué.')
+    renderSourceAwareInterface();
+    if (renderDataset && S.data.length) rebuildDataset(S.data, sourceTitle(source));
+    else if (renderDataset) {
+        S.a = null;
+        document.querySelector('#subtitle').textContent = `${sourceTitle(source)} · historique non chargé`;
+        renderDataManager();
+        refreshCapitalView();
+        rebalanceView()
     }
 }
 
-function suggestedTiingoTicker(value) {
-    return String(value || '').toUpperCase().replace(/_(US|UK|GB|DE|FR|NL|ES|IT|CH|CA|AU)_EQ$/, '').replace(/_EQ$/, '')
+function renderSourceAwareInterface() {
+    const profile = sourceProfile(), summaryCards = document.querySelector('#historicalSummaryCards'),
+        capitalOption = document.querySelector('#capitalHistoryOption'), performanceDescription = document.querySelector('#performanceSourceDescription');
+    if (summaryCards) summaryCards.hidden = profile.apiOnly;
+    if (capitalOption) capitalOption.textContent = (profile.apiOnly ? 'Capital reconstitué (historique API)' : 'Capital reconstitué (CSV)') + (S.a?.excludedAmounts ? ' · partiel' : '');
+    if (performanceDescription) performanceDescription.textContent = profile.apiOnly
+        ? 'Activité documentée par l’historique API, sans cours historiques de fin de mois'
+        : 'Activité documentée par les CSV, sans cours historiques de fin de mois'
+    const picker = document.querySelector('#sourcePicker'), selector = document.querySelector('#activeDataSource');
+    if (picker && selector) {
+        const available = Number(profile.hasApi || profile.hasApiHistory) + Number(profile.hasCsv);
+        picker.hidden = available < 2;
+        selector.value = S.activeSource === 'csv' ? 'csv' : 'api';
+        selector.querySelector('[value="api"]').disabled = !(profile.hasApi || profile.hasApiHistory);
+        selector.querySelector('[value="csv"]').disabled = !profile.hasCsv
+    }
 }
 
-function suggestOpenPositionsForTiingo() {
-    const positions = Array.isArray(S.live?.positions) ? S.live.positions : [];
-    if (!positions.length) {
-        setTiingoMessage('Connectez Trading 212 pour proposer les positions ouvertes, ou ajoutez les symboles manuellement.', true);
+function renderCoverage() {
+    const status = document.querySelector('#coverageStatus');
+    if (!status) return;
+    const coverage = coverageDiagnostics(), timeline = document.querySelector('#coverageTimeline');
+    document.querySelector('#coverageFirst').textContent = formatDay(coverage.first);
+    document.querySelector('#coverageLast').textContent = formatDay(coverage.last);
+    document.querySelector('#coverageSnapshot').textContent = formatDay(coverage.firstSnapshot);
+    document.querySelector('.coverage-known').textContent = coverage.first ? `${formatDay(coverage.first)} → ${formatDay(coverage.last)}` : 'Aucune donnée importée';
+    timeline.classList.toggle('complete', coverage.mode === 'complete');
+    document.querySelector('.coverage-unknown').hidden = coverage.mode === 'complete';
+    const settings = {
+        complete: ['Historique confirmé', 'ok', 'Depuis l’ouverture', 'Les gains globaux peuvent être rapprochés avec la valeur actuelle. La confirmation reste sous votre responsabilité.'],
+        baseline: ['Période calculable', 'ok', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'La performance est calculée depuis la valeur initiale saisie. Les années antérieures restent hors périmètre.'],
+        partial: ['Historique partiel', 'warn', 'Activité uniquement', coverage.historyGaps ? `${coverage.historyGaps} vente(s) utilisent des quantités absentes de l’historique : la confirmation de complétude ne peut pas être retenue.` : coverage.startsWithDeposit ? 'Le premier événement est un dépôt, mais confirmez que cet export commence bien à l’ouverture du compte avant d’utiliser un gain global.' : 'Le début du compte ou sa valeur initiale manque. Les gains globaux et annualisés sont volontairement masqués.'],
+        none: ['Aucune donnée', 'info', 'Activité uniquement', 'Importez les opérations depuis l’ouverture, ou fournissez une valeur initiale datée.']
+    }[coverage.mode];
+    status.textContent = settings[0];
+    status.className = `quality-status ${settings[1]}`;
+    document.querySelector('#coverageMode').textContent = settings[2];
+    document.querySelector('#coverageMessage').textContent = settings[3];
+    const performanceWarning = document.querySelector('#performanceCoverage');
+    if (performanceWarning) performanceWarning.textContent = (coverage.mode === 'complete'
+        ? 'Historique confirmé complet. Les barres restent une mesure des résultats réalisés et revenus, pas une TWR de marché.'
+        : coverage.mode === 'baseline'
+            ? `Période calculable depuis le ${formatDay(S.openingBalance.date)}, mais les barres mensuelles restent limitées aux résultats documentés.`
+            : 'Historique partiel : les mois sans opération ne signifient pas une performance de marché de 0 %. Les gains globaux restent masqués.')
+        + (S.a?.excludedAmounts ? ` ${S.a.excludedAmounts} montant(s) non convertible(s) sont exclus et affichés comme inconnus, jamais comme 0.` : '');
+    if (coverage.historyGaps) S.historyConfirmed = false;
+    document.querySelector('#historyComplete').checked = S.historyConfirmed;
+    document.querySelector('#historyComplete').disabled = !S.data.length;
+    const openingDate = document.querySelector('#openingDate'), openingValue = document.querySelector('#openingValue');
+    if (S.openingBalance) {
+        openingDate.value = S.openingBalance.date;
+        openingValue.value = S.openingBalance.value
+    } else if (!openingDate.value && coverage.first) openingDate.value = coverage.first;
+    document.querySelector('#clearOpeningBalance').hidden = !S.openingBalance
+}
+
+function reconciliationRows(values, currency) {
+    const max = Math.max(1, ...values.map(item => Math.abs(item.value)));
+    return values.map(item => `<div class="bridge-row"><span>${e(item.label)}</span><div class="bridge-track"><div class="bridge-fill" style="width:${Math.max(1, Math.abs(item.value) / max * 100)}%;background:${item.color}"></div></div><strong class="${item.value < 0 ? 'negative' : item.value > 0 ? 'positive' : ''}">${apiCurrency(item.value, currency)}</strong></div>`).join('')
+}
+
+function renderAccountReconciliation() {
+    const panel = document.querySelector('#accountReconciliation');
+    if (!panel) return;
+    if (S.activeSource !== 'api' || !S.live?.connected) {
+        panel.hidden = true;
         return
     }
-    let added = 0;
-    const fallback = new Date();
-    fallback.setUTCFullYear(fallback.getUTCFullYear() - 3);
-    positions.forEach(position => {
-        const instrument = position.instrument || {},
-            sourceTicker = String(instrument.ticker || ''),
-            ticker = suggestedTiingoTicker(sourceTicker),
-            dates = S.data.filter(row => {
-                const rowTicker = String(row.Ticker || '').toUpperCase();
-                return /buy/i.test(String(row.Action || '')) && (rowTicker === sourceTicker.toUpperCase() || rowTicker === ticker)
-            }).map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort(),
-            from = dates[0] || fallback.toISOString().slice(0, 10);
-        const priority = S.tiingoPlan.find(item => item.isin && item.sourceTickers?.includes(sourceTicker.toUpperCase()));
-        if (priority) {
-            priority.brokerTicker = sourceTicker;
-            priority.from = dates[0] || priority.from;
-            return
-        }
-        if (ticker && !S.tiingoPlan.some(item => item.ticker === ticker)) {
-            S.tiingoPlan.push({
-                name: instrument.name || sourceTicker,
-                ticker,
-                provider: 'tiingo',
-                from,
-                enabled: false,
-                state: 'Suggestion à confirmer',
-            });
-            added++
-        }
-    });
-    saveTiingoPlan();
-    renderTiingoPlan();
-    evaluateTiingoMateriality(false);
-    setTiingoMessage(`${added} proposition(s) ajoutée(s), désactivées par défaut. Vérifiez les symboles puis cochez ceux à suivre.`)
-}
-
-function activeTiingoPlanPayload() {
-    const today = new Date().toISOString().slice(0, 10);
-    return S.tiingoPlan.filter(item => item.enabled).map(item => ({ provider: item.provider || 'tiingo', ticker: item.ticker.trim().toUpperCase(), from: item.from, to: today }))
-}
-
-function applyTiingoPlanEstimate(result) {
-    const byTicker = new Map((result.items || []).map(item => [`${item.provider}:${item.ticker}`, item]));
-    S.tiingoPlan.forEach(item => {
-        const estimate = byTicker.get(`${item.provider || 'tiingo'}:${item.ticker.trim().toUpperCase()}`);
-        if (!estimate) return;
-        item.error = false;
-        item.state = estimate.cached ? 'À jour · 0 appel' : `${estimate.requiredRequests} appel(s) requis`
-    });
-    renderTiingoPlan()
-}
-
-async function estimateTiingoPlan() {
-    const items = activeTiingoPlanPayload();
-    if (!items.length) return;
-    setTiingoMessage('Estimation locale du plan, sans appel à Tiingo…');
-    try {
-        const result = await providerRequest('market', 'plan/estimate', { method: 'POST', body: JSON.stringify({ items }) });
-        updateTiingoQuota(result.tiingoRateLimit);
-        applyTiingoPlanEstimate(result);
-        const maxBatch = tiingoMaterialitySettings().maxBatch,
-            canSync = result.canSync && result.requiredRequests <= maxBatch;
-        setTiingoMessage(`${items.length} titre(s) · ${result.requestsByProvider?.yahoo || 0} appel(s) Yahoo + ${result.requestsByProvider?.tiingo || 0} Tiingo · plafond ${maxBatch} · ${result.tiingoRateLimit?.remaining ?? 0} crédits Tiingo disponibles. ${canSync ? 'Le lot peut être lancé.' : 'Réduisez la sélection ou attendez.'}`, !canSync)
-    } catch (error) {
-        setTiingoMessage(error.message, true)
-    }
-}
-
-async function syncTiingoPlan() {
-    const items = activeTiingoPlanPayload(), button = document.querySelector('#tiingoPlanSync');
-    const needsTiingo = items.some(item => item.provider === 'tiingo');
-    if (!items.length || (needsTiingo && !S.tiingoSession)) return;
-    button.disabled = true;
-    setTiingoMessage('Validation du budget puis synchronisation des seules plages manquantes…');
-    try {
-        const maxRequests = tiingoMaterialitySettings().maxBatch,
-            result = await providerRequest('market', 'plan/sync', { method: 'POST', body: JSON.stringify({ items, maxRequests }) }),
-            byTicker = new Map((result.items || []).map(item => [`${item.provider}:${item.ticker}`, item]));
-        updateTiingoQuota(result.tiingoRateLimit);
-        S.tiingoPlan.forEach(item => {
-            const synced = byTicker.get(`${item.provider || 'tiingo'}:${item.ticker.trim().toUpperCase()}`);
-            if (!synced) return;
-            item.error = false;
-            item.state = `${synced.priceCount} cours · ${synced.apiRequests ? `${synced.apiRequests} appel` : 'cache'}`
-        });
-        renderTiingoPlan();
-        setTiingoMessage(`Plan synchronisé : ${result.requestsByProvider?.yahoo || 0} appel(s) Yahoo, ${result.requestsByProvider?.tiingo || 0} Tiingo · quota Tiingo ${result.tiingoRateLimit?.usedLastHour || 0}/45.`)
-    } catch (error) {
-        setTiingoMessage(error.message, true)
-    } finally {
-        renderTiingoPlan()
-    }
-}
-
-async function checkTiingo() {
-    if (location.protocol === 'file:') {
-        S.tiingoSession = false;
-        renderTiingoConnection();
-        setTiingoMessage('L’API Tiingo nécessite le lancement connecté via Démarrer Portfolio Studio.desktop.');
-        return
-    }
-    try {
-        const status = await tiingoRequest('status');
-        S.tiingoSession = Boolean(status.connected);
-        updateTiingoQuota(status.rateLimit);
-        renderTiingoConnection();
-        setTiingoMessage(status.connected
-            ? `Session Tiingo active · ${status.rateLimit?.usedLastHour || 0}/45 appels utilisés sur la dernière heure.`
-            : `Saisissez votre jeton API Tiingo gratuit · ${status.rateLimit?.usedLastHour || 0}/45 appels utilisés sur la dernière heure.`)
-    } catch (error) {
-        S.tiingoSession = false;
-        renderTiingoConnection();
-        setTiingoMessage(`Connecteur Tiingo indisponible : ${error.message}`, true)
-    }
-}
-
-async function connectTiingo() {
-    if (!S.connectorAvailable) {
-        setTiingoMessage('Connecteur indisponible. Utilisez Démarrer Portfolio Studio.desktop.', true);
-        return
-    }
-    const input = document.querySelector('#tiingoToken'),
-        token = input.value.trim(),
-        button = document.querySelector('#tiingoConnect');
-    if (!token) {
-        setTiingoMessage('Saisissez votre jeton API Tiingo.', true);
-        return
-    }
-    button.disabled = true;
-    setTiingoMessage('Validation sécurisée du jeton auprès de Tiingo…');
-    try {
-        const result = await tiingoRequest('connect', { method: 'POST', body: JSON.stringify({ token }) });
-        S.tiingoSession = true;
-        updateTiingoQuota(result.rateLimit);
-        input.value = '';
-        renderTiingoConnection();
-        setTiingoMessage(`Tiingo connecté · ${result.rateLimit?.usedLastHour || 1}/45 appels utilisés sur la dernière heure. Le jeton reste uniquement en mémoire.`)
-    } catch (error) {
-        setTiingoMessage(error.message, true)
-    } finally {
-        input.value = '';
-        button.disabled = false
-    }
-}
-
-async function disconnectTiingo() {
-    try { await tiingoRequest('session', { method: 'DELETE' }) } catch (_) { /* Session locale déjà arrêtée. */ }
-    S.tiingoSession = false;
-    document.querySelector('#tiingoPricePreview').hidden = true;
-    renderTiingoConnection();
-    setTiingoMessage('Session Tiingo déconnectée et jeton effacé de la mémoire.')
-}
-
-async function fetchTiingoPreview() {
-    const ticker = document.querySelector('#tiingoTicker').value.trim().toUpperCase(),
-        from = document.querySelector('#tiingoFrom').value,
-        to = document.querySelector('#tiingoTo').value,
-        button = document.querySelector('#tiingoFetch'),
-        preview = document.querySelector('#tiingoPricePreview');
-    if (!ticker || !from || !to || from > to) {
-        setTiingoMessage('Saisissez un symbole et une période valides.', true, true);
-        return
-    }
-    button.disabled = true;
-    preview.hidden = true;
-    setTiingoMessage(`Recherche des cours de ${ticker}…`, false, true);
-    try {
-        const result = await tiingoRequest(`prices?ticker=${encodeURIComponent(ticker)}&from=${from}&to=${to}`),
-            prices = Array.isArray(result.prices) ? result.prices : [],
-            shown = prices.slice(-8).reverse();
-        updateTiingoQuota(result.rateLimit);
-        document.querySelector('#tiingoPriceRows').innerHTML = shown.map(row => `<tr><td>${e(String(row.date || '').slice(0, 10))}</td><td>${n(row.close).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td><td>${n(row.adjClose).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td><td>${n(row.divCash).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td><td>${n(row.splitFactor || 1).toLocaleString('fr-FR', {maximumFractionDigits:6})}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucun cours sur cette période.</td></tr>';
-        preview.hidden = false;
-        const source = result.cacheHit ? 'cache local, aucun appel API' : `${result.apiRequests} appel API`;
-        setTiingoMessage(`${result.count || 0} séance(s) pour ${result.ticker} · ${source} · ${result.rateLimit?.usedLastHour || 0}/45 appels utilisés sur la dernière heure.`, !prices.length, true)
-    } catch (error) {
-        setTiingoMessage(error.message, true, true)
-    } finally {
-        button.disabled = false
-    }
+    panel.hidden = false;
+    const coverage = coverageDiagnostics(), account = S.live.account || {}, currency = account.currency || 'EUR',
+        currentValue = accountTotalValue(), from = coverage.mode === 'baseline' ? S.openingBalance.date : '',
+        flows = externalFlowSummary(S.data, from), components = observedComponents(S.data, from, currency),
+        currencyMatch = currency === S.baseCurrency,
+        hasFundingHistory = Boolean(S.data.length && flows.flows.length),
+        unrealized = n(account.investments?.unrealizedProfitLoss), flowComputable = hasFundingHistory && currencyMatch && !flows.unavailable,
+        coverageQualified = coverage.mode === 'complete' || coverage.mode === 'baseline',
+        opening = coverage.mode === 'baseline' ? n(S.openingBalance.value) : 0,
+        gain = flowComputable ? currentValue - opening - flows.net : null,
+        fundingBase = opening + flows.net,
+        simpleReturn = gain !== null && fundingBase > 0 ? gain / fundingBase : null;
+    const known = components.realized + components.income + components.costs + unrealized,
+        residual = coverage.mode === 'complete' && !components.unavailable && gain !== null ? gain - known : null;
+    document.querySelector('#accountDeposits').textContent = apiCurrency(flows.deposits, currency);
+    document.querySelector('#accountWithdrawals').textContent = apiCurrency(flows.withdrawals, currency);
+    document.querySelector('#accountNetFunding').textContent = apiCurrency(flows.net, currency);
+    document.querySelector('#accountCurrentValue').textContent = apiCurrency(currentValue, currency);
+    document.querySelector('#accountGainLabel').textContent = coverageQualified ? 'Gain total du compte' : 'Gain sur flux observés';
+    document.querySelector('#accountTotalGain').textContent = gain === null ? 'Non calculable' : apiCurrency(gain, currency);
+    document.querySelector('#accountTotalGain').className = gain === null ? '' : gain >= 0 ? 'positive' : 'negative';
+    document.querySelector('#accountTotalGainPct').textContent = simpleReturn === null
+        ? !S.data.length ? 'Historique des dépôts et retraits requis'
+        : !flows.flows.length ? 'Aucun flux externe détecté'
+        : fundingBase <= 0 ? 'Apports nets positifs requis pour le pourcentage' : 'Conversion des flux indisponible'
+        : `${P.format(simpleReturn)} des apports nets${coverageQualified ? '' : ' observés'}`;
+    document.querySelector('#reconciliationPeriod').textContent = coverage.mode === 'baseline' ? `Du ${formatDay(from)} à aujourd’hui` : coverage.mode === 'complete' ? 'Depuis l’ouverture confirmée du compte' : 'Composantes visibles dans la période importée';
+    document.querySelector('#reconciliationBridge').innerHTML = reconciliationRows([
+        { label: 'Résultat réalisé', value: components.realized, color: '#6ea2ff' },
+        { label: 'Dividendes et intérêts', value: components.income, color: '#35d39e' },
+        { label: 'Frais documentés', value: components.costs, color: '#ff7892' },
+        { label: 'Latent actuel API', value: unrealized, color: '#a88bff' },
+        ...(residual === null ? [] : [{ label: 'Écart non expliqué', value: residual, color: '#f5b955' }])
+    ], currency);
+    const reliable = residual !== null && Math.abs(residual) <= Math.max(1, currentValue * .001), status = document.querySelector('#reconciliationStatus');
+    status.textContent = !flowComputable ? 'Calcul bloqué' : !coverageQualified ? 'Calcul sur flux observés' : components.unavailable ? 'Conversion manquante' : coverage.mode === 'baseline' ? 'Période calculable' : reliable ? 'Rapprochement cohérent' : 'Écart à contrôler';
+    status.className = `quality-status ${!flowComputable || !coverageQualified || components.unavailable || coverage.mode === 'complete' && !reliable ? 'warn' : 'ok'}`;
+    document.querySelector('#reconciliationNotice').textContent = coverage.mode === 'complete'
+        ? reliable ? 'La valeur actuelle, les apports et les composantes connues se rapprochent dans la tolérance de 0,1 %.' : 'Un écart subsiste : contrôlez les devises, opérations inconnues, frais et éventuels mouvements absents.'
+        : !currencyMatch ? `Calcul bloqué : l’API utilise ${currency}, tandis que les flux importés sont en ${S.baseCurrency}.`
+        : flows.unavailable ? 'Calcul bloqué : au moins un apport externe ne peut pas être converti dans la devise du compte.'
+        : components.unavailable ? `${components.unavailable} composante(s) en devise étrangère sans taux fiable sont exclues. Le gain total reste calculable, mais pas son rapprochement détaillé.`
+        : coverage.mode === 'baseline' ? 'Le gain de période est calculable, mais le rapprochement par composante exige aussi le latent à la date initiale.'
+        : `Calcul provisoire sur la période importée : ${apiCurrency(currentValue, currency)} − ${apiCurrency(flows.net, currency)} d’apports nets = ${gain === null ? 'gain non calculable' : apiCurrency(gain, currency)}. Confirmez que l’historique commence à l’ouverture pour qualifier ce résultat de gain total.`
 }
 
 function setHistoryDateDefaults() {
@@ -779,7 +622,7 @@ function renderApiConnection() {
 function renderLivePortfolio() {
     const panel = document.querySelector('#livePortfolio');
     if (!panel) return;
-    if (!S.live?.connected) {
+    if (S.activeSource !== 'api' || !S.live?.connected) {
         panel.hidden = true;
         return
     }
@@ -792,7 +635,7 @@ function renderLivePortfolio() {
         totalCost = n(investments.totalCost),
         unrealized = n(investments.unrealizedProfitLoss);
     document.querySelector('#liveSyncDate').textContent = `Actualisé le ${new Date(S.live.syncedAt).toLocaleString('fr-FR')}`;
-    document.querySelector('#liveTotalValue').textContent = apiCurrency(account.totalValue, currency);
+    document.querySelector('#liveTotalValue').textContent = apiCurrency(accountTotalValue(), currency);
     document.querySelector('#liveCurrentValue').textContent = apiCurrency(investments.currentValue, currency);
     document.querySelector('#livePositionCount').textContent = `${positions.length} position(s) ouverte(s)`;
     document.querySelector('#liveTotalCost').textContent = apiCurrency(totalCost, currency);
@@ -809,31 +652,205 @@ function renderLivePortfolio() {
             instrumentCurrency = instrument.currency || currency,
             cost = n(wallet.totalCost),
             pnl = n(wallet.unrealizedProfitLoss),
-            pct = cost ? pnl / cost : 0;
-        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(instrument.name || instrument.isin || '')}</small></td><td>${n(position.quantity).toLocaleString('fr-FR',{maximumFractionDigits:8})}</td><td>${apiCurrency(position.averagePricePaid,instrumentCurrency)}</td><td>${apiCurrency(position.currentPrice,instrumentCurrency)}</td><td>${apiCurrency(cost,currency)}</td><td>${apiCurrency(wallet.currentValue,currency)}</td><td class="${pnl>=0?'positive':'negative'}">${apiCurrency(pnl,currency)}</td><td class="${pct>=0?'positive':'negative'}">${P.format(pct)}</td></tr>`
-    }).join('') || '<tr><td colspan="8" class="empty">Aucune position ouverte renvoyée par l’API.</td></tr>';
+            pct = cost ? pnl / cost : 0,
+            historical = S.a?.lines?.find(line => String(line.ticker).toUpperCase() === String(instrument.ticker || '').toUpperCase()),
+            documented = historical?.reliable ? historical : null,
+            combined = documented ? pnl + documented.realized + documented.income : null;
+        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(instrument.name || instrument.isin || '')}</small></td><td>${n(position.quantity).toLocaleString('fr-FR',{maximumFractionDigits:8})}</td><td>${apiCurrency(position.averagePricePaid,instrumentCurrency)}</td><td>${apiCurrency(position.currentPrice,instrumentCurrency)}</td><td>${apiCurrency(cost,currency)}</td><td>${apiCurrency(wallet.currentValue,currency)}</td><td class="${pnl>=0?'positive':'negative'}">${apiCurrency(pnl,currency)}</td><td class="${pct>=0?'positive':'negative'}">${P.format(pct)}</td><td class="${documented ? documented.realized >= 0 ? 'positive' : 'negative' : ''}">${documented ? apiCurrency(documented.realized,currency) : '—'}</td><td class="${documented ? documented.income >= 0 ? 'positive' : 'negative' : ''}">${documented ? apiCurrency(documented.income,currency) : '—'}</td><td class="${combined === null ? '' : combined >= 0 ? 'positive' : 'negative'}">${combined === null ? '—' : apiCurrency(combined,currency)}</td></tr>`
+    }).join('') || '<tr><td colspan="11" class="empty">Aucune position ouverte renvoyée par l’API.</td></tr>';
     maskPrivateValues()
+}
+
+function apiDate(value, withTime = false) {
+    if (!value) return '—';
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '—';
+    return parsed.toLocaleString('fr-FR', withTime ? { dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'short' })
+}
+
+function renderApiQuota(usage) {
+    const rows = document.querySelector('#apiQuotaRows'), summary = document.querySelector('#apiQuotaSummary');
+    if (!rows || !summary) return;
+    const quotas = Array.isArray(usage) ? usage : [], known = quotas.filter(item => finiteApiNumber(item.remaining) !== null);
+    summary.textContent = known.length ? `${Math.min(...known.map(item => Number(item.remaining)))} min. restant` : 'Non communiqué';
+    rows.innerHTML = quotas.length ? quotas.map(item => {
+        const reset = finiteApiNumber(item.reset), resetDate = reset === null ? '—' : apiDate(reset > 10_000_000_000 ? reset : reset * 1000, true);
+        return `<tr><td><code>${e(item.endpoint || '—')}</code></td><td>${finiteApiNumber(item.used) ?? '—'}</td><td>${finiteApiNumber(item.remaining) ?? '—'}</td><td>${finiteApiNumber(item.limit) ?? '—'}</td><td>${resetDate}</td></tr>`
+    }).join('') : '<tr><td colspan="5" class="empty">Trading 212 n’a fourni aucun compteur exploitable.</td></tr>'
+}
+
+function metadataByTicker() {
+    return new Map((S.live?.metadata?.instruments || []).filter(item => item?.ticker).map(item => [String(item.ticker), item]))
+}
+
+function exchangesBySchedule() {
+    const lookup = new Map();
+    (S.live?.metadata?.exchanges || []).forEach(exchange => {
+        (exchange?.workingSchedules || []).forEach(schedule => {
+            if (schedule?.id !== null && schedule?.id !== undefined) lookup.set(String(schedule.id), exchange.name || '—')
+        })
+    });
+    return lookup
+}
+
+function renderApiMetadata(positions, currency) {
+    const target = document.querySelector('#apiMetadataBreakdown'), badge = document.querySelector('#apiMetadataCount');
+    if (!target || !badge) return;
+    const metadata = metadataByTicker(), exchanges = exchangesBySchedule(), totals = new Map(), currencies = new Map(), markets = new Map();
+    positions.forEach(position => {
+        const ticker = String(position.instrument?.ticker || ''), meta = metadata.get(ticker) || position.instrument || {}, value = finiteApiNumber(position.walletImpact?.currentValue) || 0;
+        const type = String(meta.type || 'Type inconnu'), instrumentCurrency = String(meta.currencyCode || meta.currency || 'Devise inconnue');
+        totals.set(type, (totals.get(type) || 0) + value);
+        currencies.set(instrumentCurrency, (currencies.get(instrumentCurrency) || 0) + value);
+        const market = exchanges.get(String(meta.workingScheduleId)) || 'Marché inconnu';
+        markets.set(market, (markets.get(market) || 0) + value)
+    });
+    badge.textContent = `${metadata.size}/${positions.length} enrichie(s)`;
+    const group = (title, values) => `<div class="quality-check"><b>${e(title)}</b><span>${[...values.entries()].sort((a, b) => b[1] - a[1]).map(([key, value]) => `${e(key)} : ${apiCurrency(value, currency)}`).join(' · ') || 'Indisponible'}</span></div>`;
+    target.innerHTML = group('Par type', totals) + group('Par devise de cotation', currencies) + group('Par place de cotation', markets)
+}
+
+function renderApiReconciliation(account, currency) {
+    const target = document.querySelector('#apiReconciliationRows'), status = document.querySelector('#apiReconciliationStatus'), notice = document.querySelector('#apiReconciliationNotice');
+    if (!target || !status || !notice) return;
+    const positions = Array.isArray(S.live?.positions) ? S.live.positions : [], investmentValue = finiteApiNumber(account.investments?.currentValue), accountLatent = finiteApiNumber(account.investments?.unrealizedProfitLoss),
+        positionValues = positions.map(position => finiteApiNumber(position.walletImpact?.currentValue)), positionLatents = positions.map(position => finiteApiNumber(position.walletImpact?.unrealizedProfitLoss)),
+        positionsComplete = positionValues.every(value => value !== null) && positionLatents.every(value => value !== null),
+        positionValue = positionsComplete ? positionValues.reduce((sum, value) => sum + value, 0) : null,
+        positionLatent = positionsComplete ? positionLatents.reduce((sum, value) => sum + value, 0) : null,
+        valueDifference = positionValue !== null && investmentValue !== null ? investmentValue - positionValue : null,
+        latentDifference = positionLatent !== null && accountLatent !== null ? accountLatent - positionLatent : null,
+        snapshotTolerance = Math.max(1, Math.abs(investmentValue || 0) * .001), snapshotCoherent = valueDifference !== null && latentDifference !== null && Math.abs(valueDifference) <= snapshotTolerance && Math.abs(latentDifference) <= snapshotTolerance,
+        apiRealized = finiteApiNumber(account.investments?.realizedProfitLoss), localRealized = S.a && !S.a.unknownRealized ? finiteApiNumber(S.a.realized) : null,
+        comparable = apiRealized !== null && localRealized !== null && S.historyConfirmed && currency === S.baseCurrency,
+        difference = comparable ? apiRealized - localRealized : null,
+        tolerance = Math.max(1, Math.abs(apiRealized || 0) * .001), coherent = difference !== null && Math.abs(difference) <= tolerance,
+        historyLabel = S.activeSource === 'api' ? 'Réalisé calculé depuis l’historique API' : 'Réalisé calculé depuis les CSV';
+    target.innerHTML = [
+        ['Réalisé déclaré par l’API', apiCurrencyOrDash(apiRealized, currency)],
+        [historyLabel, apiCurrencyOrDash(localRealized, S.baseCurrency)],
+        ['Écart comparable', difference === null ? 'Non calculable' : apiCurrency(difference, currency)],
+        ['Couverture locale', S.historyConfirmed ? 'Confirmée depuis l’ouverture' : 'Partielle ou non confirmée'],
+        ['Valeur des positions / investissements API', `${apiCurrencyOrDash(positionValue, currency)} / ${apiCurrencyOrDash(investmentValue, currency)}`],
+        ['Écart de valorisation interne', valueDifference === null ? 'Non calculable' : apiCurrency(valueDifference, currency)],
+        ['Écart de latent interne', latentDifference === null ? 'Non calculable' : apiCurrency(latentDifference, currency)]
+    ].map(([label, value]) => `<div class="quality-check"><b>${e(label)}</b><span>${e(value)}</span></div>`).join('');
+    status.textContent = !snapshotCoherent ? 'Instantané à contrôler' : !comparable ? 'Instantané cohérent · historique non comparable' : coherent ? 'Rapprochement cohérent' : 'Réalisé à contrôler';
+    status.className = `quality-status ${!snapshotCoherent || comparable && !coherent ? 'warn' : comparable ? 'ok' : 'info'}`;
+    notice.textContent = !snapshotCoherent ? 'La somme des positions ne correspond pas exactement aux totaux du compte. Vérifiez les champs absents et la fraîcheur de la réponse.' : currency !== S.baseCurrency ? `Instantané cohérent. Comparaison du réalisé bloquée : compte en ${currency}, historique local en ${S.baseCurrency}.` : !S.historyConfirmed ? 'Instantané cohérent. Comparaison du réalisé bloquée tant que l’historique depuis l’ouverture n’est pas confirmé.' : difference === null ? 'Instantané cohérent, mais au moins une valeur historique nécessaire est absente.' : coherent ? 'Instantané et réalisé sont dans une tolérance de 0,1 %, avec un minimum de 1 unité monétaire.' : 'L’instantané est cohérent, mais l’écart de réalisé reste affiché tel quel. Contrôlez la couverture, les conversions, les frais et la définition du réalisé API.'
+}
+
+function renderApiReport() {
+    const status = document.querySelector('#apiReportStatus');
+    if (!status) return;
+    const connected = Boolean(S.live?.connected), button = document.querySelector('#apiActivityLoad');
+    const compatible = S.connectorVersion >= 5;
+    status.textContent = connected ? compatible ? 'Connecté · lecture seule' : 'Connecteur à redémarrer' : 'Non connecté';
+    status.className = `api-status ${connected && compatible ? 'online' : 'offline'}`;
+    button.disabled = !connected || !compatible;
+    if (!connected) {
+        ['#apiReportTotal','#apiCashAvailable','#apiCashReserved','#apiCashPies','#apiRealized','#apiUnrealized'].forEach(selector => document.querySelector(selector).textContent = '—');
+        document.querySelector('#apiReportFreshness').textContent = 'Connectez l’API depuis Données & imports.';
+        document.querySelector('#apiPendingCount').textContent = '0';
+        document.querySelector('#apiPositionCoverage').textContent = '—';
+        document.querySelector('#apiEnrichedPositionRows').innerHTML = '<tr><td colspan="12" class="empty">Connexion API requise.</td></tr>';
+        document.querySelector('#apiPendingRows').innerHTML = '<tr><td colspan="10" class="empty">Connexion API requise.</td></tr>';
+        return
+    }
+    if (!compatible) document.querySelector('#apiReportNotice').textContent = 'Cette page nécessite le connecteur version 5. Relancez ./start-connected.sh --restart.';
+    const account = S.live.account || {}, investments = account.investments || {}, cash = account.cash || {}, currency = account.currency || 'EUR',
+        positions = Array.isArray(S.live.positions) ? S.live.positions : [], pending = Array.isArray(S.live.pendingOrders) ? S.live.pendingOrders : [],
+        metadata = metadataByTicker(), exchanges = exchangesBySchedule(), invested = finiteApiNumber(investments.currentValue) || 0,
+        grossLatent = positions.reduce((sum, position) => sum + Math.abs(finiteApiNumber(position.walletImpact?.unrealizedProfitLoss) || 0), 0);
+    document.querySelector('#apiReportFreshness').textContent = `Instantané du ${apiDate(S.live.syncedAt, true)} · ${S.live.environment === 'demo' ? 'compte démo' : 'compte réel'}`;
+    document.querySelector('#apiReportTotal').textContent = apiCurrencyOrDash(account.totalValue, currency);
+    document.querySelector('#apiCashAvailable').textContent = apiCurrencyOrDash(cash.availableToTrade, currency);
+    document.querySelector('#apiCashReserved').textContent = apiCurrencyOrDash(cash.reservedForOrders, currency);
+    document.querySelector('#apiCashPies').textContent = apiCurrencyOrDash(cash.inPies, currency);
+    document.querySelector('#apiRealized').textContent = apiCurrencyOrDash(investments.realizedProfitLoss, currency);
+    document.querySelector('#apiUnrealized').textContent = apiCurrencyOrDash(investments.unrealizedProfitLoss, currency);
+    const warnings = Array.isArray(S.live.warnings) ? S.live.warnings : [];
+    if (compatible) document.querySelector('#apiReportNotice').textContent = warnings.length ? `Données principales disponibles, mais ${warnings.length} enrichissement(s) indisponible(s) : ${warnings.join(' · ')}` : `Toutes les sources demandées ont répondu. Les événements récents restent séparés des agrégats de la source active (${sourceTitle()}) tant qu’ils ne sont pas rapprochés.`;
+    renderApiQuota(S.live.apiUsage);
+    renderApiMetadata(positions, currency);
+    renderApiReconciliation(account, currency);
+    document.querySelector('#apiPositionCoverage').textContent = `${positions.length} position(s)`;
+    document.querySelector('#apiEnrichedPositionRows').innerHTML = [...positions].sort((a, b) => (finiteApiNumber(b.walletImpact?.currentValue) || 0) - (finiteApiNumber(a.walletImpact?.currentValue) || 0)).map(position => {
+        const instrument = position.instrument || {}, meta = metadata.get(String(instrument.ticker || '')) || {}, wallet = position.walletImpact || {}, value = finiteApiNumber(wallet.currentValue), pnl = finiteApiNumber(wallet.unrealizedProfitLoss),
+            opened = position.createdAt ? new Date(position.createdAt) : null, age = opened && !Number.isNaN(opened.getTime()) ? Math.max(0, Math.floor((Date.now() - opened.getTime()) / 86_400_000)) : null,
+            weight = value !== null && invested ? value / invested : null, contribution = pnl !== null && grossLatent ? pnl / grossLatent : null;
+        const market = exchanges.get(String(meta.workingScheduleId)) || '—', extended = meta.extendedHours === true ? ' · étendus' : '';
+        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(meta.name || instrument.name || instrument.isin || '')}</small></td><td>${e(meta.type || '—')}</td><td>${e(market + extended)}</td><td>${apiDate(position.createdAt)}</td><td>${age === null ? '—' : `${age} j`}</td><td>${weight === null ? '—' : P.format(weight)}</td><td>${finiteApiNumber(position.quantity)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityAvailableForTrading)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityInPies)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(value,currency)}</td><td class="${pnl === null ? '' : pnl >= 0 ? 'positive' : 'negative'}">${apiCurrencyOrDash(pnl,currency)}</td><td class="${contribution === null ? '' : contribution >= 0 ? 'positive' : 'negative'}">${contribution === null ? '—' : P.format(contribution)}</td></tr>`
+    }).join('') || '<tr><td colspan="12" class="empty">Aucune position ouverte.</td></tr>';
+    document.querySelector('#apiPendingCount').textContent = String(pending.length);
+    document.querySelector('#apiPendingRows').innerHTML = pending.map(order => `<tr><td><b>${e(order.instrument?.ticker || order.ticker || '—')}</b></td><td>${e(order.side || '—')}</td><td>${e(order.type || '—')}</td><td>${apiDate(order.createdAt,true)}</td><td>${finiteApiNumber(order.quantity)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(order.filledQuantity)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(order.limitPrice,order.currency || currency)}</td><td>${apiCurrencyOrDash(order.stopPrice,order.currency || currency)}</td><td>${e(order.timeInForce || '—')}</td><td>${order.extendedHours === true ? 'Oui' : order.extendedHours === false ? 'Non' : '—'}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">Aucun ordre en attente.</td></tr>';
+    if (S.apiActivity) renderApiActivity();
+    maskPrivateValues()
+}
+
+function eventValue(item) {
+    const value = ['amount', 'value', 'total', 'paidAmount', 'filledValue'].map(key => finiteApiNumber(item?.[key])).find(value => value !== null), currency = item?.currency || item?.instrument?.currency;
+    return value === undefined ? '—' : currency ? apiCurrency(value, currency) : value.toLocaleString('fr-FR')
+}
+
+function renderApiEventList(category, targetId, badgeId) {
+    const payload = S.apiActivity?.[category] || {}, items = Array.isArray(payload.items) ? payload.items : [], target = document.querySelector(targetId), badge = document.querySelector(badgeId);
+    badge.textContent = `${items.length}${payload.hasMore ? '+' : ''}`;
+    target.innerHTML = items.map(item => {
+        const ticker = item.instrument?.ticker || item.ticker || item.reference || item.type || 'Événement', label = item.side || item.action || item.type || item.status || '', date = item.paidOn || item.createdAt || item.time || item.date;
+        return `<div class="api-event"><b>${e(ticker)}</b><strong>${e(eventValue(item))}</strong><small>${e(label)}</small><small>${apiDate(date,true)}</small><em>${payload.hasMore ? 'Page récente — historique supplémentaire disponible' : 'Page récente complète pour cette réponse'}</em></div>`
+    }).join('') || '<div class="empty">Aucun élément renvoyé.</div>'
+}
+
+function renderApiActivity() {
+    if (!S.apiActivity) return;
+    renderApiEventList('orders', '#apiHistoryOrders', '#apiHistoryOrderCount');
+    renderApiEventList('dividends', '#apiHistoryDividends', '#apiHistoryDividendCount');
+    renderApiEventList('transactions', '#apiHistoryTransactions', '#apiHistoryTransactionCount');
+    renderApiQuota(S.apiActivity.apiUsage || S.live?.apiUsage);
+    const warnings = Array.isArray(S.apiActivity.warnings) ? S.apiActivity.warnings : [];
+    if (warnings.length) document.querySelector('#apiReportNotice').textContent = `Activité partiellement disponible : ${warnings.join(' · ')}`;
+    document.querySelector('#apiActivityLoad').textContent = S.apiActivity.cached ? 'Activité récente en cache' : 'Actualiser l’activité récente'
+}
+
+async function loadApiActivity() {
+    const button = document.querySelector('#apiActivityLoad');
+    button.disabled = true;
+    button.textContent = 'Chargement de 3 sources…';
+    try {
+        S.apiActivity = await connectorRequest('activity');
+        renderApiActivity();
+        setApiMessage('Activité API récente chargée en trois requêtes maximum.')
+    } catch (error) {
+        document.querySelector('#apiReportNotice').textContent = `Activité récente indisponible : ${error.message}`
+    } finally {
+        button.disabled = !S.live?.connected || S.connectorVersion < 5;
+        if (!S.apiActivity) button.textContent = 'Réessayer le chargement'
+    }
 }
 
 function applyApiSnapshot(snapshot) {
     S.apiSession = true;
     S.live = snapshot;
-    renderApiConnection();
-    renderLivePortfolio();
-    evaluateTiingoMateriality(false);
+    activateDataSource('api');
+    runPanelRender('data', renderApiConnection);
+    runPanelRender('summary', () => {
+        renderLivePortfolio();
+        renderCoverage();
+        renderAccountReconciliation();
+        renderSummaryMetrics();
+        refreshCapitalView();
+    });
+    runPanelRender('api-report', renderApiReport);
+    runPanelRender('rebalance', rebalanceView);
     setApiMessage(`Synchronisation réussie : ${snapshot.positions?.length || 0} position(s) ouverte(s).`);
-    clientLog('info', 'snapshot_applied', { message: `${snapshot.positions?.length || 0} position(s)` })
+    clientLog('info', 'snapshot_applied', { message: `${snapshot.positions?.length || 0} position(s)` });
+    requestAnimationFrame(validateDashboardRender)
 }
 
 function mergeApiHistory(rows) {
     rows = validateTrading212Rows(rows);
-    if (S.demoLoaded) {
-        S.data = [];
-        S.imports = [];
-        S.duplicateCount = 0;
-        S.demoLoaded = false
-    }
-    const merged = [...S.data],
+    const merged = [...S.datasets.api],
         known = new Set(occurrenceAwareKeys(merged)),
         keys = occurrenceAwareKeys(rows);
     let added = 0,
@@ -850,6 +867,7 @@ function mergeApiHistory(rows) {
     const dates = rows.map(row => row['Time (UTC)']).filter(Boolean).sort();
     S.imports.push({
         name: 'API Trading 212 · historique',
+        source: 'api',
         total: rows.length,
         added,
         duplicates,
@@ -857,8 +875,10 @@ function mergeApiHistory(rows) {
         end: dates.at(-1) || '',
         status: 'Synchronisé'
     });
-    S.duplicateCount += duplicates;
-    if (merged.length) rebuildDataset(merged, 'CSV + historique API');
+    S.datasets.api = merged;
+    S.duplicateCounts.api += duplicates;
+    activateDataSource('api', false);
+    if (merged.length) rebuildDataset(merged, 'API Trading 212');
     else renderDataManager();
     return { added, duplicates }
 }
@@ -881,11 +901,20 @@ async function pollHistorySync() {
             const result = await connectorRequest('history/result'),
                 merged = mergeApiHistory(Array.isArray(result.rows) ? result.rows : []);
             progress.value = 100;
-            setHistoryMessage(`${result.rowCount || 0} opération(s) reçue(s) · ${merged.added} ajoutée(s) · ${merged.duplicates} doublon(s) ignoré(s).`)
+            const coverage = coverageDiagnostics(), needsConfirmation = coverage.startsWithDeposit && !coverage.historyGaps && !S.historyConfirmed;
+            if (needsConfirmation) {
+                const settings = document.querySelector('.coverage-settings');
+                if (settings) settings.open = true
+            }
+            setHistoryMessage(`${result.rowCount || 0} opération(s) reçue(s) · ${merged.added} ajoutée(s) · ${merged.duplicates} doublon(s) ignoré(s).${needsConfirmation ? ' Confirmez ensuite que le premier dépôt correspond bien à l’ouverture du compte.' : ''}`)
         }
         button.disabled = !S.apiSession
     } catch (error) {
         button.disabled = !S.apiSession;
+        clientLog('error', 'dashboard_history_sync_render_failed', {
+            message: error.message,
+            stack: error.stack || ''
+        });
         setHistoryMessage(error.message, true)
     }
 }
@@ -917,9 +946,7 @@ async function checkConnector() {
     if (location.protocol === 'file:') {
         S.connectorAvailable = false;
         renderApiConnection();
-        renderTiingoConnection();
         setApiMessage('Pour utiliser l’API, lancez : python3 scripts/trading212_connector.py');
-        checkTiingo();
         return
     }
     try {
@@ -928,24 +955,21 @@ async function checkConnector() {
         S.connectorVersion = Number(status.version || 1);
         S.apiSession = Boolean(status.connected);
         renderApiConnection();
-        renderTiingoConnection();
         if (status.connected) {
             try {
                 applyApiSnapshot(await connectorRequest('snapshot'))
             } catch (error) {
+                dashboardLog('error', 'dashboard_api_snapshot_failed', error.message, 'connector.snapshot', error);
                 setApiMessage(`Connecteur actif, mais actualisation momentanément impossible : ${error.message}`, true)
             }
             if (S.connectorVersion >= 2) pollHistorySync();
             else setHistoryMessage('Le connecteur actif est une ancienne version. Déconnectez-le puis relancez Portfolio Studio.', true)
         }
         else setApiMessage('Connecteur local prêt. Saisissez une nouvelle clé API en lecture seule.')
-        await checkTiingo()
     } catch (_) {
         S.connectorAvailable = false;
         renderApiConnection();
-        renderTiingoConnection();
         setApiMessage('Ce serveur ne fournit pas le connecteur sécurisé. Lancez scripts/trading212_connector.py.', true)
-        setTiingoMessage('Ce serveur ne fournit pas le connecteur Tiingo sécurisé.', true)
     }
 }
 
@@ -970,6 +994,7 @@ async function connectTrading212() {
         document.querySelector('#apiKey').value = '';
         pollHistorySync()
     } catch (error) {
+        dashboardLog('error', 'dashboard_api_connection_failed', error.message, 'connector.connect', error);
         setApiMessage(error.message, true)
     } finally {
         secretInput.value = '';
@@ -980,7 +1005,10 @@ async function connectTrading212() {
 async function refreshTrading212() {
     setApiMessage('Actualisation en cours…');
     try { applyApiSnapshot(await connectorRequest('snapshot')) }
-    catch (error) { setApiMessage(error.message, true) }
+    catch (error) {
+        dashboardLog('error', 'dashboard_api_refresh_failed', error.message, 'connector.snapshot', error);
+        setApiMessage(error.message, true)
+    }
 }
 
 async function disconnectTrading212() {
@@ -988,8 +1016,14 @@ async function disconnectTrading212() {
     try { await connectorRequest('session', { method: 'DELETE' }) } catch (_) { /* Session locale déjà arrêtée. */ }
     S.apiSession = false;
     S.live = null;
+    S.apiActivity = null;
     renderApiConnection();
     renderLivePortfolio();
+    renderCoverage();
+    renderAccountReconciliation();
+    renderApiReport();
+    refreshCapitalView();
+    rebalanceView();
     setApiMessage('Session API déconnectée et identifiants effacés de la mémoire.');
     setHistoryMessage('Synchronisation historique arrêtée.')
 }
@@ -1010,12 +1044,12 @@ async function importCsvFiles(fileList) {
     const files = [...fileList].filter(file => file.name.toLowerCase().endsWith('.csv'));
     if (!files.length) return;
     if (S.demoLoaded) {
-        S.data = [];
-        S.imports = [];
-        S.duplicateCount = 0;
+        S.datasets.csv = [];
+        S.imports = S.imports.filter(item => item.source !== 'demo');
+        S.duplicateCounts.csv = 0;
         S.demoLoaded = false
     }
-    const merged = [...S.data];
+    const merged = [...S.datasets.csv];
     const known = new Set(occurrenceAwareKeys(merged));
     for (const file of files) {
         try {
@@ -1036,6 +1070,7 @@ async function importCsvFiles(fileList) {
             const dates = rows.map(row => row['Time (UTC)']).filter(Boolean).sort();
             S.imports.push({
                 name: file.name,
+                source: 'csv',
                 total: rows.length,
                 added,
                 duplicates,
@@ -1043,10 +1078,12 @@ async function importCsvFiles(fileList) {
                 end: dates.at(-1) || '',
                 status: 'Importé'
             });
-            S.duplicateCount += duplicates
+            S.duplicateCounts.csv += duplicates
         } catch (error) {
+            dashboardLog('error', 'calculation_csv_import_failed', error.message, file.name, error);
             S.imports.push({
                 name: file.name,
+                source: 'csv',
                 total: 0,
                 added: 0,
                 duplicates: 0,
@@ -1057,31 +1094,38 @@ async function importCsvFiles(fileList) {
         }
     }
     merged.sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)']));
-    if (merged.length) rebuildDataset(merged, `${S.imports.length} fichier(s) fusionné(s)`);
+    S.datasets.csv = merged;
+    activateDataSource('csv', false);
+    if (merged.length) rebuildDataset(merged, `${S.imports.filter(item => item.source === 'csv').length} fichier(s) CSV fusionné(s)`);
     else renderDataManager()
 }
 
 function renderDataManager() {
     if (!document.querySelector('#importFileCount')) return;
-    const dates = S.data.map(row => row['Time (UTC)']).filter(Boolean).sort();
-    document.querySelector('#importFileCount').textContent = S.imports.length.toLocaleString('fr-FR');
+    const dates = S.data.map(row => row['Time (UTC)']).filter(Boolean).sort(),
+        activeImports = S.imports.filter(item => S.activeSource === 'api' ? item.source === 'api' : item.source === 'csv' || item.source === 'demo');
+    document.querySelector('#importFileCount').textContent = activeImports.length.toLocaleString('fr-FR');
     document.querySelector('#uniqueRowCount').textContent = S.data.length.toLocaleString('fr-FR');
     document.querySelector('#duplicateRowCount').textContent = S.duplicateCount.toLocaleString('fr-FR');
     document.querySelector('#coveragePeriod').textContent = dates.length ? `${dates[0].slice(0,4)} → ${dates.at(-1).slice(0,4)}` : '—';
     document.querySelector('#coverageDetail').textContent = dates.length ? `${new Date(dates[0]).toLocaleDateString('fr-FR')} au ${new Date(dates.at(-1)).toLocaleDateString('fr-FR')}` : 'Aucune donnée';
-    document.querySelector('#importRows').innerHTML = S.imports.length ? S.imports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString('fr-FR')+' → '+new Date(item.end).toLocaleDateString('fr-FR'):'—'}</td><td>${item.total.toLocaleString('fr-FR')}</td><td class="positive">${item.added.toLocaleString('fr-FR')}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString('fr-FR')}</td><td><span class="badge">${e(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Aucun fichier importé.</td></tr>';
+    document.querySelector('#importRows').innerHTML = activeImports.length ? activeImports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString('fr-FR')+' → '+new Date(item.end).toLocaleDateString('fr-FR'):'—'}</td><td>${item.total.toLocaleString('fr-FR')}</td><td class="positive">${item.added.toLocaleString('fr-FR')}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString('fr-FR')}</td><td><span class="badge">${e(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Aucun import pour la source active.</td></tr>';
     renderDataQuality();
+    renderCoverage();
+    renderAccountReconciliation();
+    renderApiReport();
     setHistoryDateDefaults()
 }
 
 function dataQuality(rows) {
     const positions = {},
+        baseCurrency = datasetBaseCurrency(rows),
         schemas = new Set(rows.map(row => Object.keys(row).sort().join('|'))),
         missingIds = rows.filter(row => !String(row.ID || '').trim()),
-        unreliableCurrencies = rows.filter(row => {
-            const currency = row['Currency (Total)'];
-            return currency && currency !== 'EUR' && n(row.Total) && n(row['Exchange rate']) <= 1
-        }),
+        unreliableCurrencies = rows.filter(row => Object.keys(currencyColumns).some(field => {
+            const raw = String(row[field] || '').trim();
+            return raw && n(raw) && baseAmount(row, field, baseCurrency) === null
+        })),
         invalidNumbers = rows.filter(row => ['Total', 'Result', 'No. of shares'].some(field => {
             const value = String(row[field] || '').trim();
             return value && !Number.isFinite(Number(value.replace(',', '.')))
@@ -1091,26 +1135,48 @@ function dataQuality(rows) {
             action === 'New card cost' || action === 'Currency conversion' ||
             action === 'Stock distribution' || action === 'Stock split open' ||
             action === 'Stock split close' || /Dividend|Interest|cashback/i.test(action),
-        unsupported = rows.filter(row => !supported(row.Action || ''));
+        unsupported = rows.filter(row => !supported(row.Action || '')),
+        unreliableCurrencyLabels = unreliableCurrencies.slice(0, 8).map(row => {
+            const day = String(row['Time (UTC)'] || '').slice(0, 10), ticker = row.Ticker || row.ISIN || row.Action || 'opération';
+            return `${formatDay(day)} · ${ticker}`
+        });
     let insufficientHistory = 0,
-        zeroBasisSales = 0;
+        zeroBasisSales = 0,
+        zeroCostDisposals = 0,
+        implicitAdjustments = 0;
     [...rows].sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)'])).forEach(row => {
         const action = row.Action || '',
             ticker = row.Ticker || row.ISIN;
         if (!ticker || !/Market buy|Market sell|Stock distribution|Stock split open|Stock split close/.test(action)) return;
-        const position = positions[ticker] ??= { qty: 0, cost: 0 },
+        const position = positions[ticker] ??= { qty: 0, cost: 0, costKnown: true },
             qty = n(row['No. of shares']);
         if (action === 'Market buy') {
             position.qty += qty;
-            position.cost += n(row.Total)
+            const total = baseAmount(row, 'Total', baseCurrency);
+            if (total === null) position.costKnown = false;
+            else position.cost += total
         } else if (action === 'Market sell') {
-            if (qty > position.qty + 1e-7) insufficientHistory++;
+            const total = baseAmount(row, 'Total', baseCurrency), result = baseAmount(row, 'Result', baseCurrency),
+                exportedBasis = total === null || result === null ? null : Math.max(0, total - result),
+                tolerance = Math.max(.05, position.cost * .01),
+                implicitFullClose = qty > position.qty + 1e-7 && position.costKnown && exportedBasis !== null && Math.abs(position.cost - exportedBasis) <= tolerance;
+            if (implicitFullClose) {
+                position.qty = qty;
+                implicitAdjustments++
+            } else if (qty > position.qty + 1e-7) insufficientHistory++;
             const average = position.qty ? position.cost / position.qty : 0,
-                removed = Math.min(position.cost, average * qty),
-                exportedBasis = n(row.Total) - n(row.Result);
-            if (removed <= .000001 || exportedBasis <= .000001) zeroBasisSales++;
+                removed = implicitFullClose ? position.cost : exportedBasis === null ? Math.min(position.cost, average * qty) : Math.min(position.cost, exportedBasis);
+            if (exportedBasis !== null && exportedBasis <= .000001) {
+                if (qty <= position.qty + 1e-7) zeroCostDisposals++;
+                else zeroBasisSales++
+            }
             position.qty = Math.max(0, position.qty - qty);
-            position.cost = Math.max(0, position.cost - removed)
+            position.cost = Math.max(0, position.cost - removed);
+            if (position.qty < 1e-8) {
+                position.qty = 0;
+                position.cost = 0;
+                position.costKnown = true
+            }
         } else if (action === 'Stock distribution' || action === 'Stock split open') position.qty += qty;
         else if (action === 'Stock split close') position.qty = Math.max(0, position.qty - qty)
     });
@@ -1118,12 +1184,14 @@ function dataQuality(rows) {
         { level: invalidNumbers.length ? 'warn' : 'ok', title: 'Valeurs numériques', detail: invalidNumbers.length ? `${invalidNumbers.length} ligne(s) contiennent une valeur illisible.` : 'Aucune valeur numérique invalide détectée.' },
         { level: unsupported.length ? 'warn' : 'ok', title: 'Types d’opérations', detail: unsupported.length ? `${unsupported.length} opération(s) ne sont pas encore prises en charge.` : 'Tous les types d’opérations sont pris en charge.' },
         { level: insufficientHistory ? 'warn' : 'ok', title: 'Historique des positions', detail: insufficientHistory ? `${insufficientHistory} vente(s) dépassent la quantité connue, même après prise en compte des splits et distributions. L’historique peut être incomplet.` : 'Les quantités vendues sont couvertes par l’historique importé.' },
+        { level: implicitAdjustments ? 'warn' : 'ok', title: 'Splits implicites', detail: implicitAdjustments ? `${implicitAdjustments} clôture(s) ont un prix de revient cohérent mais une quantité supérieure à l’historique. Elles sont traitées comme des ajustements de quantité implicites et restent signalées.` : 'Aucun ajustement implicite de quantité détecté.' },
         { level: zeroBasisSales ? 'warn' : 'ok', title: 'Prix de revient fiscal', detail: zeroBasisSales ? `${zeroBasisSales} vente(s) n’ont aucun prix de revient reconstituable. Vérification fiscale nécessaire.` : 'Un prix de revient a pu être reconstitué pour chaque vente.' },
-        { level: unreliableCurrencies.length ? 'warn' : 'ok', title: 'Conversion en euros', detail: unreliableCurrencies.length ? `${unreliableCurrencies.length} montant(s) non-EUR ont un taux absent ou égal à 1. Les totaux concernés restent approximatifs.` : 'Aucun montant non-EUR sans taux exploitable.' },
+        { level: zeroCostDisposals ? 'info' : 'ok', title: 'Titres reçus sans coût', detail: zeroCostDisposals ? `${zeroCostDisposals} cession(s) concernent une quantité reçue sans coût exporté ; elles ne sont pas assimilées à un historique manquant.` : 'Aucune cession à coût nul détectée.' },
+        { level: unreliableCurrencies.length ? 'warn' : 'ok', title: `Conversion vers ${baseCurrency}`, detail: unreliableCurrencies.length ? `${unreliableCurrencies.length} ligne(s) en devise étrangère n’ont pas de taux exploitable. Elles sont exclues des agrégats ${baseCurrency}, jamais additionnées avec un taux artificiel. ${unreliableCurrencyLabels.join(' · ')}${unreliableCurrencies.length > unreliableCurrencyLabels.length ? ' · …' : ''}` : `Tous les montants utilisés sont exprimés ou convertibles en ${baseCurrency}.` },
         { level: 'info', title: 'Identifiants manquants', detail: `${missingIds.length} ligne(s) sans ID, dont ${missingIds.filter(row => /Dividend/i.test(row.Action || '')).length} dividende(s) ; leur empreinte complète sert au dédoublonnage.` },
         { level: 'info', title: 'Schémas CSV', detail: `${schemas.size} variante(s) de colonnes détectée(s) et fusionnée(s).` }
     ];
-    return { checks, warnings: checks.filter(check => check.level === 'warn').length }
+    return { checks, warnings: checks.filter(check => check.level === 'warn').length, insufficientHistory, zeroBasisSales, zeroCostDisposals, implicitAdjustments, unreliableCurrencies: unreliableCurrencies.length }
 }
 
 function renderDataQuality() {
@@ -1136,7 +1204,17 @@ function renderDataQuality() {
         container.innerHTML = '<div class="empty">Importez un ou plusieurs CSV pour lancer les contrôles.</div>';
         return
     }
-    const quality = dataQuality(S.data);
+    const quality = dataQuality(S.data), coverage = coverageDiagnostics();
+    quality.checks.unshift({
+        level: coverage.mode === 'partial' ? 'warn' : 'ok',
+        title: 'Couverture du compte',
+        detail: coverage.mode === 'complete' ? 'Historique déclaré complet depuis l’ouverture.'
+            : coverage.mode === 'baseline' ? `Valeur initiale fournie au ${formatDay(S.openingBalance.date)} ; la période suivante est calculable.`
+            : coverage.startsWithDeposit ? 'Le fichier commence par un dépôt, mais l’historique complet n’est pas confirmé.'
+            : 'La valeur initiale et le début du compte sont inconnus ; les performances globales sont masquées.'
+    });
+    quality.warnings = quality.checks.filter(check => check.level === 'warn').length;
+    quality.checks.filter(check => check.level === 'warn').forEach(check => dashboardLog('warning', 'calculation_quality_warning', `${check.title} : ${check.detail}`, `data.${S.activeSource}`));
     summary.textContent = quality.warnings ? `${quality.warnings} avertissement(s) à contrôler` : 'Contrôles automatiques réussis';
     summary.className = `quality-status ${quality.warnings ? 'warn' : 'ok'}`;
     container.innerHTML = quality.checks.map(check => `<div class="quality-check ${check.level}"><i aria-hidden="true"></i><div><b>${e(check.title)}</b><span>${e(check.detail)}</span></div></div>`).join('')
@@ -1158,7 +1236,10 @@ function analyse(rows) {
         months = {},
         book = 0,
         contrib = 0,
-        otherPnl = 0;
+        otherPnl = 0,
+        unknownRealized = 0,
+        unknownIncome = 0,
+        unknownCosts = 0;
     const get = (t, x) => pos[t] ??= {
         ticker: t,
         name: x.Name || t,
@@ -1168,14 +1249,19 @@ function analyse(rows) {
         sold: 0,
         realized: 0,
         income: 0,
+        unavailableAmounts: 0,
+        inferredAdjustments: 0,
+        quantityUncertain: false,
         months: {}
     };
     [...rows].sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)'])).forEach(x => {
         let action = x.Action || '',
             m = (x['Time (UTC)'] || '').slice(0, 7);
         if (!m) return;
-        let total = n(x.Total),
-            result = n(x.Result),
+        let totalValue = baseAmount(x, 'Total'),
+            resultValue = baseAmount(x, 'Result'),
+            total = totalValue ?? 0,
+            result = resultValue ?? 0,
             qty = n(x['No. of shares']),
             ticker = x.Ticker || x.ISIN || 'Autres',
             tracksInstrument = action === 'Market buy' || action === 'Market sell' ||
@@ -1189,6 +1275,7 @@ function analyse(rows) {
                 pnl: 0,
                 expenses: 0,
                 flow: 0,
+                unknownAmounts: 0,
                 startBook: book,
                 endBook: book
             };
@@ -1198,52 +1285,94 @@ function analyse(rows) {
                 startCost: p.cost,
                 endCost: p.cost,
                 boughtCost: 0,
-                soldCost: 0
+                soldCost: 0,
+                unknownAmounts: 0
             }
         }
         if (action === 'Market buy') {
             p.qty += qty;
-            p.cost += total;
-            p.bought += total;
-            p.months[m].boughtCost += total;
-            book += total
+            if (totalValue === null) {
+                p.unavailableAmounts++;
+                p.quantityUncertain = true;
+                p.months[m].unknownAmounts++;
+                o.unknownAmounts++
+            } else {
+                p.cost += total;
+                p.bought += total;
+                p.months[m].boughtCost += total;
+                book += total
+            }
         } else if (action === 'Market sell') {
             let avg = p.qty ? p.cost / p.qty : 0,
-                removed = Math.min(p.cost, avg * qty);
+                exportedBasis = totalValue === null || resultValue === null ? null : Math.max(0, total - result),
+                tolerance = Math.max(.05, p.cost * .01),
+                implicitFullClose = qty > p.qty + 1e-7 && exportedBasis !== null && Math.abs(p.cost - exportedBasis) <= tolerance,
+                removed = implicitFullClose ? p.cost : exportedBasis === null ? Math.min(p.cost, avg * qty) : Math.min(p.cost, exportedBasis);
+            if (implicitFullClose) {
+                p.qty = qty;
+                p.inferredAdjustments++
+            } else if (qty > p.qty + 1e-7) p.quantityUncertain = true;
             p.qty = Math.max(0, p.qty - qty);
             p.cost = Math.max(0, p.cost - removed);
             if (p.qty < 1e-8) p.qty = 0;
             if (p.cost < 1e-8) p.cost = 0;
-            p.sold += total;
-            p.realized += result;
-            o.realized += result;
-            o.pnl += result;
-            p.months[m].pnl += result;
-            p.months[m].soldCost += Math.max(0, total - result);
+            if (totalValue === null || resultValue === null) {
+                unknownRealized++;
+                p.unavailableAmounts++;
+                p.months[m].unknownAmounts++;
+                o.unknownAmounts++
+            } else {
+                p.sold += total;
+                p.realized += result;
+                o.realized += result;
+                o.pnl += result;
+                p.months[m].pnl += result;
+                p.months[m].soldCost += exportedBasis
+            }
             book -= removed;
             if (book < 1e-8) book = 0
         } else if (/Dividend|Interest|cashback/i.test(action)) {
-            p.income += total;
-            o.income += total;
-            o.pnl += total;
-            p.months[m].pnl += total
+            if (totalValue === null) {
+                unknownIncome++;
+                p.unavailableAmounts++;
+                p.months[m].unknownAmounts++;
+                o.unknownAmounts++
+            } else {
+                p.income += total;
+                o.income += total;
+                o.pnl += total;
+                p.months[m].pnl += total
+            }
         } else if (action === 'Stock distribution' || action === 'Stock split open') {
             p.qty += qty
         } else if (action === 'Stock split close') {
             p.qty = Math.max(0, p.qty - qty)
         } else if (action === 'Deposit' || action === 'Withdrawal' || action === 'Card debit') {
-            const charged = action === 'Deposit' && n(x['Charge amount']) ? n(x['Charge amount']) : total;
-            o.flow += charged;
+            const charged = signedExternalFlow(x);
+            if (charged === null) o.unknownAmounts++;
+            else o.flow += charged;
             if (action === 'Deposit') {
-                const fee = n(x['Deposit fee']);
-                o.expenses += fee;
-                o.pnl += fee;
-                otherPnl += fee
+                const fee = baseAmount(x, 'Deposit fee');
+                if (fee === null) {
+                    unknownCosts++;
+                    o.unknownAmounts++
+                }
+                else {
+                    o.expenses += fee;
+                    o.pnl += fee;
+                    otherPnl += fee
+                }
             }
         } else if (action === 'New card cost' || action === 'Currency conversion') {
-            o.expenses += total;
-            o.pnl += total;
-            otherPnl += total
+            if (totalValue === null) {
+                unknownCosts++;
+                o.unknownAmounts++
+            }
+            else {
+                o.expenses += total;
+                o.pnl += total;
+                otherPnl += total
+            }
         }
         if (p) p.months[m].endCost = p.cost;
         o.endBook = book;
@@ -1254,6 +1383,7 @@ function analyse(rows) {
     let list = monthRange(keys[0], keys.at(-1)),
         lastBook = 0,
         cum = 0,
+        cumulativeReliable = true,
         peak = 0,
         dd = 0;
     list = list.map(m => {
@@ -1264,21 +1394,26 @@ function analyse(rows) {
             pnl: 0,
             expenses: 0,
             flow: 0,
+            unknownAmounts: 0,
             startBook: lastBook,
             endBook: lastBook
         };
         lastBook = o.endBook;
         contrib += o.flow;
         cum += o.pnl;
+        if (o.unknownAmounts) cumulativeReliable = false;
         peak = Math.max(peak, cum);
         dd = Math.min(dd, cum - peak);
         let base = Math.max(0, (o.startBook + o.endBook) / 2);
         return {
             ...o,
-            returnPct: base ? o.pnl / base : 0,
+            returnPct: o.unknownAmounts ? null : base ? o.pnl / base : 0,
             contrib,
-            pnlCum: cum,
-            capital: contrib + cum
+            cumulativeReliable,
+            pnlDocumentedCum: cum,
+            capitalDocumented: contrib + cum,
+            pnlCum: cumulativeReliable ? cum : null,
+            capital: cumulativeReliable ? contrib + cum : null
         }
     });
     let lines = Object.values(pos).map(x => {
@@ -1289,32 +1424,39 @@ function analyse(rows) {
                 pnl,
                 invested: used,
                 avg: x.qty ? x.cost / x.qty : 0,
-                returnPct: used ? pnl / used : 0,
-                realizedPct: (x.sold - x.realized) ? x.realized / (x.sold - x.realized) : 0,
+                returnPct: x.unavailableAmounts || x.quantityUncertain ? null : used ? pnl / used : 0,
+                realizedPct: x.unavailableAmounts || x.quantityUncertain ? null : (x.sold - x.realized) ? x.realized / (x.sold - x.realized) : 0,
+                reliable: !x.unavailableAmounts && !x.quantityUncertain,
                 status: x.qty > 1e-7 ? 'open' : 'closed'
             }
         }),
-        returns = list.map(x => x.returnPct),
-        mean = returns.reduce((a, b) => a + b, 0) / returns.length,
-        vol = Math.sqrt(returns.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, returns.length - 1)) * Math.sqrt(12),
+        returns = list.map(x => x.returnPct).filter(Number.isFinite),
+        monetaryComplete = list.every(x => !x.unknownAmounts),
+        mean = returns.length ? returns.reduce((a, b) => a + b, 0) / returns.length : 0,
+        vol = monetaryComplete && returns.length > 1 ? Math.sqrt(returns.reduce((a, b) => a + (b - mean) ** 2, 0) / (returns.length - 1)) * Math.sqrt(12) : null,
         pnl = lines.reduce((s, x) => s + x.pnl, 0) + otherPnl,
         base = Math.max(contrib, lines.reduce((s, x) => s + x.cost, 0));
     return {
         months: list,
         lines,
         pnl,
-        capital: contrib + pnl,
-        ret: base ? pnl / base : 0,
+        capital: monetaryComplete ? contrib + pnl : null,
+        ret: monetaryComplete && base ? pnl / base : null,
         realized: lines.reduce((s, x) => s + x.realized, 0),
         income: lines.reduce((s, x) => s + x.income, 0),
         otherPnl,
+        unknownRealized,
+        unknownIncome,
+        unknownCosts,
+        monetaryComplete,
+        excludedAmounts: list.reduce((sum, month) => sum + month.unknownAmounts, 0),
         vol,
         dd
     }
 }
 
 function visible() {
-    let a = S.a.months;
+    let a = S.a?.months || [];
     if (S.customRange) return a.filter(item => item.month >= S.customRange.start && item.month <= S.customRange.end);
     let
         k = S.range === 'max' ? a.length : S.range === 'ytd' ? ytdMonthCount() : +S.range;
@@ -1346,7 +1488,7 @@ function aggregateTimeSeries(items, sumKeys) {
         }
         sumKeys.forEach(field => group[field] += item[field] || 0);
         group.rangeEnd = item.month;
-        ['endBook', 'contrib', 'pnlCum', 'capital'].forEach(field => {
+        ['endBook', 'contrib', 'pnlCum', 'pnlDocumentedCum', 'capital', 'capitalDocumented', 'cumulativeReliable'].forEach(field => {
             if (field in item) group[field] = item[field]
         })
     });
@@ -1355,25 +1497,26 @@ function aggregateTimeSeries(items, sumKeys) {
         group.label = S.interval === 'year' ? group.key : `T${group.key.at(-1)} ${group.key.slice(0,4)}`;
         if ('returnPct' in group) {
             const base = Math.max(0, ((group.startBook || 0) + (group.endBook || 0)) / 2);
-            group.returnPct = base ? group.pnl / base : 0
+            group.returnPct = group.unknownAmounts ? null : base ? group.pnl / base : 0
         }
     });
     return groups
 }
 
 function chartMonths() {
-    return aggregateTimeSeries(visible(), ['realized', 'income', 'pnl', 'expenses', 'flow'])
+    return aggregateTimeSeries(visible(), ['realized', 'income', 'pnl', 'expenses', 'flow', 'unknownAmounts'])
 }
 
 function applyChartRange(start, end) {
-    const current = visible();
+    const snapshotMode = document.querySelector('#lineMetric')?.value === 'snapshot', current = snapshotMode ? snapshotChartPoints() : visible();
     if (!start || !end || !current.length || start === current[0].month && end === current.at(-1).month) return;
     S.rangeHistory.push({ range: S.range, customRange: S.customRange ? { ...S.customRange } : null, zoom: +document.querySelector('#zoom').value });
     S.customRange = { start, end };
     S.range = 'custom';
     document.querySelectorAll('#periods button').forEach(button => button.classList.remove('active'));
-    document.querySelector('#zoom').value = visible().length;
-    render()
+    document.querySelector('#zoom').value = current.length;
+    if (S.a) render();
+    else refreshCapitalView()
 }
 
 function syncRangeControls() {
@@ -1384,21 +1527,39 @@ function syncRangeControls() {
 }
 
 function visiblePeriodLabel() {
-    const months = visible();
+    const months = S.a?.months?.length ? visible() : snapshotChartPoints();
     return months.length ? `${mn(months[0].month)} → ${mn(months.at(-1).month)}` : 'Aucune période'
 }
 
 function ytdMonthCount() {
-    if (!S.a?.months.length) return 0;
+    if (!S.a?.months.length) {
+        const points = rawSnapshotPoints();
+        if (!points.length) return 0;
+        const latestYear = points.at(-1).date.slice(0, 4);
+        return new Set(points.filter(point => point.date.startsWith(latestYear)).map(point => point.month)).size
+    }
     const latestYear = S.a.months.at(-1).month.slice(0, 4);
     return S.a.months.filter(month => month.month.startsWith(latestYear)).length
 }
 
 function val(id, x, p = false) {
     let z = document.querySelector(id);
+    if (x === null || !Number.isFinite(x)) {
+        z.textContent = '—';
+        z.classList.remove('positive', 'negative');
+        return
+    }
     z.textContent = p ? P.format(x) : money.format(x);
     z.classList.toggle('positive', x > 0);
     z.classList.toggle('negative', x < 0)
+}
+
+function moneyOrDash(value) {
+    return Number.isFinite(value) ? money.format(value) : '—'
+}
+
+function percentOrDash(value) {
+    return Number.isFinite(value) ? P.format(value) : '—'
 }
 
 function axes(W, H, p, min, max, fmt) {
@@ -1409,6 +1570,12 @@ function axes(W, H, p, min, max, fmt) {
         s += `<line x1="${p.l}" y1="${y}" x2="${W-p.r}" y2="${y}" stroke="#273650"/><text x="${p.l-7}" y="${y+4}" text-anchor="end" fill="#7e8caa" font-size="10">${fmt(v)}</text>`
     }
     return s
+}
+
+function disableChartHover(svg) {
+    if (svg?._chartHoverCleanup) svg._chartHoverCleanup();
+    const tooltip = document.querySelector('#chartTooltip');
+    if (tooltip) tooltip.classList.remove('visible')
 }
 
 function enableChartHover(svg, points, bounds) {
@@ -1528,8 +1695,8 @@ function bars(id, metric) {
             t: 18,
             b: 38
         },
-        get = x => metric === 'pct' ? x.returnPct : metric === 'income' ? x.income : metric === 'realized' ? x.realized : x.pnl,
-        v = a.map(get),
+        get = x => x.unknownAmounts ? null : metric === 'pct' ? x.returnPct : metric === 'income' ? x.income : metric === 'realized' ? x.realized : x.pnl,
+        v = a.map(get).filter(Number.isFinite),
         max = Math.max(0, ...v),
         min = Math.min(0, ...v),
         span = max - min || 1,
@@ -1538,13 +1705,20 @@ function bars(id, metric) {
         fmt = metric === 'pct' ? x => (x * 100).toFixed(1) + '%' : x => Math.round(x) + '€',
         bw = (W - p.l - p.r) / a.length,
         hover = [],
-        s = axes(W, H, p, min, max, fmt) + `<line x1="${p.l}" y1="${zero}" x2="${W-p.r}" y2="${zero}" stroke="#8c9ab4"/>`;
+        patternId = id.slice(1) + '-unknown',
+        s = `<defs><pattern id="${patternId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#7183a5" stroke-width="2"/></pattern></defs>` + axes(W, H, p, min, max, fmt) + `<line x1="${p.l}" y1="${zero}" x2="${W-p.r}" y2="${zero}" stroke="#8c9ab4"/>`;
     a.forEach((x, i) => {
         let z = get(x),
-            h = Math.abs(z) / span * ph,
             X = p.l + i * bw + bw * .16,
-            Y = z >= 0 ? zero - h : zero,
-            label = metric === 'pct' ? P.format(z) : money.format(z);
+            known = Number.isFinite(z),
+            h = known ? Math.abs(z) / span * ph : ph,
+            Y = known ? z >= 0 ? zero - h : zero : p.t,
+            label = known ? metric === 'pct' ? P.format(z) : money.format(z) : 'Donnée non convertible';
+        if (!known) {
+            s += `<rect x="${X}" y="${p.t}" width="${Math.max(3,bw*.68)}" height="${ph}" rx="3" fill="url(#${patternId})" opacity=".28"/><text x="${X+bw*.34}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`;
+            hover.push({ x: X + bw * .34, y: p.t + ph / 2, color: '#8e9dbb', title: intervalLabel(x), rangeStart: x.rangeStart, rangeEnd: x.rangeEnd, rows: [{ label: 'Performance', value: '— donnée non convertible', color: '#8e9dbb' }] });
+            return
+        }
         const color = z >= 0 ? '#35d39e' : '#ff697e',
             metricLabel = metric === 'pct' ? 'Performance' : metric === 'income' ? 'Revenus' : metric === 'realized' ? 'Plus-values' : 'Résultat';
         s += `<rect x="${X}" y="${Y}" width="${Math.max(3,bw*.68)}" height="${Math.max(1,h)}" rx="3" fill="${color}"/><text x="${X+bw*.34}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`;
@@ -1560,10 +1734,72 @@ function bars(id, metric) {
     enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
+function rawSnapshotPoints() {
+    if (S.activeSource !== 'api') return [];
+    const snapshots = Array.isArray(S.live?.snapshots) ? [...S.live.snapshots] : [], byDay = new Map();
+    snapshots.sort((a, b) => String(a.syncedAt || a.date).localeCompare(String(b.syncedAt || b.date))).forEach(item => {
+        const day = String(item.date || item.syncedAt || '').slice(0, 10), value = finiteApiNumber(item.totalValue);
+        if (day && value !== null) byDay.set(day, { ...item, date: day, month: day.slice(0, 7) })
+    });
+    return [...byDay.values()]
+}
+
+function snapshotChartPoints() {
+    let points = rawSnapshotPoints();
+    if (S.customRange) points = points.filter(item => item.month >= S.customRange.start && item.month <= S.customRange.end);
+    else if (S.range === 'ytd' && points.length) {
+        const year = points.at(-1).date.slice(0, 4);
+        points = points.filter(item => item.date.startsWith(year))
+    } else if (S.range !== 'max' && Number(S.range) > 0 && points.length) {
+        const months = [...new Set(points.map(item => item.month))], retained = new Set(months.slice(-Number(S.range)));
+        points = points.filter(item => retained.has(item.month))
+    }
+    const grouped = new Map();
+    points.forEach(item => {
+        const key = S.interval === 'year' ? item.month.slice(0, 4) : S.interval === 'quarter' ? `${item.month.slice(0,4)}-Q${Math.floor((+item.month.slice(5,7)-1)/3)+1}` : item.month;
+        const previous = grouped.get(key), rangeStart = previous?.rangeStart || item.month;
+        grouped.set(key, {
+            ...item,
+            key,
+            rangeStart,
+            rangeEnd: item.month,
+            label: S.interval === 'year' ? key : S.interval === 'quarter' ? `T${key.at(-1)} ${key.slice(0,4)}` : mn(item.month)
+        })
+    });
+    return [...grouped.values()]
+}
+
+function renderCapitalChartForAvailableSource() {
+    const selector = document.querySelector('#lineMetric'), svg = document.querySelector('#capitalChart');
+    if (!selector || !svg) return;
+    renderSourceAwareInterface();
+    const hasCsv = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0;
+    [...selector.options].forEach(option => {
+        const csvOption = option.value !== 'snapshot';
+        option.disabled = csvOption ? !hasCsv : !hasApi
+    });
+    const selectedAvailable = selector.value === 'snapshot' ? hasApi : hasCsv;
+    if (S.capitalSourceAuto || !selectedAvailable) selector.value = hasCsv ? 'capital' : hasApi ? 'snapshot' : 'capital';
+    if (!hasCsv && hasApi) {
+        const months = new Set(rawSnapshotPoints().map(item => item.month)).size, zoom = document.querySelector('#zoom');
+        zoom.max = Math.max(3, months);
+        zoom.value = Math.min(Number(S.range) || months, Math.max(3, months))
+    }
+    line()
+}
+
+function refreshCapitalView() {
+    renderCapitalChartForAvailableSource();
+    const label = visiblePeriodLabel(), summaryPeriod = document.querySelector('#summaryPeriod');
+    if (summaryPeriod) summaryPeriod.textContent = label;
+    syncRangeControls();
+    maskPrivateValues()
+}
+
 function line() {
-    let svg = document.querySelector('#capitalChart'),
-        a = chartMonths(),
-        key = document.querySelector('#lineMetric').value,
+    let svg = document.querySelector('#capitalChart'), selector = document.querySelector('#lineMetric'),
+        key = selector.value,
+        a = key === 'snapshot' ? snapshotChartPoints() : S.a ? chartMonths() : [],
         W = 760,
         H = 310,
         p = {
@@ -1572,28 +1808,74 @@ function line() {
             t: 18,
             b: 38
         },
-        get = x => key === 'pnl' ? x.pnlCum : x[key],
-        v = a.map(get),
+        get = x => key === 'pnl' ? x.pnlCum ?? x.pnlDocumentedCum : key === 'capital' ? x.capital ?? x.capitalDocumented : key === 'snapshot' ? finiteApiNumber(x.totalValue) : x[key],
+        subtitle = document.querySelector('#capitalChartSubtitle'), profile = sourceProfile(), historySource = profile.apiOnly ? 'l’historique API' : 'la couverture CSV importée';
+    if (subtitle) subtitle.textContent = key === 'snapshot' ? 'Valorisations exactes enregistrées par les instantanés API — aucun historique de cours n’est inventé' : `Apports et résultats documentés dans ${historySource}`;
+    if (!a.length) {
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.innerHTML = `<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">${key === 'snapshot' ? 'Aucun instantané API dans la période affichée' : profile.apiOnly ? 'Aucune donnée historique API dans la période affichée' : 'Aucune donnée CSV dans la période affichée'}</text>`;
+        disableChartHover(svg);
+        return
+    }
+    let
+        v = a.map(get).filter(Number.isFinite);
+    if (!v.length) {
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Cumul non calculable : conversion ou historique manquant</text>';
+        disableChartHover(svg);
+        return
+    }
+    let
         max = Math.max(1, ...v),
         min = Math.min(0, ...v),
         span = max - min,
         X = i => p.l + i * (W - p.l - p.r) / Math.max(1, a.length - 1),
         Y = z => p.t + (max - z) / span * (H - p.t - p.b),
-        pts = a.map((x, i) => `${X(i)},${Y(get(x))}`).join(' '),
-        s = axes(W, H, p, min, max, x => Math.round(x) + '€') + `<polygon points="${p.l},${H-p.b} ${pts} ${X(a.length-1)},${H-p.b}" fill="#6ea2ff18"/><polyline points="${pts}" fill="none" stroke="#6ea2ff" stroke-width="3"/>`;
-    a.forEach((x, i) => s += `<circle cx="${X(i)}" cy="${Y(get(x))}" r="4" fill="#121b2c" stroke="#6ea2ff" stroke-width="2"/><text x="${X(i)}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`);
+        known = a.map((item, index) => ({ item, index, value: get(item) })).filter(point => Number.isFinite(point.value)),
+        pts = known.map(point => `${X(point.index)},${Y(point.value)}`).join(' '),
+        allKnown = known.length === a.length,
+        partialStart = ['capital', 'pnl'].includes(key) ? a.findIndex(item => item.cumulativeReliable === false) : -1,
+        partial = partialStart >= 0,
+        exactPoints = known.filter(point => !partial || point.index < partialStart),
+        partialPoints = partial ? known.filter(point => point.index >= Math.max(0, partialStart - 1)) : [],
+        exactPath = exactPoints.map(point => `${X(point.index)},${Y(point.value)}`).join(' '),
+        partialPath = partialPoints.map(point => `${X(point.index)},${Y(point.value)}`).join(' '),
+        s = axes(W, H, p, min, max, x => Math.round(x) + '€')
+            + (!partial && allKnown ? `<polygon points="${p.l},${H-p.b} ${pts} ${X(a.length-1)},${H-p.b}" fill="#6ea2ff18"/>` : '')
+            + (exactPath ? `<polyline points="${exactPath}" fill="none" stroke="#6ea2ff" stroke-width="3"/>` : '')
+            + (partialPath ? `<polyline points="${partialPath}" fill="none" stroke="#f5b955" stroke-width="3" stroke-dasharray="7 5"/>` : '');
+    if (partial) {
+        if (subtitle) subtitle.textContent += ` · cumul documenté partiel (${S.a.excludedAmounts} montant(s) exclu(s))`;
+        s += `<text x="${W-p.r}" y="${p.t+11}" text-anchor="end" fill="#f5b955" font-size="10">Courbe partielle : ${S.a.excludedAmounts} montant(s) exclu(s)</text>`;
+        dashboardLog('warning', 'chart_partial_data', `${S.a.excludedAmounts} montant(s) non convertibles ; cumul documenté affiché en pointillés`, 'summary.capital')
+    } else if (!allKnown) {
+        s += `<text x="${W-p.r}" y="${p.t+11}" text-anchor="end" fill="#f5b955" font-size="10">Courbe interrompue : donnée non convertible</text>`;
+        dashboardLog('warning', 'chart_incomplete_data', 'Au moins un point du graphique ne peut pas être calculé', 'summary.capital')
+    }
+    const labelStep = Math.max(1, Math.ceil(a.length / 12));
+    a.forEach((x, i) => {
+        const partialPoint = partial && i >= partialStart, color = partialPoint ? '#f5b955' : '#6ea2ff';
+        if (Number.isFinite(get(x))) s += `<circle cx="${X(i)}" cy="${Y(get(x))}" r="4" fill="#121b2c" stroke="${color}" stroke-width="2"/>`;
+        if (i % labelStep === 0 || i === a.length - 1) s += `<text x="${X(i)}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`
+    });
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = s;
-    enableChartHover(svg, a.map((x, i) => ({ x: X(i), y: Y(get(x)), color: '#6ea2ff', title: intervalLabel(x), rangeStart: x.rangeStart, rangeEnd: x.rangeEnd, rows: [
-        { label: key === 'capital' ? 'Capital ajusté' : key === 'pnl' ? 'Gains cumulés' : 'Flux externes nets', value: money.format(get(x)), color: '#6ea2ff' },
-        { label: 'Capital ajusté', value: money.format(x.capital) },
-        { label: 'Gains cumulés', value: money.format(x.pnlCum) },
-        { label: 'Flux externes nets', value: money.format(x.contrib) }
+    enableChartHover(svg, known.map(({ item: x, index: i }) => ({ x: X(i), y: Y(get(x)), color: partial && i >= partialStart ? '#f5b955' : '#6ea2ff', title: intervalLabel(x), rangeStart: x.rangeStart, rangeEnd: x.rangeEnd, rows: key === 'snapshot' ? [
+        { label: 'Valeur totale', value: apiCurrencyOrDash(get(x), x.currency || 'EUR'), color: '#6ea2ff' },
+        { label: 'Positions', value: apiCurrencyOrDash(x.investments?.currentValue, x.currency || 'EUR') },
+        { label: 'Trésorerie', value: apiCurrencyOrDash(x.cashAvailable, x.currency || 'EUR') },
+        { label: 'Latent', value: apiCurrencyOrDash(x.investments?.unrealizedProfitLoss, x.currency || 'EUR'), color: finiteApiNumber(x.investments?.unrealizedProfitLoss) >= 0 ? '#35d39e' : '#ff697e' }
+    ] : [
+        { label: key === 'capital' ? profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV' : key === 'pnl' ? 'Gains cumulés' : 'Flux externes nets', value: money.format(get(x)), color: '#6ea2ff' },
+        { label: profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV', value: Number.isFinite(x.capital) ? money.format(x.capital) : `${money.format(x.capitalDocumented)} documentés` },
+        { label: 'Gains cumulés', value: Number.isFinite(x.pnlCum) ? money.format(x.pnlCum) : `${money.format(x.pnlDocumentedCum)} documentés` },
+        { label: 'Flux externes nets', value: money.format(x.contrib) },
+        ...(x.cumulativeReliable === false ? [{ label: 'Fiabilité', value: 'Partiel · montant(s) exclu(s)', color: '#f5b955' }] : [])
     ] })), { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
 function allocation() {
-    let a = S.a.lines.filter(x => x.status === 'open' && x.cost > .01).sort((a, b) => b.cost - a.cost),
+    let a = S.a.lines.filter(x => x.reliable && x.status === 'open' && x.cost > .01).sort((a, b) => b.cost - a.cost),
         sum = a.reduce((s, x) => s + x.cost, 0),
         shown = a.slice(0, 8),
         cur = 0,
@@ -1610,21 +1892,35 @@ function allocation() {
 }
 
 function renderTopLines() {
-    let a = [...S.a.lines].filter(x => x.pnl).sort((a, b) => b.pnl - a.pnl).slice(0, 8),
+    let a = [...S.a.lines].filter(x => x.reliable && x.pnl).sort((a, b) => b.pnl - a.pnl).slice(0, 8),
         max = Math.max(1, ...a.map(x => Math.abs(x.pnl)));
     document.querySelector('#top').innerHTML = a.map(x => `<div class="alloc-row"><div class="alloc-name"><b>${e(x.ticker)}</b><span class="${x.pnl>=0?'positive':'negative'}">${money.format(x.pnl)}</span></div><div class="track"><div class="fill" style="width:${Math.abs(x.pnl)/max*100}%;background:${x.pnl>=0?'#35d39e':'#ff697e'}"></div></div></div>`).join('')
 }
 
 function stats() {
     let a = chartMonths(),
-        b = [...a].sort((x, y) => y.returnPct - x.returnPct),
+        knownReturns = a.filter(x => Number.isFinite(x.returnPct)),
+        b = [...knownReturns].sort((x, y) => y.returnPct - x.returnPct),
         wins = a.filter(x => x.pnl > 0).length,
         g = a.reduce((s, x) => s + Math.max(0, x.pnl), 0),
         l = Math.abs(a.reduce((s, x) => s + Math.min(0, x.pnl), 0));
-    document.querySelector('#best').innerHTML = `${intervalLabel(b[0])} <span class="positive">${P.format(b[0].returnPct)}</span>`;
-    document.querySelector('#worst').innerHTML = `${intervalLabel(b.at(-1))} <span class="negative">${P.format(b.at(-1).returnPct)}</span>`;
-    document.querySelector('#wins').textContent = `${Math.round(wins/a.length*100)} % (${wins}/${a.length})`;
-    document.querySelector('#factor').textContent = l ? (g / l).toFixed(2) : '∞'
+    document.querySelector('#best').innerHTML = b.length ? `${intervalLabel(b[0])} <span class="positive">${P.format(b[0].returnPct)}</span>` : '—';
+    document.querySelector('#worst').innerHTML = b.length ? `${intervalLabel(b.at(-1))} <span class="negative">${P.format(b.at(-1).returnPct)}</span>` : '—';
+    document.querySelector('#wins').textContent = a.length ? `${Math.round(wins/a.length*100)} % (${wins}/${a.length})` : 'Non calculable';
+    const factor = document.querySelector('#factor'), factorDetail = document.querySelector('#factorDetail'), incomplete = a.some(month => month.unknownAmounts);
+    if (!a.length || !g && !l) {
+        factor.textContent = 'Non calculable';
+        factorDetail.textContent = 'Aucun gain ni perte documenté'
+    } else if (incomplete) {
+        factor.textContent = 'Non fiable';
+        factorDetail.textContent = 'Au moins un montant est exclu'
+    } else if (!l) {
+        factor.textContent = 'Non borné';
+        factorDetail.textContent = 'Aucune perte documentée sur la période'
+    } else {
+        factor.textContent = (g / l).toFixed(2);
+        factorDetail.textContent = 'Gains documentés ÷ pertes documentées'
+    }
 }
 
 function heat() {
@@ -1642,10 +1938,11 @@ function heat() {
             status === 'open' && line.status === 'open' ||
             status === 'closed' && line.status === 'closed' && activeDuringPeriod(line) ||
             status === 'period' && activeDuringPeriod(line),
-        matching = [...S.a.lines].filter(line => matchesStatus(line) && capital(line) >= minimum)
+        matching = [...S.a.lines].filter(line => line.reliable && matchesStatus(line) && capital(line) >= minimum)
             .sort((left, right) => capital(right) - capital(left) || Math.abs(right.pnl) - Math.abs(left.pnl)),
         ls = limitValue === 'all' ? matching : matching.slice(0, +limitValue),
         calc = z => {
+            if (z.unknownAmounts) return null;
             if (metric !== 'pct') return z.pnl;
             if (!z.pnl) return 0;
             const saleBase = z.soldCost || 0;
@@ -1695,13 +1992,13 @@ function positions() {
             <td><div class="ticker">${e(line.ticker)}</div><div class="name">${e(line.name)}</div></td>
             <td><span class="badge">${line.status === 'open' ? 'Ouverte' : 'Clôturée'}</span></td>
             <td>${line.qty.toLocaleString('fr-FR', { maximumFractionDigits: 6 })}</td>
-            <td>${line.avg ? money.format(line.avg) : '—'}</td>
-            <td>${money.format(line.cost)}</td>
-            <td>${money.format(line.bought)}</td>
-            <td>${money.format(line.sold)}</td>
-            <td>${money.format(line.income)}</td>
-            <td class="${line.pnl >= 0 ? 'positive' : 'negative'}">${money.format(line.pnl)}</td>
-            <td class="${line.realizedPct >= 0 ? 'positive' : 'negative'}">${P.format(line.realizedPct)}</td>
+            <td>${line.reliable && line.avg ? money.format(line.avg) : '—'}</td>
+            <td>${line.reliable ? money.format(line.cost) : '—'}</td>
+            <td>${line.reliable ? money.format(line.bought) : '—'}</td>
+            <td>${line.reliable ? money.format(line.sold) : '—'}</td>
+            <td>${line.reliable ? money.format(line.income) : '—'}</td>
+            <td class="${line.reliable ? line.pnl >= 0 ? 'positive' : 'negative' : ''}">${line.reliable ? money.format(line.pnl) : '—'}</td>
+            <td class="${line.reliable ? line.realizedPct >= 0 ? 'positive' : 'negative' : ''}">${percentOrDash(line.realizedPct)}</td>
         </tr>
     `).join('') || '<tr><td class="empty" colspan="10">Aucune ligne</td></tr>'
 }
@@ -1762,23 +2059,19 @@ function activity() {
         stamp = 0,
         french = 0,
         ancillary = 0;
-    const base = (r, col, cc) => {
-        let x = n(r[col]);
-        return r[cc] && r[cc] !== 'EUR' ? x / (n(r['Exchange rate']) || 1) : x
-    };
     S.data.forEach(r => {
         let m = (r['Time (UTC)'] || '').slice(0, 7);
         if (!wanted.has(m)) return;
         let a = r.Action || 'Autre',
-            total = n(r.Total),
+            total = baseAmount(r, 'Total'),
             mo = months[m];
         actions[a] = (actions[a] || 0) + 1;
         if (r['Currency (Price / share)']) curr.add(r['Currency (Price / share)']);
-        let f = Math.abs(n(r['Currency conversion fee'])),
-            w = Math.abs(base(r, 'Withholding tax', 'Currency (Withholding tax)')),
-            st = Math.abs(base(r, 'Stamp duty reserve tax', 'Currency (Stamp duty reserve tax)')),
-            fr = Math.abs(base(r, 'French transaction tax', 'Currency (French transaction tax)')),
-            other = (a === 'New card cost' ? Math.abs(total) : 0) + Math.abs(n(r['Deposit fee']));
+        let f = Math.abs(baseAmount(r, 'Currency conversion fee') ?? 0),
+            w = Math.abs(baseAmount(r, 'Withholding tax') ?? 0),
+            st = Math.abs(baseAmount(r, 'Stamp duty reserve tax') ?? 0),
+            fr = Math.abs(baseAmount(r, 'French transaction tax') ?? 0),
+            other = (a === 'New card cost' ? Math.abs(total ?? 0) : 0) + Math.abs(baseAmount(r, 'Deposit fee') ?? 0);
         fx += f;
         withholding += w;
         stamp += st;
@@ -1788,17 +2081,23 @@ function activity() {
         if (a === 'Market buy') {
             orders++;
             buys++;
-            volume += total;
-            mo.trades -= total
+            if (total !== null) {
+                volume += total;
+                mo.trades -= total
+            }
         } else if (a === 'Market sell') {
             orders++;
             sells++;
-            volume += total;
-            mo.trades += total
+            if (total !== null) {
+                volume += total;
+                mo.trades += total
+            }
         } else if (a === 'Deposit' || a === 'Withdrawal' || a === 'Card debit') {
-            mo.external += a === 'Deposit' && n(r['Charge amount']) ? n(r['Charge amount']) : total
+            const flow = signedExternalFlow(r);
+            if (flow !== null) mo.external += flow
         }
         if (/Dividend|Interest|cashback/i.test(a)) {
+            if (total === null) return;
             mo.income += total;
             let type = /Dividend/i.test(a) ? 'dividend' : 'interest',
                 t = r.Ticker || (/cashback/i.test(a) ? 'Cashback' : 'Trésorerie'),
@@ -1893,9 +2192,8 @@ function seriesBars(selector, a, key, color = '#6ea2ff') {
     enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
-function toEur(r, col, currencyCol) {
-    let x = n(r[col]);
-    return r[currencyCol] && r[currencyCol] !== 'EUR' ? x / (n(r['Exchange rate']) || 1) : x
+function toEur(r, col) {
+    return baseAmount(r, col)
 }
 
 function costsView() {
@@ -1918,10 +2216,10 @@ function costsView() {
     S.data.forEach(r => {
         let m = (r['Time (UTC)'] || '').slice(0, 7);
         if (!wanted.has(m)) return;
-        let f = Math.abs(n(r['Currency conversion fee'])),
-            w = Math.abs(toEur(r, 'Withholding tax', 'Currency (Withholding tax)')),
-            t = Math.abs(toEur(r, 'Stamp duty reserve tax', 'Currency (Stamp duty reserve tax)')) + Math.abs(toEur(r, 'French transaction tax', 'Currency (French transaction tax)')),
-            extra = (r.Action === 'New card cost' ? Math.abs(n(r.Total)) : 0) + Math.abs(n(r['Deposit fee']));
+        let f = Math.abs(baseAmount(r, 'Currency conversion fee') ?? 0),
+            w = Math.abs(toEur(r, 'Withholding tax') ?? 0),
+            t = Math.abs(toEur(r, 'Stamp duty reserve tax') ?? 0) + Math.abs(toEur(r, 'French transaction tax') ?? 0),
+            extra = (r.Action === 'New card cost' ? Math.abs(baseAmount(r, 'Total') ?? 0) : 0) + Math.abs(baseAmount(r, 'Deposit fee') ?? 0);
         fx += f;
         withholding += w;
         taxes += t;
@@ -1933,7 +2231,7 @@ function costsView() {
         months[m].other += extra;
         months[m].all += f + w + t + extra;
         if (/Market buy|Market sell/.test(r.Action)) {
-            let total = n(r.Total),
+            let total = baseAmount(r, 'Total'),
                 code = r['Currency (Price / share)'] || 'EUR',
                 rate = n(r['Exchange rate']),
                 x = curr[code] ??= {
@@ -1945,12 +2243,12 @@ function costsView() {
                     fees: 0
                 };
             x.count++;
-            if (r.Action === 'Market buy') x.buy += total;
-            else x.sell += total;
+            if (total !== null && r.Action === 'Market buy') x.buy += total;
+            else if (total !== null) x.sell += total;
             if (rate) x.rates.push(rate);
             x.fees += f;
             curr[code] = x;
-            volume += total
+            if (total !== null) volume += total
         }
     });
     let all = fx + withholding + taxes + other;
@@ -1983,8 +2281,10 @@ function dividendsView() {
         events = [];
     S.data.forEach(r => {
         if (!/Dividend/i.test(r.Action) || !wanted.has((r['Time (UTC)'] || '').slice(0, 7))) return;
-        let net = n(r.Total),
-            tax = toEur(r, 'Withholding tax', 'Currency (Withholding tax)'),
+        let net = baseAmount(r, 'Total'),
+            tax = toEur(r, 'Withholding tax');
+        if (net === null || tax === null) return;
+        let
             gross = net + tax;
         events.push({
             date: r['Time (UTC)'],
@@ -2051,12 +2351,17 @@ function taxData() {
         sales = [],
         divNet = 0,
         divTax = 0,
-        interest = 0;
+        interest = 0,
+        excluded = 0;
     S.data.forEach(r => {
         if (!(r['Time (UTC)'] || '').startsWith(year)) return;
         if (r.Action === 'Market sell') {
-            let result = n(r.Result),
-                proceeds = n(r.Total);
+            let result = baseAmount(r, 'Result'),
+                proceeds = baseAmount(r, 'Total');
+            if (result === null || proceeds === null) {
+                excluded++;
+                return
+            }
             sales.push({
                 date: r['Time (UTC)'],
                 ticker: r.Ticker || r.ISIN || 'Autres',
@@ -2065,9 +2370,17 @@ function taxData() {
                 result
             })
         } else if (/Dividend/i.test(r.Action)) {
-            divNet += n(r.Total);
-            divTax += toEur(r, 'Withholding tax', 'Currency (Withholding tax)')
-        } else if (/Interest/i.test(r.Action)) interest += n(r.Total)
+            const net = baseAmount(r, 'Total'), tax = toEur(r, 'Withholding tax');
+            if (net === null || tax === null) excluded++;
+            else {
+                divNet += net;
+                divTax += tax
+            }
+        } else if (/Interest/i.test(r.Action)) {
+            const value = baseAmount(r, 'Total');
+            if (value === null) excluded++;
+            else interest += value
+        }
     });
     let gains = sales.reduce((s, x) => s + Math.max(0, x.result), 0),
         losses = Math.abs(sales.reduce((s, x) => s + Math.min(0, x.result), 0));
@@ -2080,7 +2393,8 @@ function taxData() {
         interest,
         gains,
         losses,
-        net: gains - losses
+        net: gains - losses,
+        excluded
     }
 }
 
@@ -2099,51 +2413,53 @@ function csvDownload(name, rows) {
 
 function taxView() {
     let d = taxData(),
-        prior = Math.max(0, n(document.querySelector('#priorLosses').value)),
-        creditInput = document.querySelector('#eligibleCredit');
-    if (!creditInput.dataset.touched) creditInput.value = d.divTax.toFixed(2);
-    let credit = Math.max(0, n(creditInput.value)),
-        after = Math.max(0, d.net - prior),
-        account = document.querySelector('#accountType').value,
-        regime = document.querySelector('#taxRegime').value;
+        declarationYear = d.year ? Number(d.year) + 1 : null,
+        campaign = document.querySelector('#taxCampaignLabel');
+    campaign.textContent = declarationYear ? `Déclaration ${declarationYear} · revenus ${d.year}` : 'Importez des opérations pour choisir une déclaration';
     val('#taxDivGross', d.divGross);
     val('#taxInterest', d.interest);
     val('#taxGains', d.gains);
     val('#taxLosses', -d.losses);
     val('#taxNetCapital', d.net);
-    val('#taxAfterLosses', after);
     let warning = document.querySelector('#taxWarning');
-    const utcNote = ' Les années sont déterminées à partir de « Time (UTC) » ; contrôlez les opérations proches du 1er janvier.';
-    warning.innerHTML = (account === 'pea' ? '<b>Attention :</b> le calcul standard CTO ci-dessous ne s’applique pas directement à un PEA. Vérifiez les retraits, la date d’ouverture et le régime propre à l’enveloppe.' : account === 'unknown' ? '<b>Type de compte à déterminer.</b> Les suggestions de cases restent masquées comme hypothèses tant que l’enveloppe fiscale n’est pas confirmée.' : `Préparation pour un <b>compte-titres ordinaire</b>, régime <b>${regime==='pfu'?'PFU':'barème progressif'}</b>. Les montants sont arrondis à l’euro dans la matrice, comme sur la déclaration.`) + utcNote;
-    let rows = [
-        ['2047', '203', 'Dividendes nets encaissés', d.divNet, 'Moyenne', 'Ventiler par pays'],
-        ['2047', '206', 'Impôt supporté à l’étranger', d.divTax, 'Moyenne', 'Vérifier chaque retenue et convention'],
-        ['2047', '207', 'Crédit d’impôt étranger retenu', credit, 'Faible', 'Plafond conventionnel par pays'],
-        ['2047', '221', 'Dividendes imposables bruts estimés', d.divGross, 'Moyenne', 'Vérifier éligibilité et pays'],
-        ['2042', '2DC', 'Revenus d’actions éligibles', d.divGross, 'Faible', 'Tous les titres ne sont pas nécessairement éligibles'],
-        ['2047', '233', 'Intérêts nets encaissés', d.interest, 'Moyenne', 'Ventiler par pays ou établissement'],
-        ['2042', '2TR', 'Produits de placement à revenu fixe', d.interest, 'Moyenne', 'Qualifier intérêts et prêt de titres'],
-        ['2042 C', '8VL', 'Crédit d’impôt étranger', credit, 'Faible', 'Limité par convention et impôt français'],
-        ['2042 C', '3VG', 'Plus-value nette après compensation', d.net > 0 ? after : 0, 'Moyenne', 'Valider prix de revient et reports'],
-        ['2042 C', '3VH', 'Moins-value nette de l’année', d.net < 0 ? Math.abs(d.net) : 0, 'Moyenne', 'Report possible selon règles en vigueur'],
-        ['2074', 'Détail', 'Cessions de valeurs mobilières', d.net, 'Moyenne', `${d.sales.length} cessions détectées`],
-        ['3916 / 3916-bis', 'Compte étranger', 'Compte détenu hors de France', null, 'Faible', 'Vérifier pays et entité contractuelle Trading 212']
-    ];
-    if (account !== 'cto') rows = rows.map(x => [...x.slice(0, 4), 'Faible', x[5] + ' · type de compte à confirmer']);
+    warning.innerHTML = declarationYear
+        ? `Vous préparez la <b>déclaration ${declarationYear}</b> portant sur les <b>revenus et cessions de ${d.year}</b>. Vérifiez d’abord les montants déjà préremplis et tout récapitulatif fourni par le courtier.${d.excluded ? ` <b>Calcul incomplet :</b> ${d.excluded} opération(s) sans conversion fiable sont exclues ; aucun montant concerné ne doit être recopié avant correction.` : ''} Les opérations proches du 1er janvier sont classées selon « Time (UTC) ».`
+        : 'Importez un historique pour préparer une année de déclaration.';
+    let rows = [];
+    if (d.divGross) rows.push([
+        `Dividendes nets encaissés (${S.activeSource === 'api' ? 'API' : 'CSV'})`, '2047 si revenu étranger ; report 2DC si applicable', d.divNet,
+        'Comparer au préremplissage et au relevé annuel. Ne pas confondre ce net encaissé avec le brut fiscal à déclarer.', 'À contrôler'
+    ]);
+    if (d.interest) rows.push([
+        'Intérêts', '2047 si revenu étranger ; report 2TR si applicable', d.interest,
+        'Comparer au préremplissage. Vérifier notamment les intérêts sur espèces et le prêt de titres.', 'À contrôler'
+    ]);
+    if (d.divTax) rows.push([
+        'Retenue payée à l’étranger', '2047 puis 8VL si un crédit conventionnel est applicable', d.divTax,
+        'Ne pas recopier automatiquement : contrôler le pays, la convention et le plafond du crédit d’impôt.', 'À confirmer'
+    ]);
+    if (d.sales.length) rows.push([
+        d.net >= 0 ? 'Plus-value nette de cessions' : 'Moins-value nette de cessions',
+        d.net >= 0 ? '2042-C · case 3VG' : '2042-C · case 3VH', Math.abs(d.net),
+        `${d.sales.length} cession(s) détectée(s). Contrôler le prix de revient et les opérations sur titres avant saisie.`, 'À contrôler'
+    ]);
+    rows.push([
+        'Compte détenu à l’étranger', '3916 / 3916-bis', null,
+        'Vérifier chaque année si le compte Trading 212 doit être déclaré, même sans revenu ni cession.', 'Selon situation'
+    ]);
+    if (!d.year) rows = [];
     S.taxRows = rows;
-    document.querySelector('#taxMatrix').innerHTML = rows.map(x => `<tr><td><b>${e(x[0])}</b></td><td>${e(x[1])}</td><td>${e(x[2])}</td><td>${x[3]===null?'Déclaration à vérifier':money.format(Math.round(x[3]))}</td><td><span class="confidence ${x[4]==='Moyenne'?'medium':x[4]==='Élevée'?'high':'low'}">${x[4]}</span></td><td>${e(x[5])}</td></tr>`).join('');
+    document.querySelector('#taxMatrix').innerHTML = rows.map(x => `<tr><td><b>${e(x[0])}</b></td><td>${e(x[1])}</td><td>${x[2]===null?'Aucun montant':money.format(Math.round(x[2]))}</td><td>${e(x[3])}</td><td><span class="confidence ${x[4]==='À contrôler'?'medium':'low'}">${e(x[4])}</span></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune opération disponible pour cette année.</td></tr>';
     let checks = [
-        ['Résidence fiscale', 'Cette matrice suppose un contribuable résident fiscal de France.'],
-        ['Entité Trading 212', 'Identifier le pays de l’entité qui tient le compte pour la déclaration 3916.'],
-        ['Pays de chaque dividende', 'Le ticker et la devise ne suffisent pas toujours à déterminer le pays fiscal.'],
-        ['Nature des distributions', 'Valider séparément les dividendes ordinaires, paiements compensatoires et ajustements.'],
-        ['Crédit d’impôt', 'Comparer chaque retenue au taux prévu par la convention fiscale applicable.'],
-        ['Prix de revient', 'Contrôler le PRU fiscal, les frais, splits et transferts de titres.'],
-        ['Moins-values antérieures', 'Reporter uniquement les pertes encore disponibles et non expirées.'],
-        ['Arrondis', 'Conserver le détail en centimes, puis appliquer les règles d’arrondi de la déclaration.']
+        [`Bonne année`, declarationYear ? `Je remplis la déclaration ${declarationYear} avec les opérations de ${d.year}.` : 'Je sélectionne une année de revenus importée.'],
+        ['Préremplissage', 'Je compare les dividendes et intérêts déjà affichés par impots.gouv.fr avant toute modification.'],
+        ['Document du courtier', 'Je compare le relevé fiscal ou annuel disponible, sans supposer qu’il s’agit d’un IFU français.'],
+        ['Ventes de titres', 'Je contrôle le résultat net des cessions, qui n’est normalement pas prérempli.'],
+        ['Compte étranger', 'Je vérifie l’obligation 3916 / 3916-bis selon le pays de l’entité qui tient mon compte.'],
+        ['Anomalies', d.excluded ? `${d.excluded} opération(s) sont exclues : je ne valide pas les montants avant correction.` : 'Aucune opération non convertible n’est exclue pour cette année.']
     ];
     document.querySelector('#taxChecklist').innerHTML = checks.map(x => `<div class="check"><b>□ ${x[0]}</b><span>${x[1]}</span></div>`).join('');
-    document.querySelector('#taxSales').innerHTML = [...d.sales].sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString('fr-FR')}</td><td><b>${e(x.ticker)}</b></td><td>${money.format(x.proceeds)}</td><td>${money.format(x.cost)}</td><td class="positive">${x.result>0?money.format(x.result):'—'}</td><td class="negative">${x.result<0?money.format(Math.abs(x.result)):'—'}</td></tr>`).join('');
+    document.querySelector('#taxSales').innerHTML = [...d.sales].sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString('fr-FR')}</td><td><b>${e(x.ticker)}</b></td><td>${money.format(x.proceeds)}</td><td>${money.format(x.cost)}</td><td class="positive">${x.result>0?money.format(x.result):'—'}</td><td class="negative">${x.result<0?money.format(Math.abs(x.result)):'—'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aucune cession détectée pour cette année.</td></tr>';
     S.taxDetail = d
 }
 
@@ -2237,6 +2553,147 @@ function projectionChart(series) {
     })), { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
+const strategicTargets = {
+    'IE00BYVQ9F29': 15,
+    'NL0011683594': 20,
+    'IE00BM67HM91': 5,
+    'IE00BDFBTQ78': 5,
+    'IE00BGYWFS63': 20,
+    'LU0290357176': 5,
+    'IE000JXFRNI0': 9,
+    'LU1645380442': 6,
+    'IE00B4ND3602': 10,
+    'IE00BZ1NCS44': 5
+};
+
+function rebalancePositions() {
+    const currency = S.live?.account?.currency || S.baseCurrency || 'EUR';
+    if (S.activeSource === 'api' && S.live?.connected && Array.isArray(S.live.positions)) {
+        let excluded = 0;
+        const lines = S.live.positions.map(position => {
+            const instrument = position.instrument || {}, value = finiteApiNumber(position.walletImpact?.currentValue), price = finiteApiNumber(position.currentPrice);
+            if (value === null || value < 0) {
+                excluded++;
+                return null
+            }
+            return {
+                key: String(instrument.isin || instrument.ticker || ''),
+                ticker: String(instrument.ticker || instrument.isin || '—'),
+                isin: String(instrument.isin || ''),
+                name: String(instrument.name || ''),
+                value,
+                price,
+                quantity: finiteApiNumber(position.quantity),
+                instrumentCurrency: instrument.currency || currency
+            }
+        }).filter(line => line?.key);
+        return { source: 'api', currency, cash: Math.max(0, finiteApiNumber(S.live.account?.cash?.availableToTrade) || 0), lines, excluded }
+    }
+    const sourceRows = new Map();
+    S.data.forEach(row => {
+        const ticker = String(row.Ticker || row.ISIN || '');
+        if (ticker) sourceRows.set(ticker, row)
+    });
+    const lines = (S.a?.lines || []).filter(line => line.reliable && line.status === 'open' && finiteApiNumber(line.cost) !== null && line.cost >= 0).map(line => {
+        const row = sourceRows.get(String(line.ticker)) || {};
+        return {
+            key: String(row.ISIN || line.ticker),
+            ticker: String(line.ticker),
+            isin: String(row.ISIN || ''),
+            name: String(line.name || row.Name || ''),
+            value: Number(line.cost),
+            price: null,
+            quantity: finiteApiNumber(line.qty),
+            instrumentCurrency: S.baseCurrency
+        }
+    });
+    return { source: 'csv', currency: S.baseCurrency || 'EUR', cash: 0, lines, excluded: 0 }
+}
+
+function calculateRebalancePlan(lines, targets, budget, mode, minimum) {
+    const currentTotal = lines.reduce((sum, line) => sum + line.value, 0), targetTotal = lines.reduce((sum, line) => sum + targets[line.key], 0),
+        valid = lines.length > 0 && currentTotal > 0 && lines.every(line => Number.isFinite(targets[line.key]) && targets[line.key] >= 0) && Math.abs(targetTotal - 100) <= .01,
+        finalBase = currentTotal + budget;
+    let trades = new Map(lines.map(line => [line.key, 0]));
+    if (valid && mode === 'full') {
+        lines.forEach(line => trades.set(line.key, targets[line.key] / 100 * finalBase - line.value))
+    } else if (valid && mode === 'buy' && budget > 0) {
+        const deficits = lines.map(line => ({ key: line.key, value: Math.max(0, targets[line.key] / 100 * finalBase - line.value) })), totalDeficit = deficits.reduce((sum, item) => sum + item.value, 0), scale = totalDeficit ? Math.min(1, budget / totalDeficit) : 0;
+        deficits.forEach(item => trades.set(item.key, item.value * scale))
+    }
+    trades.forEach((value, key) => {
+        if (Math.abs(value) < minimum) trades.set(key, 0)
+    });
+    if (valid && mode === 'full') {
+        const buys = [...trades.values()].reduce((sum, value) => sum + Math.max(0, value), 0), sells = [...trades.values()].reduce((sum, value) => sum + Math.max(0, -value), 0), funds = budget + sells;
+        if (buys > funds && buys > 0) trades.forEach((value, key) => trades.set(key, value > 0 ? value * funds / buys : value))
+    }
+    const rows = lines.map(line => ({ ...line, target: targets[line.key], trade: trades.get(line.key) || 0 })), investedAfter = rows.reduce((sum, line) => sum + line.value + line.trade, 0);
+    rows.forEach(line => {
+        line.currentWeight = currentTotal ? line.value / currentTotal : null;
+        line.projectedValue = line.value + line.trade;
+        line.projectedWeight = investedAfter ? line.projectedValue / investedAfter : null;
+        line.drift = line.currentWeight === null ? null : line.target / 100 - line.currentWeight
+    });
+    const buys = rows.reduce((sum, line) => sum + Math.max(0, line.trade), 0), sells = rows.reduce((sum, line) => sum + Math.max(0, -line.trade), 0),
+        driftBefore = valid ? rows.reduce((sum, line) => sum + Math.abs(line.currentWeight - line.target / 100), 0) / 2 : null,
+        driftAfter = valid ? rows.reduce((sum, line) => sum + Math.abs(line.projectedWeight - line.target / 100), 0) / 2 : null;
+    return { valid, targetTotal, currentTotal, finalBase, buys, sells, residualCash: budget + sells - buys, driftBefore, driftAfter, rows }
+}
+
+function setRebalanceTargets(values) {
+    const portfolio = rebalancePositions();
+    const proposed = portfolio.lines.map((line, index) => Math.max(0, Number(values(line, index, portfolio.lines)) || 0)), total = proposed.reduce((sum, value) => sum + value, 0);
+    let assigned = 0;
+    portfolio.lines.forEach((line, index) => {
+        let value = Math.round(proposed[index] * 100) / 100;
+        if (index === portfolio.lines.length - 1 && Math.abs(total - 100) <= .01) value = Math.max(0, Math.round((100 - assigned) * 100) / 100);
+        S.rebalanceTargets[line.key] = value;
+        assigned += value
+    });
+    rebalanceView()
+}
+
+function rebalanceView() {
+    const body = document.querySelector('#rebalanceRows');
+    if (!body) return;
+    const portfolio = rebalancePositions(), total = portfolio.lines.reduce((sum, line) => sum + line.value, 0), useCash = document.querySelector('#rebalanceUseCash'),
+        contribution = Math.max(0, finiteApiNumber(document.querySelector('#rebalanceContribution').value) || 0), minimum = Math.max(0, finiteApiNumber(document.querySelector('#rebalanceMinimum').value) || 0),
+        mode = document.querySelector('#rebalanceMode').value;
+    useCash.disabled = portfolio.source !== 'api' || portfolio.cash <= 0;
+    if (useCash.disabled) useCash.checked = false;
+    const allTargetsMissing = portfolio.lines.length > 0 && portfolio.lines.every(line => !Number.isFinite(S.rebalanceTargets[line.key]));
+    let assignedDefault = 0;
+    portfolio.lines.forEach((line, index) => {
+        if (!Number.isFinite(S.rebalanceTargets[line.key])) {
+            const raw = total ? line.value / total * 100 : 0;
+            S.rebalanceTargets[line.key] = allTargetsMissing && index === portfolio.lines.length - 1 ? Math.max(0, Math.round((100 - assignedDefault) * 100) / 100) : Math.round(raw * 100) / 100
+        }
+        assignedDefault += S.rebalanceTargets[line.key]
+    });
+    const budget = contribution + (useCash.checked ? portfolio.cash : 0), plan = calculateRebalancePlan(portfolio.lines, S.rebalanceTargets, budget, mode, minimum), currency = portfolio.currency;
+    const source = document.querySelector('#rebalanceSource'), status = document.querySelector('#rebalanceStatus'), notice = document.querySelector('#rebalanceNotice');
+    source.textContent = portfolio.source === 'api' ? `Source : valeurs de marché API · ${portfolio.lines.length} position(s) ouverte(s) · liquidités disponibles ${apiCurrency(portfolio.cash, currency)}` : `Source : coûts restants CSV · ${portfolio.lines.length} position(s) ouverte(s) · pondérations de marché indisponibles`;
+    status.textContent = !portfolio.lines.length ? 'Aucune position ouverte' : plan.valid ? portfolio.source === 'api' ? 'Calcul de marché disponible' : 'Approximation au coût' : `Cibles à corriger : ${plan.targetTotal.toLocaleString('fr-FR',{maximumFractionDigits:2})} %`;
+    status.className = `quality-status ${!portfolio.lines.length ? 'info' : plan.valid && portfolio.source === 'api' ? 'ok' : 'warn'}`;
+    notice.textContent = portfolio.excluded ? `${portfolio.excluded} position(s) API sans valeur exploitable sont exclues et signalées ; aucun montant nul n’a été substitué.` : portfolio.source === 'api' ? 'Les recommandations utilisent les valeurs actuelles de Trading 212. Elles restent indicatives et aucun ordre n’est envoyé.' : 'Sans API, les coûts restants servent uniquement d’approximation. Connectez Trading 212 pour obtenir les poids de marché actuels.';
+    document.querySelector('#rebalanceCurrentValue').textContent = portfolio.lines.length ? apiCurrency(plan.currentTotal, currency) : '—';
+    document.querySelector('#rebalanceBudget').textContent = portfolio.lines.length ? apiCurrency(budget, currency) : '—';
+    document.querySelector('#rebalanceBuys').textContent = plan.valid ? apiCurrency(plan.buys, currency) : '—';
+    document.querySelector('#rebalanceSells').textContent = plan.valid ? apiCurrency(plan.sells, currency) : '—';
+    document.querySelector('#rebalanceDriftBefore').textContent = plan.driftBefore === null ? '—' : P.format(plan.driftBefore);
+    document.querySelector('#rebalanceDriftAfter').textContent = plan.driftAfter === null ? '—' : P.format(plan.driftAfter);
+    document.querySelector('#rebalanceTargetTotal').textContent = `Cibles : ${plan.targetTotal.toLocaleString('fr-FR',{maximumFractionDigits:2})} %`;
+    document.querySelector('#rebalancePlanDetail').textContent = !plan.valid ? 'La somme des pondérations doit être égale à 100 %.' : `${mode === 'buy' ? 'Achats uniquement' : 'Achats et ventes'} · trésorerie non utilisée projetée : ${apiCurrency(plan.residualCash, currency)}`;
+    body.innerHTML = plan.rows.map(line => {
+        const action = !plan.valid || Math.abs(line.trade) < .005 ? 'hold' : line.trade > 0 ? 'buy' : 'sell', label = action === 'buy' ? 'Acheter' : action === 'sell' ? 'Vendre' : 'Conserver',
+            impliedUnitValue = portfolio.source === 'api' && line.quantity && line.quantity > 0 && line.value > 0 ? line.value / line.quantity : null,
+            units = plan.valid && impliedUnitValue ? line.trade / impliedUnitValue : null;
+        return `<tr><td><b>${e(line.ticker)}</b><br><small>${e(line.name || line.isin)}</small></td><td>${apiCurrency(line.value,currency)}</td><td>${line.currentWeight === null ? '—' : P.format(line.currentWeight)}</td><td><span class="input-suffix"><input class="rebalance-target" data-rebalance-key="${e(line.key)}" type="number" min="0" max="100" step="0.1" value="${Number(line.target).toFixed(2)}"><i>%</i></span></td><td class="${line.drift === null ? '' : line.drift >= 0 ? 'positive' : 'negative'}">${line.drift === null ? '—' : P.format(line.drift)}</td><td><span class="rebalance-action ${action}">${label}</span></td><td class="${line.trade > 0 ? 'positive' : line.trade < 0 ? 'negative' : ''}">${plan.valid ? apiCurrency(Math.abs(line.trade),currency) : '—'}</td><td>${units === null ? '—' : `${units > 0 ? '+' : '−'}${Math.abs(units).toLocaleString('fr-FR',{maximumFractionDigits:6})}`}</td><td>${line.projectedWeight === null ? '—' : P.format(line.projectedWeight)}</td></tr>`
+    }).join('') || '<tr><td colspan="9" class="empty">Aucune position ouverte disponible.</td></tr>';
+    maskPrivateValues()
+}
+
 function projectionView() {
     let q = projectionInputs(),
         series = {
@@ -2268,9 +2725,9 @@ function projectionView() {
 
 function resetProjection() {
     let months = Math.max(1, S.a?.months.length || 1),
-        deposits = S.data.filter(x => x.Action === 'Deposit').reduce((sum, x) => sum + n(x.Total), 0);
-    document.querySelector('#projectionInitial').value = Math.max(0, S.a?.capital || 0).toFixed(2);
-    document.querySelector('#projectionMonthly').value = Math.max(0, deposits / months).toFixed(2);
+        flows = externalFlowSummary(S.data);
+    if (Number.isFinite(S.a?.capital)) document.querySelector('#projectionInitial').value = Math.max(0, S.a.capital).toFixed(2);
+    if (!flows.unavailable) document.querySelector('#projectionMonthly').value = Math.max(0, flows.deposits / months).toFixed(2);
     projectionView()
 }
 
@@ -2280,8 +2737,10 @@ function realizedInsights() {
         byLine = {};
     S.data.forEach(r => {
         if (r.Action !== 'Market sell' || !wanted.has((r['Time (UTC)'] || '').slice(0, 7))) return;
-        let result = n(r.Result),
-            proceeds = n(r.Total),
+        let result = baseAmount(r, 'Result'),
+            proceeds = baseAmount(r, 'Total');
+        if (result === null || proceeds === null) return;
+        let
             cost = Math.max(0, proceeds - result),
             ticker = r.Ticker || r.ISIN || 'Autres',
             trade = {
@@ -2335,42 +2794,89 @@ function realizedInsights() {
     }).join('') || '<div class="empty">Aucune vente sur cette période</div>'
 }
 
+function renderSummaryMetrics() {
+    const a = S.a,
+        account = S.activeSource === 'api' && S.live?.connected ? S.live.account || {} : {}, currency = account.currency || S.baseCurrency,
+        apiTotal = finiteApiNumber(account.totalValue), apiRealized = finiteApiNumber(account.investments?.realizedProfitLoss);
+    if (apiTotal !== null) {
+        document.querySelector('#capitalMetricLabel').textContent = 'Valeur totale API';
+        document.querySelector('#capital').textContent = apiCurrency(apiTotal, currency);
+        document.querySelector('#capital').classList.toggle('positive', apiTotal > 0);
+        document.querySelector('#capital').classList.toggle('negative', apiTotal < 0);
+        document.querySelector('#capitalMetricDetail').textContent = 'Positions + trésorerie · instantané actuel'
+    } else {
+        document.querySelector('#capitalMetricLabel').textContent = 'Capital reconstitué CSV';
+        document.querySelector('#capitalMetricDetail').textContent = !a ? 'Historique ou instantané API requis' : a.capital === null ? `${a.excludedAmounts} montant(s) sans conversion fiable` : 'Apports observés + résultats documentés';
+        if (!a || a.capital === null) document.querySelector('#capital').textContent = 'Non calculable';
+        else val('#capital', a.capital)
+    }
+    document.querySelector('#returnMetricLabel').textContent = 'Rendement réalisé estimé';
+    if (!a || a.ret === null) document.querySelector('#return').textContent = 'Non calculable';
+    else val('#return', a.ret, true);
+    if (apiRealized !== null) {
+        document.querySelector('#realizedMetricLabel').textContent = 'Résultat réalisé API';
+        document.querySelector('#realized').textContent = apiCurrency(apiRealized, currency);
+        document.querySelector('#realized').classList.toggle('positive', apiRealized > 0);
+        document.querySelector('#realized').classList.toggle('negative', apiRealized < 0);
+        document.querySelector('#realizedMetricDetail').textContent = 'Valeur officielle actuelle Trading 212'
+    } else {
+        document.querySelector('#realizedMetricLabel').textContent = a?.unknownRealized ? 'Résultat réalisé documenté' : 'Résultat réalisé';
+        if (a) val('#realized', a.realized);
+        else document.querySelector('#realized').textContent = 'Non calculable';
+        document.querySelector('#realizedMetricDetail').textContent = a?.unknownRealized ? `${a.unknownRealized} vente(s) exclue(s), subtotal affiché` : a ? 'Ventes clôturées' : 'Historique des ventes requis'
+    }
+    if (a) val('#income', a.income);
+    else document.querySelector('#income').textContent = 'Non calculable';
+    document.querySelector('#incomeMetricDetail').textContent = a?.unknownIncome ? `${a.unknownIncome} revenu(s) exclu(s), subtotal affiché` : a ? 'Dividendes et intérêts' : 'Historique des revenus requis';
+    if (!a || a.vol === null) document.querySelector('#volatility').textContent = 'Non calculable';
+    else val('#volatility', a.vol, true);
+    document.querySelector('#returnEur').textContent = !a ? 'Historique des opérations requis' : a.excludedAmounts ? `${money.format(a.pnl)} documentés · ${a.excludedAmounts} montant(s) exclu(s)` : money.format(a.pnl) + ' au total';
+    document.querySelector('#drawdown').textContent = !a ? 'Drawdown non calculable · historique de valorisation absent' : a.monetaryComplete ? 'Drawdown réalisé : ' + money.format(a.dd) : `Drawdown non calculable · ${a.excludedAmounts} montant(s) exclu(s)`
+}
+
 function render() {
-    let a = S.a;
-    val('#capital', a.capital);
-    val('#return', a.ret, true);
-    val('#realized', a.realized);
-    val('#income', a.income);
-    val('#volatility', a.vol, true);
-    document.querySelector('#returnEur').textContent = money.format(a.pnl) + ' au total';
-    document.querySelector('#drawdown').textContent = 'Drawdown réalisé : ' + money.format(a.dd);
-    document.querySelector('#summaryPeriod').textContent = visiblePeriodLabel();
-    document.querySelector('#performancePeriod').textContent = visiblePeriodLabel();
-    syncRangeControls();
-    line();
-    bars('#monthChart', S.unit);
-    bars('#performanceChart', document.querySelector('#perfMetric').value);
-    allocation();
-    renderTopLines();
-    stats();
-    heat();
-    positions();
-    activity();
-    realizedInsights();
-    costsView();
-    dividendsView();
-    taxView();
-    projectionView();
-    renderDataManager();
-    renderLivePortfolio();
-    maskPrivateValues()
+    runPanelRender('data', () => renderDataManager());
+    runPanelRender('summary', () => {
+        renderSourceAwareInterface();
+        renderSummaryMetrics();
+        document.querySelector('#summaryPeriod').textContent = visiblePeriodLabel();
+        syncRangeControls();
+        renderCapitalChartForAvailableSource();
+        bars('#monthChart', S.unit);
+        allocation();
+        renderTopLines();
+        renderLivePortfolio();
+        renderCoverage();
+        renderAccountReconciliation()
+    });
+    runPanelRender('performance', () => {
+        document.querySelector('#performancePeriod').textContent = visiblePeriodLabel();
+        bars('#performanceChart', document.querySelector('#perfMetric').value);
+        stats();
+        realizedInsights()
+    });
+    runPanelRender('heatmap', heat);
+    runPanelRender('positions', positions);
+    runPanelRender('activity', activity);
+    runPanelRender('costs', costsView);
+    runPanelRender('dividends', dividendsView);
+    runPanelRender('tax', taxView);
+    runPanelRender('projections', projectionView);
+    runPanelRender('rebalance', rebalanceView);
+    runPanelRender('api-report', renderApiReport);
+    runPanelRender('privacy', maskPrivateValues);
+    requestAnimationFrame(validateDashboardRender)
 }
 
 function rebuildDataset(rows, name) {
     S.data = rows;
+    S.baseCurrency = datasetBaseCurrency(rows);
     S.a = analyse(rows);
-    refreshPriorityPortfolioMatches();
-    evaluateTiingoMateriality(false);
+    if (!S.a) {
+        dashboardLog('error', 'calculation_dataset_empty', 'Aucun mois exploitable après analyse', `dataset.${S.activeSource}`);
+        return
+    }
+    if (S.a.excludedAmounts) dashboardLog('warning', 'calculation_amounts_excluded', `${S.a.excludedAmounts} montant(s) sans conversion fiable ; les cumuls concernés sont partiels`, `dataset.${S.activeSource}`);
     clientLog('info', 'dataset_rebuilt', {
         message: `${rows.length} opération(s), ${S.a?.months?.length || 0} mois, ${S.a?.lines?.length || 0} instrument(s)`,
         source: name
@@ -2385,12 +2891,13 @@ function rebuildDataset(rows, name) {
     let years = [...new Set(rows.map(x => (x['Time (UTC)'] || '').slice(0, 4)).filter(Boolean))].sort().reverse(),
         yearSelect = document.querySelector('#taxYear'),
         old = yearSelect.value;
-    yearSelect.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+    yearSelect.innerHTML = years.map(y => `<option value="${y}">Déclaration ${Number(y)+1} — revenus ${y}</option>`).join('');
+    const currentIncomeYear = String(new Date().getFullYear() - 1);
     if (years.includes(old)) yearSelect.value = old;
-    document.querySelector('#eligibleCredit').dataset.touched = '';
-    let deposits = rows.filter(x => x.Action === 'Deposit').reduce((sum, x) => sum + n(x.Total), 0);
-    document.querySelector('#projectionInitial').value = Math.max(0, S.a.capital).toFixed(2);
-    document.querySelector('#projectionMonthly').value = Math.max(0, deposits / Math.max(1, max)).toFixed(2);
+    else if (years.includes(currentIncomeYear)) yearSelect.value = currentIncomeYear;
+    let flows = externalFlowSummary(rows);
+    if (Number.isFinite(S.a.capital)) document.querySelector('#projectionInitial').value = Math.max(0, S.a.capital).toFixed(2);
+    if (!flows.unavailable) document.querySelector('#projectionMonthly').value = Math.max(0, flows.deposits / Math.max(1, max)).toFixed(2);
     document.querySelector('#subtitle').textContent = `${rows.length.toLocaleString('fr-FR')} opérations · ${max} mois · ${S.a.lines.length} instruments`;
     document.title = 'Portfolio Studio · ' + name;
     render()
@@ -2401,12 +2908,14 @@ function load(text, name) {
     try {
         rows = validateTrading212Rows(csv(text))
     } catch (error) {
+        dashboardLog('error', 'calculation_csv_parse_failed', error.message, name, error);
         alert(error.message);
         return
     }
     const dates = rows.map(row => row['Time (UTC)']).filter(Boolean).sort();
     S.imports = [{
         name,
+        source: 'demo',
         total: rows.length,
         added: rows.length,
         duplicates: 0,
@@ -2415,6 +2924,9 @@ function load(text, name) {
         status: 'Démonstration'
     }];
     S.duplicateCount = 0;
+    S.duplicateCounts.csv = 0;
+    S.datasets.csv = rows;
+    S.activeSource = 'csv';
     S.demoLoaded = true;
     rebuildDataset(rows, name)
 }
@@ -2423,54 +2935,61 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
     document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === b.dataset.view))
 });
 document.querySelectorAll('#periods button').forEach(b => b.onclick = () => {
-    if (!S.a) return;
+    if (!S.a && !rawSnapshotPoints().length) return;
     S.customRange = null;
     S.rangeHistory = [];
     document.querySelectorAll('#periods button').forEach(x => x.classList.toggle('active', x === b));
     S.range = b.dataset.range === 'max' || b.dataset.range === 'ytd' ? b.dataset.range : +b.dataset.range;
-    document.querySelector('#zoom').value = S.range === 'max' ? S.a.months.length : S.range === 'ytd' ? ytdMonthCount() : S.range;
-    render()
+    const availableMonths = S.a?.months?.length || new Set(rawSnapshotPoints().map(point => point.month)).size;
+    document.querySelector('#zoom').value = S.range === 'max' ? availableMonths : S.range === 'ytd' ? ytdMonthCount() : S.range;
+    if (S.a) render();
+    else refreshCapitalView()
 });
 document.querySelector('#zoom').oninput = event => {
-    if (!S.a) return;
+    if (!S.a && !rawSnapshotPoints().length) return;
     S.customRange = null;
     S.rangeHistory = [];
     S.range = +event.target.value;
     document.querySelectorAll('#periods button').forEach(button => button.classList.remove('active'));
-    render()
+    if (S.a) render();
+    else refreshCapitalView()
 };
 document.querySelector('#zin').onclick = () => {
-    if (!S.a) return;
+    if (!S.a && !rawSnapshotPoints().length) return;
     let z = document.querySelector('#zoom');
     z.value = Math.max(+z.min, +z.value - 1);
     S.customRange = null;
     S.rangeHistory = [];
     S.range = +z.value;
     document.querySelectorAll('#periods button').forEach(button => button.classList.remove('active'));
-    render()
+    if (S.a) render();
+    else refreshCapitalView()
 };
 document.querySelector('#zout').onclick = () => {
-    if (!S.a) return;
+    if (!S.a && !rawSnapshotPoints().length) return;
     let z = document.querySelector('#zoom');
     z.value = Math.min(+z.max, +z.value + 1);
     S.customRange = null;
     S.rangeHistory = [];
     S.range = +z.value;
     document.querySelectorAll('#periods button').forEach(button => button.classList.remove('active'));
-    render()
+    if (S.a) render();
+    else refreshCapitalView()
 };
 document.querySelector('#chartInterval').onchange = event => {
     S.interval = event.target.value;
-    if (S.a) render()
+    if (S.a) render();
+    else if (rawSnapshotPoints().length) refreshCapitalView()
 };
 document.querySelector('#rangeBack').onclick = () => {
-    if (!S.a || !S.rangeHistory.length) return;
+    if ((!S.a && !rawSnapshotPoints().length) || !S.rangeHistory.length) return;
     const previous = S.rangeHistory.pop();
     S.range = previous.range;
     S.customRange = previous.customRange;
     document.querySelector('#zoom').value = previous.zoom;
     document.querySelectorAll('#periods button').forEach(button => button.classList.toggle('active', String(button.dataset.range) === String(S.range)));
-    render()
+    if (S.a) render();
+    else refreshCapitalView()
 };
 document.querySelectorAll('#summary .switch button').forEach(b => b.onclick = () => {
     if (!S.a) return;
@@ -2487,7 +3006,10 @@ document.querySelectorAll('#taxMode button').forEach(b => b.onclick = () => {
 document.querySelector('#taxRate').oninput = () => S.a && dividendsView();
 document.querySelector('#dividendTicker').onchange = () => S.a && dividendsView();
 document.querySelector('#costMetric').onchange = () => S.a && costsView();
-document.querySelector('#lineMetric').onchange = () => S.a && line();
+document.querySelector('#lineMetric').onchange = () => {
+    S.capitalSourceAuto = false;
+    refreshCapitalView()
+};
 document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceChart', event.target.value);
 document.querySelector('#heatMetric').onchange = () => S.a && heat();
 document.querySelector('#heatStatus').onchange = () => S.a && heat();
@@ -2497,6 +3019,21 @@ document.querySelector('#flowMetric').onchange = () => S.a && activity();
 document.querySelector('#incomeFilter').onchange = () => S.a && activity();
 document.querySelectorAll('#projections input').forEach(input => input.oninput = projectionView);
 document.querySelector('#projectionReset').onclick = resetProjection;
+['#rebalanceMode','#rebalanceUseCash'].forEach(selector => document.querySelector(selector).onchange = rebalanceView);
+['#rebalanceContribution','#rebalanceMinimum'].forEach(selector => document.querySelector(selector).oninput = rebalanceView);
+document.querySelector('#rebalanceRows').onchange = event => {
+    const input = event.target.closest('[data-rebalance-key]');
+    if (!input) return;
+    const value = Number(input.value);
+    S.rebalanceTargets[input.dataset.rebalanceKey] = Number.isFinite(value) && value >= 0 ? value : 0;
+    rebalanceView()
+};
+document.querySelector('#rebalanceCurrent').onclick = () => setRebalanceTargets((line, _index, lines) => {
+    const total = lines.reduce((sum, item) => sum + item.value, 0);
+    return total ? line.value / total * 100 : 0
+});
+document.querySelector('#rebalanceEqual').onclick = () => setRebalanceTargets((_line, _index, lines) => lines.length ? 100 / lines.length : 0);
+document.querySelector('#rebalanceStrategic').onclick = () => setRebalanceTargets(line => strategicTargets[line.isin] ?? 0);
 document.querySelector('#search').oninput = e => {
     S.search = e.target.value.toLowerCase();
     if (S.a) positions()
@@ -2514,13 +3051,9 @@ document.querySelectorAll('.data th[data-sort]').forEach(x => x.onclick = () => 
     }
     positions()
 });
-['taxYear', 'accountType', 'taxRegime', 'priorLosses'].forEach(id => document.querySelector('#' + id).onchange = taxView);
-document.querySelector('#eligibleCredit').oninput = e => {
-    e.target.dataset.touched = '1';
-    taxView()
-};
+document.querySelector('#taxYear').onchange = taxView;
 document.querySelector('#exportTax').onclick = () => csvDownload(`matrice-fiscale-${S.taxDetail.year}.csv`, [
-    ['Formulaire', 'Case ou ligne', 'Nature', 'Montant suggéré', 'Fiabilité', 'Contrôle requis'], ...S.taxRows
+    ['Revenu ou obligation', 'Rubrique ou case à rechercher', 'Montant détecté', 'Action à effectuer', 'Fiabilité'], ...S.taxRows
 ]);
 document.querySelector('#exportSales').onclick = () => csvDownload(`cessions-${S.taxDetail.year}.csv`, [
     ['Date', 'Instrument', 'Prix de cession', 'Coût estimé', 'Résultat'], ...S.taxDetail.sales.map(x => [x.date, x.ticker, x.proceeds, x.cost, x.result])
@@ -2546,82 +3079,76 @@ const dropzone = document.querySelector('#importDropzone');
 dropzone.addEventListener('drop', event => importCsvFiles(event.dataTransfer.files));
 document.querySelector('#print').onclick = () => print();
 document.querySelector('#privacyToggle').onclick = () => setPrivacy(!S.privacy);
+document.querySelector('#activeDataSource').onchange = event => activateDataSource(event.target.value);
 document.querySelector('#apiConnect').onclick = connectTrading212;
 document.querySelector('#apiRefresh').onclick = refreshTrading212;
 document.querySelector('#apiDisconnect').onclick = disconnectTrading212;
 document.querySelector('#apiHistorySync').onclick = syncTrading212History;
-document.querySelector('#tiingoConnect').onclick = connectTiingo;
-document.querySelector('#tiingoDisconnect').onclick = disconnectTiingo;
-document.querySelector('#tiingoFetch').onclick = fetchTiingoPreview;
-document.querySelector('#tiingoPlanAdd').onclick = addManualTiingoPlanItem;
-document.querySelector('#tiingoLoadPriority').onclick = loadPriorityPortfolio;
-document.querySelector('#tiingoImportPositions').onclick = suggestOpenPositionsForTiingo;
-document.querySelector('#tiingoPlanEstimate').onclick = estimateTiingoPlan;
-document.querySelector('#tiingoPlanSync').onclick = syncTiingoPlan;
-document.querySelector('#tiingoApplyMateriality').onclick = () => evaluateTiingoMateriality(true);
-document.querySelector('#tiingoPlanRows').addEventListener('change', event => {
-    const index = Number(event.target.dataset.planIndex), field = event.target.dataset.planField;
-    if (!Number.isInteger(index) || !field || !S.tiingoPlan[index]) return;
-    S.tiingoPlan[index][field] = field === 'enabled' ? event.target.checked : event.target.value;
-    S.tiingoPlan[index].state = S.tiingoPlan[index].enabled ? 'À réestimer' : 'Non suivi';
-    S.tiingoPlan[index].error = false;
-    saveTiingoPlan();
-    renderTiingoPlan()
-});
-document.querySelector('#tiingoPlanRows').addEventListener('click', event => {
-    const index = Number(event.target.dataset.planRemove);
-    if (!Number.isInteger(index) || !S.tiingoPlan[index]) return;
-    S.tiingoPlan.splice(index, 1);
-    saveTiingoPlan();
-    renderTiingoPlan();
-    setTiingoMessage('Titre retiré du plan. Le cache existant est conservé pour éviter un futur téléchargement.')
-});
+document.querySelector('#apiActivityLoad').onclick = loadApiActivity;
+const historyCompleteControl = document.querySelector('#historyComplete'),
+    applyOpeningBalanceControl = document.querySelector('#applyOpeningBalance'),
+    clearOpeningBalanceControl = document.querySelector('#clearOpeningBalance');
+if (historyCompleteControl) historyCompleteControl.onchange = event => {
+    if (!S.data.length) {
+        event.target.checked = false;
+        alert('Importez d’abord l’historique du compte.');
+        return
+    }
+    S.historyConfirmed = event.target.checked;
+    if (S.historyConfirmed) {
+        S.openingBalance = null;
+        document.querySelector('#openingValue').value = ''
+    }
+    renderDataQuality();
+    renderCoverage();
+    renderAccountReconciliation();
+    maskPrivateValues()
+};
+if (applyOpeningBalanceControl) applyOpeningBalanceControl.onclick = () => {
+    const date = document.querySelector('#openingDate').value,
+        value = Number(document.querySelector('#openingValue').value),
+        first = coverageDiagnostics().first,
+        today = new Date().toISOString().slice(0, 10);
+    if (!S.data.length) {
+        alert('Importez d’abord les opérations couvrant la période qui suit la valeur initiale.');
+        return
+    }
+    if (!date || date > today || !Number.isFinite(value) || value < 0) {
+        alert('Saisissez une date passée et une valeur initiale positive ou nulle.');
+        return
+    }
+    if (first && date < first) {
+        alert(`La date initiale doit être égale ou postérieure au début des données importées (${formatDay(first)}), sinon les flux intermédiaires resteraient inconnus.`);
+        return
+    }
+    S.openingBalance = { date, value };
+    S.historyConfirmed = false;
+    renderDataQuality();
+    renderCoverage();
+    renderAccountReconciliation();
+    maskPrivateValues()
+};
+if (clearOpeningBalanceControl) clearOpeningBalanceControl.onclick = () => {
+    S.openingBalance = null;
+    document.querySelector('#openingValue').value = '';
+    renderDataQuality();
+    renderCoverage();
+    renderAccountReconciliation();
+    maskPrivateValues()
+};
 projectionView();
 taxView();
 renderDataManager();
+refreshCapitalView();
+rebalanceView();
 const privacyObserver = new MutationObserver(() => {
     if (S.privacy) maskPrivateValues()
 });
 privacyObserver.observe(document.querySelector('#viewHost'), { childList: true, characterData: true, subtree: true });
 let savedPrivacy = false;
 try { savedPrivacy = localStorage.getItem('portfolioPrivacy') === '1' } catch (_) { /* Stockage local indisponible. */ }
-try {
-    const savedPlan = JSON.parse(localStorage.getItem('portfolioTiingoPlan') || '[]');
-    if (Array.isArray(savedPlan)) S.tiingoPlan = savedPlan.filter(item => item && typeof item.ticker === 'string' && typeof item.from === 'string').slice(0, 100).map(item => ({
-        name: String(item.name || '').slice(0, 80),
-        ticker: String(item.ticker).toUpperCase().slice(0, 64),
-        provider: item.provider === 'yahoo' || item.provider === 'tiingo' ? item.provider : '',
-        from: String(item.from).slice(0, 10),
-        enabled: Boolean(item.enabled && String(item.ticker || '').trim()),
-        isin: String(item.isin || '').slice(0, 12),
-        currency: String(item.currency || '').slice(0, 3),
-        targetWeight: n(item.targetWeight),
-        category: String(item.category || '').slice(0, 100),
-        sourceTickers: Array.isArray(item.sourceTickers) ? item.sourceTickers.map(value => String(value).slice(0, 32)) : [],
-        brokerTicker: String(item.brokerTicker || '').slice(0, 100),
-        state: item.enabled ? 'À estimer' : item.isin && !String(item.ticker || '').trim() ? 'Symbole Tiingo à valider' : 'Non suivi'
-    }))
-} catch (_) { S.tiingoPlan = [] }
-S.tiingoPlan.forEach(item => {
-    const preset = PRIORITY_PORTFOLIO.find(candidate => candidate.isin === item.isin);
-    if (preset && (!item.provider || !item.ticker)) {
-        item.provider = 'yahoo';
-        item.ticker = preset.yahooTicker;
-        item.enabled = true;
-        item.state = 'Yahoo vérifié par ISIN'
-    } else if (!item.provider) item.provider = 'tiingo'
-});
-try {
-    const policy = JSON.parse(localStorage.getItem('portfolioTiingoPolicy') || '{}');
-    if (Number.isFinite(Number(policy.minWeight))) document.querySelector('#tiingoMinWeight').value = String(Number(policy.minWeight) * 100);
-    if (Number.isFinite(Number(policy.minImpact))) document.querySelector('#tiingoMinImpact').value = String(Number(policy.minImpact) * 100);
-    if (Number.isFinite(Number(policy.maxBatch))) document.querySelector('#tiingoMaxBatch').value = String(Math.max(1, Math.min(45, Number(policy.maxBatch))));
-    if (typeof policy.keepPriority === 'boolean') document.querySelector('#tiingoKeepPriority').checked = policy.keepPriority
-} catch (_) { /* Politique économique par défaut. */ }
-if (!S.tiingoPlan.length) loadPriorityPortfolio();
 setPrivacy(savedPrivacy);
 renderApiConnection();
-renderTiingoConnection();
 clientLog('info', 'application_loaded', {
     message: `Viewport ${window.innerWidth}x${window.innerHeight}`,
     userAgent: navigator.userAgent

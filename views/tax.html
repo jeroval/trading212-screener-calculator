@@ -1,210 +1,83 @@
 <section class="view" id="tax">
- <div class="tax-config">
+ <div class="tax-config tax-config-simple">
   <label>
-   Année des revenus
-   <select id="taxYear">
-   </select>
+   Je prépare
+   <select id="taxYear"></select>
   </label>
-  <label>
-   Type de compte
-   <select id="accountType">
-    <option value="cto">
-     Compte-titres ordinaire
-    </option>
-    <option value="pea">
-     PEA / PEA-PME
-    </option>
-    <option value="unknown">
-     À déterminer
-    </option>
-   </select>
-  </label>
-  <label>
-   Régime envisagé
-   <select id="taxRegime">
-    <option value="pfu">
-     PFU / taux forfaitaire
-    </option>
-    <option value="scale">
-     Barème progressif
-    </option>
-   </select>
-  </label>
-  <label>
-   Moins-values antérieures
-   <input id="priorLosses" min="0" step="0.01" type="number" value="0"/>
-  </label>
-  <label>
-   Crédit étranger retenu
-   <input id="eligibleCredit" min="0" step="0.01" type="number" value="0"/>
-  </label>
-  <button id="exportTax">
-   Exporter la matrice CSV
-  </button>
+  <div class="tax-campaign" id="taxCampaignLabel">Importez des opérations pour choisir une déclaration</div>
+  <button id="exportTax">Exporter l’aide CSV</button>
  </div>
- <div class="tax-warning" id="taxWarning">
- </div>
- <section class="realized-cards">
-  <article>
-   <small>
-    Dividendes bruts estimés
-   </small>
-   <strong id="taxDivGross">
-    —
-   </strong>
-   <span>
-    Net + retenue étrangère
-   </span>
-  </article>
-  <article>
-   <small>
-    Intérêts encaissés
-   </small>
-   <strong id="taxInterest">
-    —
-   </strong>
-   <span>
-    Intérêts espèces et prêt de titres
-   </span>
-  </article>
-  <article>
-   <small>
-    Plus-values brutes
-   </small>
-   <strong id="taxGains">
-    —
-   </strong>
-   <span>
-    Somme des ventes positives
-   </span>
-  </article>
-  <article>
-   <small>
-    Moins-values de l’année
-   </small>
-   <strong id="taxLosses">
-    —
-   </strong>
-   <span>
-    Somme des ventes négatives
-   </span>
-  </article>
-  <article>
-   <small>
-    Résultat après compensation
-   </small>
-   <strong id="taxNetCapital">
-    —
-   </strong>
-   <span>
-    Avant moins-values antérieures
-   </span>
-  </article>
-  <article>
-   <small>
-    Base après reports
-   </small>
-   <strong id="taxAfterLosses">
-    —
-   </strong>
-   <span>
-    Après saisie des pertes antérieures
-   </span>
-  </article>
- </section>
- <div class="grid tax-grid">
-  <article class="panel wide">
-   <div class="head">
-    <div>
-     <h2>
-      Matrice préparatoire de déclaration
-     </h2>
-     <p>
-      Suggestions de report à vérifier avec les formulaires officiels
-     </p>
-    </div>
-   </div>
-   <div class="scroll">
-    <table class="data tax-matrix">
-     <thead>
-      <tr>
-       <th>
-        Formulaire
-       </th>
-       <th>
-        Case / ligne
-       </th>
-       <th>
-        Nature
-       </th>
-       <th>
-        Montant suggéré
-       </th>
-       <th>
-        Fiabilité
-       </th>
-       <th>
-        Contrôle requis
-       </th>
-      </tr>
-     </thead>
-     <tbody id="taxMatrix">
-     </tbody>
-    </table>
-   </div>
-  </article>
-  <article class="panel">
-   <h2>
-    Checklist déclarative
-   </h2>
-   <div id="taxChecklist">
-   </div>
-  </article>
- </div>
- <article class="panel" style="margin-top:14px">
-  <div class="head">
-   <div>
-    <h2>
-     Détail préparatoire des cessions
-    </h2>
-    <p>
-     Prix de cession, coût estimé et résultat fourni par Trading 212
-    </p>
-   </div>
-   <button id="exportSales">
-    Exporter les cessions CSV
-   </button>
+
+ <article class="panel tax-intro">
+  <div>
+   <span class="tax-step-number">1</span>
+   <div><h2>Vous ne remplissez pas un IFU</h2><p>L’IFU est normalement établi par le courtier ou la banque. Ici, vous préparez et contrôlez votre déclaration de revenus française.</p></div>
   </div>
-  <div class="scroll mobile-long-table">
-   <table class="data">
-    <thead>
-     <tr>
-      <th>
-       Date
-      </th>
-      <th>
-       Instrument
-      </th>
-      <th>
-       Prix de cession
-      </th>
-      <th>
-       Coût estimé
-      </th>
-      <th>
-       Plus-value
-      </th>
-      <th>
-       Moins-value
-      </th>
-     </tr>
-    </thead>
-    <tbody id="taxSales">
-    </tbody>
+  <div>
+   <span class="tax-step-number">2</span>
+   <div><h2>Comparez avant de saisir</h2><p>Si un document fiscal ou des montants préremplis sont disponibles, comparez-les aux opérations détectées. Ne recopiez pas automatiquement une estimation divergente.</p></div>
+  </div>
+  <div>
+   <span class="tax-step-number">3</span>
+   <div><h2>Complétez seulement ce qui manque</h2><p>Les intérêts et dividendes peuvent être préremplis. Le résultat des ventes de titres doit généralement être vérifié et saisi par le contribuable.</p></div>
+  </div>
+ </article>
+
+ <div class="tax-warning" id="taxWarning"></div>
+
+ <article class="panel tax-actions-panel">
+  <div class="head">
+   <div><h2>Ce que je dois vérifier dans ma déclaration</h2><p>Calculé uniquement depuis les opérations importées pour l’année de revenus sélectionnée</p></div>
+  </div>
+  <div class="scroll">
+   <table class="data tax-matrix tax-simple-matrix">
+    <thead><tr><th>Revenu ou obligation</th><th>Rubrique / case à rechercher</th><th>Montant détecté</th><th>Ce que je fais</th><th>Fiabilité</th></tr></thead>
+    <tbody id="taxMatrix"></tbody>
    </table>
   </div>
  </article>
- <aside>
-  Cette vue n’est ni un IFU officiel ni un conseil fiscal. Elle prépare les montants détectables dans le CSV. Les règles de prix de revient, conventions fiscales, crédits d’impôt, reports antérieurs, opérations sur titres et enveloppes fiscales doivent être validés avant déclaration.
- </aside>
+
+ <div class="grid tax-grid">
+  <article class="panel">
+   <h2>Checklist avant de valider</h2>
+   <div id="taxChecklist"></div>
+  </article>
+  <article class="panel tax-help-card">
+   <h2>Règle d’année</h2>
+   <p><b>Déclaration N</b> = revenus encaissés et cessions réalisées pendant <b>N − 1</b>.</p>
+   <div class="tax-year-examples">
+    <span>Déclaration 2024 <b>→ revenus 2023</b></span>
+    <span>Déclaration 2025 <b>→ revenus 2024</b></span>
+    <span>Déclaration 2026 <b>→ revenus 2025</b></span>
+   </div>
+   <div class="tax-official-links">
+    <a href="https://www.impots.gouv.fr/particulier/questions/jai-des-placements-la-banque-celle-ci-ma-adresse-un-justificatif-que-dois-je" target="_blank" rel="noopener">Comprendre l’IFU — DGFiP</a>
+    <a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener">Formulaire 2047 officiel</a>
+   </div>
+  </article>
+ </div>
+
+ <details class="panel tax-details">
+  <summary>Voir les calculs et le détail des opérations</summary>
+  <p class="details-note">Ces chiffres servent au rapprochement. Ils ne constituent ni un IFU officiel ni une validation fiscale.</p>
+  <section class="realized-cards">
+   <article><small>Dividendes bruts estimés</small><strong id="taxDivGross">—</strong><span>Net reçu + retenue étrangère exportée</span></article>
+   <article><small>Intérêts encaissés</small><strong id="taxInterest">—</strong><span>Intérêts espèces et prêt de titres</span></article>
+   <article><small>Plus-values sur cessions</small><strong id="taxGains">—</strong><span>Somme des résultats positifs</span></article>
+   <article><small>Moins-values sur cessions</small><strong id="taxLosses">—</strong><span>Somme des résultats négatifs</span></article>
+   <article><small>Résultat net des cessions</small><strong id="taxNetCapital">—</strong><span>Plus-values moins moins-values de l’année</span></article>
+  </section>
+  <div class="head tax-sales-head">
+   <div><h2>Détail préparatoire des cessions</h2><p>Résultats fournis par Trading 212 et montants convertibles dans la devise de base</p></div>
+   <button id="exportSales">Exporter les cessions CSV</button>
+  </div>
+  <div class="scroll mobile-long-table">
+   <table class="data">
+    <thead><tr><th>Date</th><th>Instrument</th><th>Prix de cession</th><th>Coût estimé</th><th>Plus-value</th><th>Moins-value</th></tr></thead>
+    <tbody id="taxSales"></tbody>
+   </table>
+  </div>
+ </details>
+
+ <aside>Cette aide ne transmet rien à l’administration et ne remplace pas un IFU, la notice officielle ou un conseil fiscal. Les cases peuvent évoluer selon le millésime et votre situation.</aside>
 </section>

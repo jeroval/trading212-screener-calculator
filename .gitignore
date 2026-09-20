@@ -1,6 +1,7 @@
 # Données financières personnelles
 data/*.csv
 !data/sample.csv
+manual_data/*.csv
 
 # Fichiers système et éditeurs
 .DS_Store
@@ -28,7 +29,7 @@ __pycache__/
 .venv/
 venv/
 logs/
-cache/
+local-data/
 
 # Variables locales et secrets
 .env

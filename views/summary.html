@@ -1,5 +1,32 @@
 <section class="view active" id="summary">
  <p class="view-period">Période des graphiques : <b id="summaryPeriod">—</b></p>
+ <article class="panel coverage-panel" id="coveragePanel">
+  <div class="head">
+   <div><h2>Couverture et fiabilité</h2><p>La période affichée ne remplace jamais l’historique réellement disponible</p></div>
+   <span class="quality-status info" id="coverageStatus">Aucune donnée</span>
+  </div>
+  <div class="coverage-timeline" id="coverageTimeline" aria-label="Couverture temporelle">
+   <div class="coverage-unknown">Historique inconnu</div><div class="coverage-known">Données importées</div><div class="coverage-now">Aujourd’hui</div>
+  </div>
+  <div class="coverage-facts">
+   <div><small>Première opération connue</small><strong id="coverageFirst">—</strong></div>
+   <div><small>Dernière opération connue</small><strong id="coverageLast">—</strong></div>
+   <div><small>Premier instantané local</small><strong id="coverageSnapshot">—</strong></div>
+   <div><small>Mode de calcul</small><strong id="coverageMode">Activité uniquement</strong></div>
+  </div>
+  <p class="coverage-message" id="coverageMessage">Importez un historique pour évaluer sa couverture.</p>
+  <details class="coverage-settings">
+   <summary>Définir la fiabilité ou une valeur initiale</summary>
+   <div class="coverage-controls">
+    <label class="check-label"><input id="historyComplete" type="checkbox"> Je confirme que les données commencent à l’ouverture du compte</label>
+    <label>Date initiale<input id="openingDate" type="date"></label>
+    <label>Valeur du compte à cette date<input id="openingValue" type="number" min="0" step="0.01" placeholder="Ex. 12500"></label>
+    <button id="applyOpeningBalance" type="button">Utiliser ce point de départ</button>
+    <button id="clearOpeningBalance" type="button" hidden>Effacer</button>
+   </div>
+   <small>La confirmation et la valeur initiale restent dans cette session du navigateur. Une valeur de départ permet une performance de période, mais ne reconstitue pas les années antérieures.</small>
+  </details>
+ </article>
  <article class="panel live-portfolio" id="livePortfolio" hidden>
   <div class="head"><div><h2>Portefeuille actuel · API Trading 212</h2><p id="liveSyncDate">Instantané connecté</p></div><span class="badge">Temps réel différé</span></div>
   <section class="realized-cards live-cards">
@@ -9,23 +36,37 @@
    <article><small>Résultat latent</small><strong id="liveUnrealized">—</strong><span id="liveUnrealizedPct">—</span></article>
    <article><small>Trésorerie disponible</small><strong id="liveCash">—</strong><span id="liveCurrency">—</span></article>
   </section>
-  <div class="scroll"><table class="data live-table"><thead><tr><th>Position</th><th>Quantité</th><th>Prix moyen</th><th>Cours actuel</th><th>Coût</th><th>Valeur actuelle</th><th>Latent</th><th>Latent (%)</th></tr></thead><tbody id="livePositionRows"></tbody></table></div>
+  <div class="scroll"><table class="data live-table"><thead><tr><th>Position</th><th>Quantité</th><th>Prix moyen</th><th>Cours actuel</th><th>Coût</th><th>Valeur actuelle</th><th>Latent</th><th>Latent (%)</th><th>Réalisé documenté</th><th>Revenus documentés</th><th>Résultat combiné</th></tr></thead><tbody id="livePositionRows"></tbody></table></div>
  </article>
- <section class="cards">
+ <article class="panel reconciliation-panel" id="accountReconciliation" hidden>
+  <div class="head"><div><h2>Bilan net du compte</h2><p id="reconciliationPeriod">Valeur actuelle rapprochée des dépôts et retraits</p></div><span class="quality-status info" id="reconciliationStatus">À calculer</span></div>
+  <section class="realized-cards reconciliation-cards">
+   <article><small>Dépôts observés</small><strong id="accountDeposits">—</strong><span>Somme des versements importés</span></article>
+   <article><small>Retraits observés</small><strong id="accountWithdrawals">—</strong><span>Retraits et paiements carte</span></article>
+   <article><small>Apports nets</small><strong id="accountNetFunding">—</strong><span>Dépôts − retraits</span></article>
+   <article><small>Valeur actuelle du compte</small><strong id="accountCurrentValue">—</strong><span>Positions ouvertes + liquidités</span></article>
+   <article><small id="accountGainLabel">Gain sur flux observés</small><strong id="accountTotalGain">—</strong><span id="accountTotalGainPct">—</span></article>
+  </section>
+  <div class="reconciliation-layout">
+   <div class="reconciliation-bridge" id="reconciliationBridge"></div>
+   <aside id="reconciliationNotice">Formule : apports nets = dépôts − retraits ; gain = valeur actuelle − apports nets ; gain (%) = gain ÷ apports nets.</aside>
+  </div>
+ </article>
+ <section class="cards" id="historicalSummaryCards">
  <article>
-  <small>
-   Capital ajusté
+  <small id="capitalMetricLabel">
+   Capital reconstitué CSV
   </small>
   <strong id="capital">
    —
   </strong>
-  <span>
-   Flux externes nets + gains et revenus
+  <span id="capitalMetricDetail">
+   Apports observés + résultats documentés
   </span>
  </article>
  <article>
-  <small>
-   Performance totale
+  <small id="returnMetricLabel">
+   Rendement réalisé estimé
   </small>
   <strong id="return">
    —
@@ -35,13 +76,13 @@
   </span>
  </article>
  <article>
-  <small>
+  <small id="realizedMetricLabel">
    Résultat réalisé
   </small>
   <strong id="realized">
    —
   </strong>
-  <span>
+  <span id="realizedMetricDetail">
    Ventes clôturées
   </span>
  </article>
@@ -52,13 +93,13 @@
   <strong id="income">
    —
   </strong>
-  <span>
+  <span id="incomeMetricDetail">
    Dividendes et intérêts
   </span>
  </article>
  <article>
   <small>
-   Volatilité annualisée
+   Volatilité réalisée annualisée
   </small>
   <strong id="volatility">
    —
@@ -69,19 +110,19 @@
  </article>
  </section>
  <div class="grid">
-  <article class="panel wide">
+  <article class="panel wide" id="capitalEvolutionPanel">
    <div class="head">
     <div>
-     <h2>
-      Croissance du capital
+     <h2 id="capitalChartTitle">
+      Évolution du capital
      </h2>
-     <p>
-      Capital apporté et résultat réalisé cumulé
+     <p id="capitalChartSubtitle">
+      Apports et résultats documentés dans la couverture importée
      </p>
     </div>
     <select id="lineMetric">
-     <option value="capital">
-     Capital total
+     <option value="capital" id="capitalHistoryOption">
+     Capital reconstitué (CSV)
      </option>
      <option value="pnl">
       Gains cumulés
@@ -89,12 +130,15 @@
      <option value="contrib">
       Flux externes nets
      </option>
+     <option value="snapshot">
+      Valeur du portefeuille (API)
+     </option>
     </select>
    </div>
    <svg id="capitalChart">
    </svg>
   </article>
-  <article class="panel">
+  <article class="panel" id="allocationPanel">
    <h2>
     Répartition actuelle
    </h2>
@@ -110,14 +154,14 @@
   </article>
  </div>
  <div class="grid">
-  <article class="panel wide">
+  <article class="panel wide" id="monthlyPerformancePanel">
    <div class="head">
     <div>
      <h2>
-      Performance mensuelle
+      Performance réalisée mensuelle
      </h2>
      <p>
-      Résultat mensuel rapporté au capital moyen
+      Résultat documenté rapporté au coût moyen, sans valorisation historique
      </p>
     </div>
     <div class="switch">
@@ -132,7 +176,7 @@
    <svg id="monthChart">
    </svg>
   </article>
-  <article class="panel">
+  <article class="panel" id="topLinesPanel">
    <h2>
     Meilleures lignes
    </h2>

@@ -6,7 +6,7 @@ Une clé API et son secret doivent être traités comme un mot de passe. Si l'un
 
 Le connecteur local conserve la clé et le secret uniquement en mémoire vive pendant son exécution. Il ne faut pas les ajouter à un fichier `.env`, au code source, au stockage du navigateur ou à la configuration VS Code. Arrêter `start-connected.sh` ou utiliser le bouton **Déconnecter** efface la session locale.
 
-Tiingo utilise uniquement un jeton API : Portfolio Studio ne demande jamais l’adresse e-mail ni le mot de passe du compte Tiingo. Le jeton reste lui aussi en mémoire du connecteur et est envoyé à Tiingo dans l’en-tête d’autorisation, jamais dans l’URL ou les journaux. Le cache `cache/tiingo/` contient seulement des cours de marché publics et un compteur d’appels ; il est ignoré par Git.
+Les instantanés quotidiens de valorisation sont enregistrés dans `local-data/portfolio-snapshots.json` avec des permissions locales restrictives. Ils contiennent des montants, positions, tickers et ISIN, mais aucun identifiant API. Ce dossier est ignoré par Git : ne le publiez pas et sauvegardez-le uniquement sur un support de confiance.
 
 Les journaux de développement excluent les identifiants et les données financières, mais peuvent contenir des métadonnées techniques comme les dates, chemins locaux, versions de navigateur et durées d'appel. Relisez toujours les fichiers de `logs/` avant de les transmettre à un tiers.
 

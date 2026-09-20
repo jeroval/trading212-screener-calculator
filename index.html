@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portfolio Studio</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20260920-i18n1">
 </head>
 <body>
   <div class="app-layout">
@@ -14,6 +14,7 @@
       <nav class="tool-nav">
         <button class="tab" data-view="data"><span>＋</span>Données & imports</button>
         <button class="tab active" data-view="summary"><span>◫</span>Synthèse</button>
+        <button class="tab" data-view="api-report"><span>◉</span>Rapport API</button>
         <button class="tab" data-view="performance"><span>↗</span>Performance</button>
         <button class="tab" data-view="positions"><span>≡</span>Positions</button>
         <button class="tab" data-view="heatmap"><span>▦</span>Heatmap</button>
@@ -27,7 +28,8 @@
       <p class="menu-label">Outils</p>
       <nav class="tool-nav">
         <button class="tab" data-view="projections"><span>⌁</span>Projections</button>
-        <button class="tab" data-view="tax"><span>§</span>Fiscalité française</button>
+        <button class="tab" data-view="rebalance"><span>⇄</span>Rééquilibrage</button>
+        <button class="tab" data-view="tax"><span>§</span>Déclaration fiscale</button>
       </nav>
       <div class="privacy-note">Calculs locaux<br><span>Aucune donnée envoyée</span></div>
     </aside>
@@ -36,6 +38,16 @@
       <header class="workspace-header">
         <div><h1 id="pageTitle">Synthèse</h1><p id="subtitle">Analyse locale de votre export Trading 212</p></div>
         <div class="actions">
+          <label class="language-picker" title="Changer la langue">
+            <span class="sr-only">Langue</span>
+            <select id="languageSelect" aria-label="Langue de l’interface">
+              <option value="fr">🇫🇷 Français</option>
+              <option value="en-GB">🇬🇧 English (UK)</option>
+            </select>
+          </label>
+          <label class="source-picker" id="sourcePicker" hidden>Source active
+            <select id="activeDataSource"><option value="api">API Trading 212</option><option value="csv">Fichiers CSV</option></select>
+          </label>
           <button id="openWindow" title="Ouvrir cet outil dans une nouvelle fenêtre">Nouvelle fenêtre</button>
           <button id="privacyToggle" class="privacy-toggle" type="button" aria-pressed="false" aria-label="Masquer les montants" title="Masquer les montants en euros"><span class="eye-icon" aria-hidden="true"></span></button>
           <button id="print">Exporter</button>
@@ -53,10 +65,11 @@
         </div>
       </div>
       <div id="viewHost" aria-live="polite"><div class="loading">Chargement des outils…</div></div>
-      <footer>Les données restent dans votre navigateur. Les métriques réalisées n’incluent pas les plus-values latentes absentes de l’export.</footer>
+      <footer>Les imports restent dans votre navigateur. Les instantanés API quotidiens sont conservés localement et les métriques non calculables sont signalées.</footer>
     </main>
   </div>
-  <script src="views.bundle.js"></script>
-  <script src="shell.js"></script>
+  <script src="views.bundle.js?v=20260920-i18n1"></script>
+  <script src="i18n.js?v=20260920-i18n1"></script>
+  <script src="shell.js?v=20260920-i18n1"></script>
 </body>
 </html>

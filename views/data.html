@@ -38,76 +38,10 @@
     </section>
   </article>
 
-  <article class="panel api-panel tiingo-panel">
-    <div class="head"><div><h2>Cours historiques · Yahoo & Tiingo</h2><p>Yahoo sans clé pour les UCITS prioritaires, Tiingo optionnel pour les autres titres</p></div><span class="api-status offline" id="tiingoStatus">Connecteur non détecté</span></div>
-    <div class="tiingo-form">
-      <label>Jeton API Tiingo<input id="tiingoToken" type="password" autocomplete="off" spellcheck="false" placeholder="Jeton personnel, jamais enregistré"></label>
-      <button id="tiingoConnect">Connecter Tiingo</button>
-      <button id="tiingoDisconnect" hidden>Déconnecter</button>
-    </div>
-    <div class="tiingo-quota" id="tiingoQuota">
-      <div><span>Quota Tiingo protégé</span><strong id="tiingoQuotaUsed">0 / 45</strong></div>
-      <progress id="tiingoQuotaProgress" max="45" value="0" aria-label="Quota Tiingo utilisé"></progress>
-      <div class="tiingo-quota-details"><span id="tiingoQuotaRemaining">45 appels disponibles</span><span id="tiingoQuotaReset">Aucun appel récent</span></div>
-    </div>
-    <p class="api-message" id="tiingoMessage">Créez un compte gratuit puis saisissez uniquement votre jeton API — jamais votre mot de passe Tiingo.</p>
-    <aside>Le jeton est envoyé au connecteur local, gardé uniquement en mémoire et transmis à Tiingo dans l’en-tête d’autorisation. <a href="https://api.tiingo.com/account/api/token" target="_blank" rel="noopener noreferrer">Afficher mon jeton sur Tiingo</a>.</aside>
-    <section class="api-history tiingo-plan">
-      <div class="head">
-        <div><h3>Plan de suivi des cours</h3><p>Vous décidez précisément quels titres suivre et depuis quelle date.</p></div>
-        <div class="tiingo-plan-head-actions">
-          <button id="tiingoLoadPriority">Charger mon allocation prioritaire</button>
-          <button id="tiingoImportPositions">Proposer les positions ouvertes</button>
-        </div>
-      </div>
-      <div class="tiingo-plan-add">
-        <label>Nom facultatif<input id="tiingoPlanName" type="text" maxlength="80" placeholder="Ex. Apple"></label>
-        <label>Fournisseur<select id="tiingoPlanProvider"><option value="yahoo">Yahoo Finance</option><option value="tiingo">Tiingo</option></select></label>
-        <label>Symbole fournisseur<input id="tiingoPlanTicker" type="text" maxlength="64" placeholder="Ex. NQSE.DE" autocomplete="off" spellcheck="false"></label>
-        <label>Suivre depuis<input id="tiingoPlanFrom" type="date"></label>
-        <button id="tiingoPlanAdd">Ajouter au plan</button>
-      </div>
-      <div class="tiingo-materiality">
-        <strong>Filtre économique</strong>
-        <label>Pondération minimale <span><input id="tiingoMinWeight" type="number" min="0" max="100" step="0.1" value="2"> %</span></label>
-        <label>Contribution minimale <span><input id="tiingoMinImpact" type="number" min="0" max="100" step="0.1" value="1"> %</span></label>
-        <label>Maximum par synchronisation <span><input id="tiingoMaxBatch" type="number" min="1" max="45" step="1" value="12"> appels</span></label>
-        <label class="check-label"><input id="tiingoKeepPriority" type="checkbox" checked> Toujours retenir l’allocation prioritaire</label>
-        <button id="tiingoApplyMateriality">Appliquer les recommandations</button>
-      </div>
-      <p class="api-message" id="tiingoMaterialityMessage">Les décisions reposent sur la pondération cible, actuelle et historique, ainsi que sur la contribution aux résultats.</p>
-      <div class="scroll">
-        <table class="data tiingo-plan-table">
-          <thead><tr><th>Suivre</th><th>Titre</th><th>Source</th><th>Symbole</th><th>Depuis</th><th>État du cache</th><th></th></tr></thead>
-          <tbody id="tiingoPlanRows"><tr><td colspan="7" class="empty">Aucun titre dans le plan.</td></tr></tbody>
-        </table>
-      </div>
-      <div class="tiingo-plan-actions">
-        <button id="tiingoPlanEstimate">Estimer sans télécharger</button>
-        <button id="tiingoPlanSync" disabled>Valider et synchroniser la sélection</button>
-      </div>
-      <p class="api-message" id="tiingoPlanMessage">Ajouter ou modifier le plan ne consomme aucune requête Tiingo.</p>
-      <aside>Yahoo Finance ne demande pas de clé et ne consomme jamais le quota Tiingo. Son interface de données n’est toutefois pas une API publique contractuelle : le cache local limite les appels et permet de conserver les cours déjà reçus.</aside>
-    </section>
-    <section class="api-history tiingo-test" id="tiingoTest" hidden>
-      <div><h3>Tester la couverture d’un titre</h3><p>Vérifie immédiatement qu’un symbole possède des cours journaliers exploitables.</p></div>
-      <div class="tiingo-test-controls">
-        <label>Symbole Tiingo<input id="tiingoTicker" type="text" value="AAPL" maxlength="32" autocomplete="off" spellcheck="false"></label>
-        <label>Depuis<input id="tiingoFrom" type="date"></label>
-        <label>Jusqu’au<input id="tiingoTo" type="date"></label>
-        <button id="tiingoFetch">Tester le symbole</button>
-      </div>
-      <p class="api-message" id="tiingoPriceMessage">Les prix bruts et ajustés, dividendes et facteurs de split seront contrôlés.</p>
-      <div class="scroll" id="tiingoPricePreview" hidden>
-        <table class="data"><thead><tr><th>Date</th><th>Clôture</th><th>Clôture ajustée</th><th>Dividende</th><th>Split</th></tr></thead><tbody id="tiingoPriceRows"></tbody></table>
-      </div>
-    </section>
-  </article>
-
   <article class="panel quality-panel">
     <div class="head"><div><h2>Qualité des données</h2><p>Contrôles automatiques après fusion et dédoublonnage</p></div><span class="quality-status info" id="qualitySummary">En attente de données</span></div>
     <div class="quality-grid" id="qualityChecks"><div class="empty">Importez un ou plusieurs CSV pour lancer les contrôles.</div></div>
-    <aside>Les dates fiscales sont classées selon la colonne « Time (UTC) ». Vérifiez manuellement les opérations proches du changement d’année et les prix de revient signalés.</aside>
+    <aside>Les dates fiscales sont classées selon la colonne « Time (UTC) ». Une période importée courte n’est jamais assimilée automatiquement à l’historique complet du compte. Vérifiez manuellement les opérations proches du changement d’année et les prix de revient signalés.</aside>
   </article>
 
   <div class="grid">
