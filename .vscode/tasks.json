@@ -6,6 +6,10 @@
       "type": "process",
       "command": "python3",
       "args": ["scripts/build-views.py"],
+      "windows": {
+        "command": "py",
+        "args": ["-3", "scripts/build-views.py"]
+      },
       "problemMatcher": []
     },
     {
@@ -13,6 +17,10 @@
       "type": "process",
       "command": "python3",
       "args": ["-u", "scripts/trading212_connector.py", "--no-open", "--port", "8000"],
+      "windows": {
+        "command": "py",
+        "args": ["-3", "-u", "scripts/trading212_connector.py", "--no-open", "--port", "8000"]
+      },
       "dependsOn": "Portfolio Studio: générer les vues hors ligne",
       "isBackground": true,
       "problemMatcher": {

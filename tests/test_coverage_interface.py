@@ -69,11 +69,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = (ROOT / "shell.js").read_text(encoding="utf-8")
         application = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("views.bundle.js?v=20260920-i18n2", index)
-        self.assertIn("i18n.js?v=20260920-i18n2", index)
-        self.assertIn("shell.js?v=20260920-i18n2", index)
-        self.assertIn("views/${name}.html?v=20260920-i18n2", shell)
-        self.assertIn("app.js?v=20260920-i18n2", shell)
+        self.assertIn("views.bundle.js?v=20260920-profile1", index)
+        self.assertIn("i18n.js?v=20260920-profile1", index)
+        self.assertIn("shell.js?v=20260920-profile1", index)
+        self.assertIn("views/${name}.html?v=20260920-profile1", shell)
+        self.assertIn("app.js?v=20260920-profile1", shell)
         self.assertIn("if (subtitle) subtitle.textContent", application)
 
     def test_language_selector_translates_static_and_dynamic_interface(self):
@@ -173,6 +173,27 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("gain / fundingBase", application)
         self.assertIn("Gain sur flux observés", application)
         self.assertIn("Boolean(S.data.length && flows.flows.length)", application)
+
+    def test_investor_profile_uses_observed_metrics_without_inventing_a_risk_score(self):
+        profile = (ROOT / "views" / "profile.html").read_text(encoding="utf-8")
+        application = (ROOT / "app.js").read_text(encoding="utf-8")
+        shell = (ROOT / "shell.js").read_text(encoding="utf-8")
+        identifiers = set(re.findall(r'id="([^"]+)"', profile))
+        required = {
+            "profileSimpleReturn", "profileXirr", "profileTradesPerMonth",
+            "profileActiveWeeks", "profileClosedHolding", "profileOpenHolding",
+            "profileWinRate", "profilePositiveMonths", "profileAverageTradeReturn",
+            "profileMedianTradeReturn", "profileLargestPosition", "profileTopThree",
+            "profileEffectivePositions", "profileAllocation", "profileRiskChecks",
+        }
+        self.assertTrue(required.issubset(identifiers))
+        self.assertEqual(len(identifiers), len(set(identifiers)))
+        self.assertIn("'profile'", shell)
+        self.assertIn("function profileXirr", application)
+        self.assertIn("function profileHoldingMetrics", application)
+        self.assertIn("Estimation FIFO", profile)
+        self.assertIn("Aucun score global", profile)
+        self.assertNotRegex(profile, r'id="profileRiskScore"')
 
     def test_api_only_mode_hides_csv_summary_indicators(self):
         summary = (ROOT / "views" / "summary.html").read_text(encoding="utf-8")

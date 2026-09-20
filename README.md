@@ -8,6 +8,20 @@ Application locale d'analyse d'exports Trading 212.
 
 Double-cliquez simplement sur `index.html`. Aucun serveur, terminal ou logiciel supplémentaire n'est nécessaire pour utiliser Portfolio Studio.
 
+### Windows
+
+Le mode CSV fonctionne directement : double-cliquez sur `index.html`.
+
+Pour utiliser la version complète avec l’API Trading 212 :
+
+1. Installez [Python 3.10 ou plus récent](https://www.python.org/downloads/windows/) en cochant **Add python.exe to PATH** pendant l’installation.
+2. Double-cliquez sur **`start-connected.cmd`** à la racine du dépôt.
+3. Gardez la fenêtre ouverte pendant l’utilisation. `Ctrl+C` arrête le connecteur et efface la session API conservée en mémoire.
+
+Le lanceur trouve automatiquement `py`, `python` ou `python3`, vérifie la version de Python, démarre le connecteur puis ouvre <http://127.0.0.1:8000/> dans le navigateur par défaut.
+
+### Linux
+
 Pour ouvrir directement la version complète avec l’API et les journaux, double-cliquez sur **Démarrer Portfolio Studio.desktop** à la racine du dépôt. Ce lanceur démarre le connecteur s’il est arrêté puis ouvre automatiquement <http://127.0.0.1:8000/>.
 
 ## Mode développement facultatif
@@ -15,6 +29,8 @@ Pour ouvrir directement la version complète avec l’API et les journaux, doubl
 ```sh
 python3 -m http.server
 ```
+
+Sous Windows, la commande équivalente est `py -3 -m http.server`.
 
 Ouvrir ensuite <http://localhost:8000>. Ce mode sert uniquement au développement dans VS Code.
 
@@ -26,7 +42,15 @@ Le mode CSV continue à fonctionner par simple double-clic. Pour activer les pos
 ./start-connected.sh
 ```
 
+Sous Windows :
+
+```powershell
+.\start-connected.cmd
+```
+
 Après une mise à jour du connecteur, redémarrez proprement l’instance locale avec `./start-connected.sh --restart`. La session API conservée en mémoire sera effacée et il faudra saisir à nouveau la clé.
+
+Sous Windows, utilisez `.\start-connected.cmd -Restart`.
 
 ### Journaux de diagnostic
 
@@ -34,6 +58,12 @@ Pour activer les diagnostics détaillés :
 
 ```sh
 ./start-connected.sh --restart --debug
+```
+
+Sous Windows :
+
+```powershell
+.\start-connected.cmd -Restart -DebugMode
 ```
 
 Les journaux sont séparés par domaine, limités à 5 Mo par fichier et conservent cinq archives :
@@ -50,6 +80,12 @@ Le dossier `logs/` est ignoré par Git. Les corps des requêtes API, les lignes 
 
 ```sh
 tail -F logs/*.log
+```
+
+Sous Windows PowerShell, vous pouvez suivre le journal principal avec :
+
+```powershell
+Get-Content .\logs\connector.log -Wait
 ```
 
 Le navigateur s’ouvre sur l’interface de connexion. Utilisez une clé nouvellement créée avec uniquement les permissions de lecture **account data**, **portfolio** et **history**. La clé et le secret sont transmis au connecteur local, conservés uniquement en mémoire et jamais placés dans `localStorage`, dans le projet ou dans Git. Arrêter le connecteur efface la session.
@@ -94,6 +130,8 @@ Après une modification des fichiers de `views/`, régénérez ce paquet :
 python3 scripts/build-views.py
 ```
 
+Sous Windows, utilisez `py -3 scripts/build-views.py`.
+
 ### Avec VS Code
 
 1. Ouvrir le dossier dans VS Code.
@@ -115,10 +153,13 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 - `scripts/audit_portfolio_data.py` : audit en lecture seule de la qualité des exports CSV.
 - `scripts/trading212_connector.py` : passerelle locale en lecture seule vers l’API Trading 212.
 - `start-connected.sh` : lancement simple du mode API connecté.
+- `start-connected.cmd` et `start-connected.ps1` : lancement du mode API connecté sous Windows.
 - `tests/` : tests automatisés du connecteur et de ses protections.
 - `data/` : exports Trading 212 chargés automatiquement.
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
+
+La page **Profil investisseur** (`#profile`) synthétise le comportement réellement observé : performance simple et rendement annualisé pondéré par les flux, fréquence d’activité, durée de détention FIFO, régularité des ventes, concentration et allocation par classe d’actifs. L’évaluation du risque indique séparément les dimensions disponibles et manquantes ; elle ne transforme pas les seules transactions en profil réglementaire ou en recommandation d’investissement.
 
 La page **Rééquilibrage** compare toutes les positions ouvertes à des pondérations cibles modifiables. Avec l’API, elle utilise les valeurs de marché et les liquidités disponibles ; avec des CSV seuls, elle reste utilisable mais signale explicitement que les coûts restants ne sont qu’une approximation des poids actuels. Deux modes sont proposés : achats seulement, ou achats et ventes. Un seuil d’ordre minimum, un nouvel apport, une répartition égale et l’allocation stratégique 45/40/15 peuvent être simulés. Les recommandations restent locales et aucun endpoint de passage d’ordre n’est appelé.
 
@@ -149,6 +190,8 @@ Pour contrôler les exports de `manual_data/` sans les modifier :
 ```sh
 python3 scripts/audit_portfolio_data.py manual_data
 ```
+
+Sous Windows, utilisez `py -3 scripts/audit_portfolio_data.py manual_data`.
 
 Ajoutez `--json` pour obtenir le détail exploitable par un autre outil. Une sortie avec le code `1` signifie qu’au moins une donnée bloque la fiabilité d’un agrégat : nombre invalide, montant non convertible, vente sans historique suffisant ou base fiscale nulle inexpliquée. Les montants en devise sans taux réel sont exclus et signalés ; ils ne sont jamais additionnés comme des euros et le taux `1` n’est jamais utilisé comme approximation. Un ajustement implicite de quantité n’est accepté que pour une clôture dont le prix de revient exporté correspond au coût reconstitué à 1 % près, et reste visible comme avertissement.
 

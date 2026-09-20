@@ -5,6 +5,7 @@ const tools = [
   'summary',
   'api-report',
   'performance',
+  'profile',
   'activity',
   'costs',
   'dividends',
@@ -20,6 +21,7 @@ const titles = {
   summary: 'Synthèse du portefeuille',
   'api-report': 'Rapport API Trading 212',
   performance: 'Analyse de performance',
+  profile: 'Profil investisseur',
   activity: 'Activité et flux',
   costs: 'Frais et taux de change',
   dividends: 'Dividendes et revenus',
@@ -63,7 +65,7 @@ async function loadTools() {
       return window.PORTFOLIO_VIEWS[name];
     }
     try {
-      const response = await fetch(`views/${name}.html?v=20260920-i18n2`, { cache: 'no-store' });
+      const response = await fetch(`views/${name}.html?v=20260920-profile1`, { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
     } catch (error) {
@@ -82,7 +84,7 @@ async function loadTools() {
   });
   window.addEventListener('hashchange', () => activateTool(selectedTool(), false));
   const script = document.createElement('script');
-  script.src = 'app.js?v=20260920-i18n2';
+  script.src = 'app.js?v=20260920-profile1';
   script.defer = true;
   document.body.appendChild(script);
 }

@@ -969,6 +969,75 @@ footer {
     overflow: auto
 }
 
+.profile-intro {
+    border-color: #6ea2ff55;
+    background: linear-gradient(145deg, #172640, #10192a)
+}
+
+.profile-traits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 18px 0 14px
+}
+
+.profile-traits span {
+    padding: 8px 11px;
+    border: 1px solid #6ea2ff55;
+    border-radius: 999px;
+    color: #bcd4ff;
+    background: #6ea2ff12;
+    font-size: 12px;
+    font-weight: 700
+}
+
+.profile-section-title {
+    margin: 22px 0 0;
+    font-size: 17px
+}
+
+.profile-cards {
+    margin-bottom: 16px
+}
+
+.profile-grid {
+    align-items: stretch;
+    margin-top: 16px
+}
+
+.profile-stats {
+    margin-top: 16px
+}
+
+.profile-stats div {
+    min-height: 92px
+}
+
+.profile-stats span {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4
+}
+
+.profile-allocation {
+    display: grid;
+    gap: 12px;
+    margin-top: 17px
+}
+
+.profile-risk-checks {
+    display: grid;
+    gap: 9px;
+    margin-top: 15px
+}
+
+.profile-risk-panel aside,
+.profile-intro aside {
+    margin-top: 15px
+}
+
 @media(max-width:1100px) {
     .realized-cards {
         grid-template-columns: repeat(3, 1fr)
