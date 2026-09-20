@@ -69,11 +69,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = (ROOT / "shell.js").read_text(encoding="utf-8")
         application = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("views.bundle.js?v=20260920-i18n1", index)
-        self.assertIn("i18n.js?v=20260920-i18n1", index)
-        self.assertIn("shell.js?v=20260920-i18n1", index)
-        self.assertIn("views/${name}.html?v=20260920-i18n1", shell)
-        self.assertIn("app.js?v=20260920-i18n1", shell)
+        self.assertIn("views.bundle.js?v=20260920-i18n2", index)
+        self.assertIn("i18n.js?v=20260920-i18n2", index)
+        self.assertIn("shell.js?v=20260920-i18n2", index)
+        self.assertIn("views/${name}.html?v=20260920-i18n2", shell)
+        self.assertIn("app.js?v=20260920-i18n2", shell)
         self.assertIn("if (subtitle) subtitle.textContent", application)
 
     def test_language_selector_translates_static_and_dynamic_interface(self):
@@ -90,6 +90,9 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("'Synthèse du portefeuille': 'Portfolio summary'", i18n)
         self.assertIn("'Déclaration fiscale': 'Tax return'", i18n)
         self.assertIn("window.PortfolioI18n?.translate(titles[name])", shell)
+        self.assertIn("if (translated !== node.nodeValue) node.nodeValue = translated", i18n)
+        self.assertIn("if (translated !== title.textContent) title.textContent = translated", i18n)
+        self.assertIn("observer.takeRecords()", i18n)
 
     def test_every_static_interface_label_has_an_english_translation(self):
         i18n = (ROOT / "i18n.js").read_text(encoding="utf-8")

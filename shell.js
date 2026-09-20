@@ -63,7 +63,7 @@ async function loadTools() {
       return window.PORTFOLIO_VIEWS[name];
     }
     try {
-      const response = await fetch(`views/${name}.html?v=20260920-i18n1`, { cache: 'no-store' });
+      const response = await fetch(`views/${name}.html?v=20260920-i18n2`, { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
     } catch (error) {
@@ -82,7 +82,7 @@ async function loadTools() {
   });
   window.addEventListener('hashchange', () => activateTool(selectedTool(), false));
   const script = document.createElement('script');
-  script.src = 'app.js?v=20260920-i18n1';
+  script.src = 'app.js?v=20260920-i18n2';
   script.defer = true;
   document.body.appendChild(script);
 }

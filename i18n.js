@@ -565,11 +565,16 @@
     if (!(element instanceof Element) || element.matches('script, style')) return;
     ['title', 'placeholder', 'aria-label'].forEach(attribute => {
       if (element.hasAttribute(attribute)) {
-        element.setAttribute(attribute, translate(element.getAttribute(attribute)));
+        const current = element.getAttribute(attribute);
+        const translated = translate(current);
+        if (translated !== current) element.setAttribute(attribute, translated);
       }
     });
     element.childNodes.forEach(node => {
-      if (node.nodeType === Node.TEXT_NODE) node.nodeValue = translate(node.nodeValue);
+      if (node.nodeType === Node.TEXT_NODE) {
+        const translated = translate(node.nodeValue);
+        if (translated !== node.nodeValue) node.nodeValue = translated;
+      }
       else if (node.nodeType === Node.ELEMENT_NODE) translateElement(node);
     });
   }
@@ -578,12 +583,21 @@
     if (!root || translating) return;
     translating = true;
     try {
-      if (root.nodeType === Node.TEXT_NODE) root.nodeValue = translate(root.nodeValue);
+      if (root.nodeType === Node.TEXT_NODE) {
+        const translated = translate(root.nodeValue);
+        if (translated !== root.nodeValue) root.nodeValue = translated;
+      }
       else if (root.nodeType === Node.ELEMENT_NODE) translateElement(root);
       const title = document.querySelector('title');
-      if (title) title.textContent = translate(title.textContent);
+      if (title) {
+        const translated = translate(title.textContent);
+        if (translated !== title.textContent) title.textContent = translated;
+      }
     } finally {
       translating = false;
+      // Les mutations provoquées par nos propres traductions ne doivent jamais
+      // programmer un nouveau cycle d'observation.
+      observer.takeRecords();
     }
   }
 
