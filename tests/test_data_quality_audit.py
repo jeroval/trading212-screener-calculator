@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = importlib.util.spec_from_file_location("audit_portfolio_data", ROOT / "scripts" / "audit_portfolio_data.py")
+SPEC = importlib.util.spec_from_file_location("audit_portfolio_data", ROOT / "tools" / "audit_portfolio_data.py")
 AUDIT = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = AUDIT
 SPEC.loader.exec_module(AUDIT)

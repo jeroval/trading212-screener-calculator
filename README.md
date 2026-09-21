@@ -6,7 +6,12 @@ Application locale d'analyse d'exports Trading 212.
 
 ## Ouvrir l'application
 
-Double-cliquez simplement sur `index.html`. Aucun serveur, terminal ou logiciel supplémentaire n'est nécessaire pour utiliser Portfolio Studio.
+Deux lanceurs clairement identifiés sont disponibles à la racine :
+
+- **Windows** : double-cliquez sur `ouvrir-portfolio-studio-windows.cmd` ;
+- **Linux** : lancez `ouvrir-portfolio-studio-linux.sh`.
+
+Ils démarrent le connecteur local puis ouvrent automatiquement Portfolio Studio dans le navigateur. S’il fonctionne déjà, le lanceur ouvre simplement l’application sans démarrer un deuxième serveur.
 
 ### Windows
 
@@ -15,14 +20,19 @@ Le mode CSV fonctionne directement : double-cliquez sur `index.html`.
 Pour utiliser la version complète avec l’API Trading 212 :
 
 1. Installez [Python 3.10 ou plus récent](https://www.python.org/downloads/windows/) en cochant **Add python.exe to PATH** pendant l’installation.
-2. Double-cliquez sur **`start-connected.cmd`** à la racine du dépôt.
+2. Double-cliquez sur **`ouvrir-portfolio-studio-windows.cmd`** à la racine du dépôt.
 3. Gardez la fenêtre ouverte pendant l’utilisation. `Ctrl+C` arrête le connecteur et efface la session API conservée en mémoire.
 
 Le lanceur trouve automatiquement `py`, `python` ou `python3`, vérifie la version de Python, démarre le connecteur puis ouvre <http://127.0.0.1:8000/> dans le navigateur par défaut.
 
 ### Linux
 
-Pour ouvrir directement la version complète avec l’API et les journaux, double-cliquez sur **Démarrer Portfolio Studio.desktop** à la racine du dépôt. Ce lanceur démarre le connecteur s’il est arrêté puis ouvre automatiquement <http://127.0.0.1:8000/>.
+Autorisez une première fois l’exécution, puis ouvrez le lanceur :
+
+```sh
+chmod +x ouvrir-portfolio-studio-linux.sh
+./ouvrir-portfolio-studio-linux.sh
+```
 
 ## Mode développement facultatif
 
@@ -39,58 +49,56 @@ Ouvrir ensuite <http://localhost:8000>. Ce mode sert uniquement au développemen
 Le mode CSV continue à fonctionner par simple double-clic. Pour activer les positions et valorisations actuelles, lancez le connecteur local :
 
 ```sh
-./start-connected.sh
+./ouvrir-portfolio-studio-linux.sh
 ```
 
 Sous Windows :
 
 ```powershell
-.\start-connected.cmd
+.\ouvrir-portfolio-studio-windows.cmd
 ```
 
-Après une mise à jour du connecteur, redémarrez proprement l’instance locale avec `./start-connected.sh --restart`. La session API conservée en mémoire sera effacée et il faudra saisir à nouveau la clé.
-
-Sous Windows, utilisez `.\start-connected.cmd -Restart`.
+Après une mise à jour du connecteur, fermez la fenêtre ou le terminal actif avec `Ctrl+C`, puis relancez le fichier correspondant au système. La session API conservée en mémoire sera effacée et il faudra saisir à nouveau la clé.
 
 ### Journaux de diagnostic
 
 Pour activer les diagnostics détaillés :
 
 ```sh
-./start-connected.sh --restart --debug
+./ouvrir-portfolio-studio-linux.sh --debug
 ```
 
 Sous Windows :
 
 ```powershell
-.\start-connected.cmd -Restart -DebugMode
+.\ouvrir-portfolio-studio-windows.cmd --debug
 ```
 
 Les journaux sont séparés par domaine, limités à 5 Mo par fichier et conservent cinq archives :
 
-- `logs/connector.log` : démarrage, arrêt et état des sessions locales ;
-- `logs/access.log` : méthode, chemin, statut HTTP, durée, identifiant de requête et navigateur ;
-- `logs/trading212-api.log` : endpoint appelé, durée, statut et compteurs de quota renvoyés par Trading 212 ;
-- `logs/history.log` : découpage annuel, génération, attente et téléchargement des rapports ;
-- `logs/frontend.log` : connexions, imports et événements importants de l’interface ;
-- `logs/dashboard.log` : erreurs de calcul, graphiques incomplets, panneaux en échec et contrôles de rendu ;
-- `logs/errors.log` : agrégation de tous les avertissements et erreurs.
+- `logs/connector.ndjson` : démarrage, arrêt et état des sessions locales ;
+- `logs/access.ndjson` : méthode, chemin, statut HTTP, durée, identifiant de requête et navigateur ;
+- `logs/trading212-api.ndjson` : endpoint appelé, durée, statut et compteurs de quota renvoyés par Trading 212 ;
+- `logs/history.ndjson` : découpage annuel, génération, attente et téléchargement des rapports ;
+- `logs/frontend.ndjson` : connexions, imports et événements importants de l’interface ;
+- `logs/dashboard.ndjson` : erreurs de calcul, graphiques incomplets, panneaux en échec et contrôles de rendu ;
+- `logs/errors.ndjson` : agrégation de tous les avertissements et erreurs.
+
+Chaque ligne est un document JSON conforme aux conventions ECS 9.4.0, prêt à être lu par Elastic Agent ou Filebeat. Les champs HTTP, événements, erreurs et durées sont structurés ; consultez [`docs/logging.md`](docs/logging.md) pour le schéma et des exemples PowerShell.
 
 Le dossier `logs/` est ignoré par Git. Les corps des requêtes API, les lignes financières, les clés, les secrets, les cookies et les en-têtes d’authentification ne sont jamais journalisés. Pour suivre tous les journaux :
 
 ```sh
-tail -F logs/*.log
+tail -F logs/*.ndjson
 ```
 
 Sous Windows PowerShell, vous pouvez suivre le journal principal avec :
 
 ```powershell
-Get-Content .\logs\connector.log -Wait
+Get-Content .\logs\connector.ndjson -Wait
 ```
 
 Le navigateur s’ouvre sur l’interface de connexion. Utilisez une clé nouvellement créée avec uniquement les permissions de lecture **account data**, **portfolio** et **history**. La clé et le secret sont transmis au connecteur local, conservés uniquement en mémoire et jamais placés dans `localStorage`, dans le projet ou dans Git. Arrêter le connecteur efface la session.
-
-Le fichier **Démarrer Portfolio Studio.desktop** reste dans le dépôt : vous pouvez le copier sur le bureau, l’épingler ou en créer d’autres raccourcis selon vos préférences.
 
 L’API fournit les positions, cours et résultats latents actuels. Le bouton **Synchroniser l’historique** demande également à Trading 212 des rapports annuels contenant les ordres, dividendes, intérêts, frais et mouvements de trésorerie. La préparation de plusieurs années peut prendre quelques minutes à cause des quotas officiels.
 
@@ -124,13 +132,13 @@ Le graphique **Évolution du capital** fonctionne dans les deux modes indépenda
 
 Les périodes, le zoom et le regroupement mensuel, trimestriel ou annuel fonctionnent également en mode API seul. Le premier jour de collecte ne fournit naturellement qu’un point : Trading 212 ne transmettant pas les anciennes valorisations quotidiennes, la courbe de marché exacte commence au premier instantané local et s’enrichit ensuite sans reconstituer artificiellement le passé.
 
-Après une modification des fichiers de `views/`, régénérez ce paquet :
+Après une modification des fichiers de `src/views/`, régénérez le paquet hors ligne :
 
 ```sh
-python3 scripts/build-views.py
+python3 tools/build_views.py
 ```
 
-Sous Windows, utilisez `py -3 scripts/build-views.py`.
+Sous Windows, utilisez `py -3 tools/build_views.py`.
 
 ### Avec VS Code
 
@@ -143,19 +151,21 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 
 ## Structure
 
-- `index.html` : coque de l'application et menu principal.
-- `shell.js` : chargement des outils, navigation et routes URL.
-- `views.bundle.js` : copie générée des vues pour le fonctionnement direct en `file://`.
-- `app.js` : import CSV, calculs et interactions financières.
-- `styles.css` : design system et mise en page responsive.
-- `views/` : une vue HTML indépendante par outil.
-- `scripts/build-views.py` : génération du paquet de vues hors ligne.
-- `scripts/audit_portfolio_data.py` : audit en lecture seule de la qualité des exports CSV.
-- `scripts/trading212_connector.py` : passerelle locale en lecture seule vers l’API Trading 212.
-- `start-connected.sh` : lancement simple du mode API connecté.
-- `start-connected.cmd` et `start-connected.ps1` : lancement du mode API connecté sous Windows.
-- `tests/` : tests automatisés du connecteur et de ses protections.
-- `data/` : exports Trading 212 chargés automatiquement.
+- `index.html` : point d’entrée volontairement conservé à la racine.
+- `assets/css/` : feuille de style de l’application.
+- `assets/js/app/` : modules JavaScript ordonnés par domaine métier.
+- `assets/js/shell.js` : chargement des vues, navigation et routes URL.
+- `assets/js/translations/` : catalogues de traduction de l’interface.
+- `assets/js/i18n.js` : moteur de traduction et changement de langue.
+- `assets/js/generated/` : paquet de vues généré pour le fonctionnement en `file://`.
+- `src/views/` : une vue HTML indépendante par outil.
+- `server/` : connecteur local sécurisé et strictement en lecture seule.
+- `tools/` : génération des vues et audit des exports.
+- `tests/` : tests d’interface, de données et d’intégration du connecteur.
+- `ouvrir-portfolio-studio-windows.cmd` : lanceur Windows à ouvrir par double-clic.
+- `ouvrir-portfolio-studio-linux.sh` : lanceur Linux.
+
+La description des responsabilités, de l’ordre de chargement et des conventions de nommage se trouve dans [`docs/architecture.md`](docs/architecture.md).
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
 
@@ -190,10 +200,10 @@ La vue **Données & imports** contrôle aussi les valeurs invalides, les histori
 Pour contrôler les exports de `manual_data/` sans les modifier :
 
 ```sh
-python3 scripts/audit_portfolio_data.py manual_data
+python3 tools/audit_portfolio_data.py manual_data
 ```
 
-Sous Windows, utilisez `py -3 scripts/audit_portfolio_data.py manual_data`.
+Sous Windows, utilisez `py -3 tools/audit_portfolio_data.py manual_data`.
 
 Ajoutez `--json` pour obtenir le détail exploitable par un autre outil. Une sortie avec le code `1` signifie qu’au moins une donnée bloque la fiabilité d’un agrégat : nombre invalide, montant non convertible, vente sans historique suffisant ou base fiscale nulle inexpliquée. Les montants en devise sans taux réel sont exclus et signalés ; ils ne sont jamais additionnés comme des euros et le taux `1` n’est jamais utilisé comme approximation. Un ajustement implicite de quantité n’est accepté que pour une clôture dont le prix de revient exporté correspond au coût reconstitué à 1 % près, et reste visible comme avertissement.
 

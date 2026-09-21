@@ -1,0 +1,305 @@
+'use strict';
+const money = new Intl.NumberFormat('fr-FR', {
+        style: 'currency',
+        currency: 'EUR'
+    }),
+    P = new Intl.NumberFormat('fr-FR', {
+        style: 'percent',
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 2
+    }),
+    D = new Intl.DateTimeFormat('fr-FR', {
+        month: 'short',
+        year: '2-digit'
+    }),
+    C = ['#6ea2ff', '#35d39e', '#a88bff', '#f5b955', '#ff7892', '#55c9e8', '#a5d568', '#ee8e55'];
+const S = {
+        data: [],
+        datasets: { csv: [], api: [] },
+        a: null,
+        activeSource: 'none',
+        range: 12,
+        unit: 'pct',
+        sort: 'pnl',
+        dir: -1,
+        filter: 'all',
+        search: '',
+        interval: 'month',
+        customRange: null,
+        rangeHistory: [],
+        privacy: false,
+        live: null,
+        apiActivity: null,
+        capitalSourceAuto: true,
+        rebalanceTargets: {},
+        connectorAvailable: false,
+        connectorVersion: 0,
+        apiSession: false,
+        baseCurrency: 'EUR',
+        historyTimer: null,
+        historyConfirmed: false,
+        openingBalance: null,
+        imports: [],
+        duplicateCount: 0,
+        duplicateCounts: { csv: 0, api: 0 },
+        coverageSettings: {
+            csv: { historyConfirmed: false, openingBalance: null },
+            api: { historyConfirmed: false, openingBalance: null }
+        },
+        demoLoaded: false
+    },
+    n = x => parseFloat(String(x || '').replace(',', '.')) || 0,
+    e = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    } [c])),
+    mn = m => D.format(new Date(m + '-15T12:00:00Z'));
+
+const currencyColumns = {
+    'Total': 'Currency (Total)',
+    'Result': 'Currency (Result)',
+    'Charge amount': 'Currency (Charge amount)',
+    'Deposit fee': 'Currency (Deposit fee)',
+    'Withholding tax': 'Currency (Withholding tax)',
+    'Stamp duty reserve tax': 'Currency (Stamp duty reserve tax)',
+    'Currency conversion fee': 'Currency (Currency conversion fee)',
+    'French transaction tax': 'Currency (French transaction tax)'
+};
+
+function datasetBaseCurrency(rows) {
+    const counts = new Map();
+    rows.filter(row => row.Action === 'Deposit').forEach(row => {
+        const currency = String(row['Currency (Total)'] || row['Currency (Charge amount)'] || '').trim().toUpperCase();
+        if (currency) counts.set(currency, (counts.get(currency) || 0) + 1)
+    });
+    if (!counts.size) rows.forEach(row => {
+        const currency = String(row['Currency (Total)'] || '').trim().toUpperCase();
+        if (currency) counts.set(currency, (counts.get(currency) || 0) + 1)
+    });
+    return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || 'EUR'
+}
+
+function baseAmount(row, field, baseCurrency = S.baseCurrency) {
+    const raw = String(row[field] || '').trim();
+    if (!raw) return 0;
+    const value = Number(raw.replace(',', '.')),
+        currency = String(row[currencyColumns[field]] || '').trim().toUpperCase();
+    if (!Number.isFinite(value)) return null;
+    if (!value) return 0;
+    if (!currency) return null;
+    if (currency === baseCurrency) return value;
+    const rate = n(row['Exchange rate']);
+    return rate > 0 && Math.abs(rate - 1) > 1e-8 ? value / rate : null
+}
+
+const currencyPattern = /[+\-−]?\s*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})*|\d+)(?:[,.]\d+)?\s*(?:[kM]\s*)?(?:€|£|¥|\$US|\$|EUR|USD|GBP|CHF)/gi;
+
+function maskPrivateValues() {
+    const roots = [document.querySelector('#viewHost'), document.querySelector('#chartTooltip')].filter(Boolean);
+    if (!S.privacy) {
+        document.querySelectorAll('.privacy-value').forEach(node => {
+            if (node.namespaceURI === 'http://www.w3.org/2000/svg') node.classList.remove('privacy-value');
+            else node.replaceWith(document.createTextNode(node.textContent))
+        });
+        document.querySelectorAll('[data-privacy-title]').forEach(node => {
+            node.title = node.dataset.privacyTitle;
+            delete node.dataset.privacyTitle
+        });
+        return
+    }
+    roots.forEach(root => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (!node.parentElement.closest('.privacy-value,script,style,option') && currencyPattern.test(node.data)) nodes.push(node);
+            currencyPattern.lastIndex = 0
+        }
+        nodes.forEach(node => {
+            if (node.parentElement.namespaceURI === 'http://www.w3.org/2000/svg') {
+                node.parentElement.classList.add('privacy-value');
+                return
+            }
+            const fragment = document.createDocumentFragment();
+            let start = 0;
+            node.data.replace(currencyPattern, (match, offset) => {
+                fragment.append(node.data.slice(start, offset));
+                const span = document.createElement('span');
+                span.className = 'privacy-value';
+                span.textContent = match;
+                fragment.append(span);
+                start = offset + match.length;
+                return match
+            });
+            fragment.append(node.data.slice(start));
+            node.replaceWith(fragment);
+            currencyPattern.lastIndex = 0
+        })
+    });
+    document.querySelectorAll('[title]').forEach(node => {
+        if (!currencyPattern.test(node.title)) {
+            currencyPattern.lastIndex = 0;
+            return
+        }
+        node.dataset.privacyTitle = node.title;
+        node.title = node.title.replace(currencyPattern, '••••');
+        currencyPattern.lastIndex = 0
+    })
+}
+
+function setPrivacy(enabled) {
+    S.privacy = enabled;
+    document.body.classList.toggle('privacy-mode', enabled);
+    const button = document.querySelector('#privacyToggle');
+    button.classList.toggle('active', enabled);
+    button.setAttribute('aria-pressed', String(enabled));
+    button.setAttribute('aria-label', enabled ? 'Afficher les montants' : 'Masquer les montants');
+    button.title = enabled ? 'Afficher les montants en euros' : 'Masquer les montants en euros';
+    try { localStorage.setItem('portfolioPrivacy', enabled ? '1' : '0') } catch (_) { /* Stockage local indisponible. */ }
+    maskPrivateValues()
+}
+
+function csv(t) {
+    t = String(t).replace(/^\uFEFF/, '');
+    let out = [],
+        r = [],
+        v = '',
+        q = false;
+    for (let i = 0; i < t.length; i++) {
+        let c = t[i];
+        if (c === '"') {
+            if (q && t[i + 1] === '"') {
+                v += '"';
+                i++
+            } else q = !q
+        } else if (c === ',' && !q) {
+            r.push(v);
+            v = ''
+        } else if (/\r|\n/.test(c) && !q) {
+            if (c === '\r' && t[i + 1] === '\n') i++;
+            r.push(v);
+            if (r.some(Boolean)) out.push(r);
+            r = [];
+            v = ''
+        } else v += c
+    }
+    if (v || r.length) {
+        r.push(v);
+        out.push(r)
+    }
+    let h = out.shift() || [];
+    return out.map(r => Object.fromEntries(h.map((x, i) => [x, r[i] || ''])))
+}
+
+const fingerprintFields = [
+    'Action', 'Time (UTC)', 'ISIN', 'Ticker', 'Name', 'Notes', 'Merchant',
+    'Merchant name', 'Merchant Name', 'Description', 'Reference', 'No. of shares',
+    'Price / share', 'Currency (Price / share)', 'Exchange rate', 'Result',
+    'Currency (Result)', 'Total', 'Currency (Total)', 'Withholding tax',
+    'Currency (Withholding tax)', 'Stamp duty reserve tax',
+    'Currency (Stamp duty reserve tax)', 'Currency conversion fee',
+    'Currency (Currency conversion fee)', 'French transaction tax',
+    'Currency (French transaction tax)'
+];
+
+function transactionKey(row) {
+    const id = String(row.ID || '').trim();
+    if (id) return `id:${id}`;
+    return `row:${JSON.stringify(fingerprintFields.map(field => String(row[field] || '').trim()))}`
+}
+
+function occurrenceAwareKeys(rows) {
+    const occurrences = new Map();
+    return rows.map(row => {
+        const base = transactionKey(row);
+        if (base.startsWith('id:')) return base;
+        const occurrence = (occurrences.get(base) || 0) + 1;
+        occurrences.set(base, occurrence);
+        return `${base}#occurrence:${occurrence}`
+    })
+}
+
+function readCsvFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error(`Lecture impossible : ${file.name}`));
+        reader.readAsText(file)
+    })
+}
+
+function clientLog(level, event, details = {}) {
+    if (location.protocol === 'file:') return;
+    const payload = {
+        level,
+        event,
+        route: location.hash || '#summary',
+        protocol: location.protocol,
+        ...details
+    };
+    fetch('/api/debug/client-log', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portfolio-Request': '1' },
+        body: JSON.stringify(payload)
+    }).catch(() => {})
+}
+
+const loggedDashboardIssues = new Set();
+
+function dashboardLog(level, event, message, source = '', error = null) {
+    const key = `${event}|${source}|${message}`;
+    if (loggedDashboardIssues.has(key)) return;
+    loggedDashboardIssues.add(key);
+    clientLog(level, event, {
+        message,
+        source,
+        stack: error?.stack || ''
+    })
+}
+
+function runPanelRender(panel, callback) {
+    try {
+        callback();
+        document.querySelector(`#${panel} > .dashboard-render-error`)?.remove()
+    } catch (error) {
+        dashboardLog('error', 'panel_render_error', error?.message || String(error), panel, error);
+        const view = document.querySelector(`#${panel}`);
+        if (view && !view.querySelector(':scope > .dashboard-render-error')) {
+            const notice = document.createElement('aside');
+            notice.className = 'dashboard-render-error';
+            notice.textContent = `Affichage partiellement indisponible (${panel}). Le diagnostic a été enregistré dans logs/dashboard.ndjson.`;
+            view.prepend(notice)
+        }
+    }
+}
+
+function validateDashboardRender() {
+    const host = document.querySelector('#viewHost');
+    if (!host) return;
+    const invalidText = host.textContent.match(/\b(?:NaN|undefined|null)\b/i);
+    if (invalidText) dashboardLog('error', 'dashboard_invalid_text', `Valeur invalide affichée : ${invalidText[0]}`, document.querySelector('.view.active')?.id || 'unknown');
+    const ids = new Set();
+    host.querySelectorAll('[id]').forEach(node => {
+        if (ids.has(node.id)) dashboardLog('error', 'dashboard_duplicate_id', `Identifiant HTML dupliqué : ${node.id}`, document.querySelector('.view.active')?.id || 'unknown');
+        ids.add(node.id)
+    });
+    if (S.a) host.querySelectorAll('svg').forEach(svg => {
+        if (!svg.childNodes.length && svg.closest('.view')?.classList.contains('active')) dashboardLog('warning', 'chart_empty_render', `Graphique vide : ${svg.id || 'sans identifiant'}`, svg.closest('.view')?.id || 'unknown')
+    })
+}
+
+window.addEventListener('error', event => clientLog('error', 'dashboard_javascript_error', {
+    message: event.message || 'Erreur JavaScript',
+    source: event.filename || '',
+    line: event.lineno || 0,
+    column: event.colno || 0,
+    stack: event.error?.stack || ''
+}));
+
+window.addEventListener('unhandledrejection', event => clientLog('error', 'dashboard_unhandled_rejection', {
+    message: event.reason?.message || String(event.reason || 'Promesse rejetée'),
+    stack: event.reason?.stack || ''
+}));

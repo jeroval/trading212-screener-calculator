@@ -5,10 +5,10 @@
       "label": "Portfolio Studio: générer les vues hors ligne",
       "type": "process",
       "command": "python3",
-      "args": ["scripts/build-views.py"],
+      "args": ["tools/build_views.py"],
       "windows": {
         "command": "py",
-        "args": ["-3", "scripts/build-views.py"]
+        "args": ["-3", "tools/build_views.py"]
       },
       "problemMatcher": []
     },
@@ -16,10 +16,10 @@
       "label": "Portfolio Studio: serveur local",
       "type": "process",
       "command": "python3",
-      "args": ["-u", "scripts/trading212_connector.py", "--no-open", "--port", "8000"],
+      "args": ["-u", "-m", "server.trading212_connector", "--no-open", "--port", "8000"],
       "windows": {
         "command": "py",
-        "args": ["-3", "-u", "scripts/trading212_connector.py", "--no-open", "--port", "8000"]
+        "args": ["-3", "-u", "-m", "server.trading212_connector", "--no-open", "--port", "8000"]
       },
       "dependsOn": "Portfolio Studio: générer les vues hors ligne",
       "isBackground": true,

@@ -1,12 +1,7 @@
-'use strict';
+﻿'use strict';
 
-(() => {
-  const STORAGE_KEY = 'portfolio-studio-language';
-  const SUPPORTED = new Set(['fr', 'en-GB']);
-
-  // Les vues restent écrites en français : cette table traduit aussi les contenus
-  // recréés dynamiquement par app.js, sans dupliquer les modèles HTML.
-  const EN = {
+window.PORTFOLIO_TRANSLATIONS = window.PORTFOLIO_TRANSLATIONS || {};
+window.PORTFOLIO_TRANSLATIONS['en-GB'] = {
     'Vue globale': 'Overview',
     'Données & imports': 'Data & imports',
     'Données et imports': 'Data and imports',
@@ -520,9 +515,9 @@
     'Valeur totale API': 'Total API value',
     'Liquidités': 'Cash',
     'Valeur de marché': 'Market value'
-  };
+};
 
-  Object.assign(EN, {
+Object.assign(window.PORTFOLIO_TRANSLATIONS['en-GB'], {
     '= revenus encaissés et cessions réalisées pendant': '= income received and disposals realised during',
     'Action': 'Action', 'Activité uniquement': 'Activity only', 'Affecté aux paniers': 'Allocated to pies',
     'Ajouts successifs autorisés': 'Successive additions allowed',
@@ -644,122 +639,14 @@
     'Volatilité réalisée annualisée': 'Annualised realised volatility', 'État': 'Status',
     'État de la source Trading 212': 'Trading 212 source status',
     '→ revenus 2023': '→ 2023 income', '→ revenus 2024': '→ 2024 income', '→ revenus 2025': '→ 2025 income',
-    '↶ Retour': '↶ Back', '● Central': '● Central', '● Dynamique': '● Dynamic', '● Prudent': '● Cautious'
-  });
+    '↶ Retour': '↶ Back', '● Central': '● Central', '● Dynamique': '● Dynamic', '● Prudent': '● Cautious',
+    'Cette page nécessite une version récente du connecteur. Fermez-le puis utilisez le lanceur correspondant à votre système.': 'This page requires a recent connector version. Close it, then use the launcher for your operating system.',
+    'Pour utiliser l’API, ouvrez le lanceur Windows ou Linux situé à la racine du projet.': 'To use the API, open the Windows or Linux launcher in the project root.',
+    'Ce serveur ne fournit pas le connecteur sécurisé. Utilisez le lanceur correspondant à votre système.': 'This server does not provide the secure connector. Use the launcher for your operating system.',
+    'Connecteur indisponible. Utilisez le lanceur Windows ou Linux situé à la racine du projet.': 'Connector unavailable. Use the Windows or Linux launcher in the project root.',
+    'Conforme': 'Passed', 'Bloquant': 'Blocking', 'Information': 'Information', 'ℹ': 'ℹ',
+    'Légende des contrôles': 'Check legend',
+    'ℹ En attente de données': 'ℹ Waiting for data',
+    '✔ Contrôles automatiques réussis': '✔ Automated checks passed'
+});
 
-  const REVERSE = Object.fromEntries(Object.entries(EN).map(([fr, en]) => [en, fr]));
-  const RULES = [
-    [/^(\d+) opération\(s\)$/u, '$1 operation(s)', /^(\d+) operation\(s\)$/u, '$1 opération(s)'],
-    [/^(\d+) position\(s\) ouverte\(s\)$/u, '$1 open position(s)', /^(\d+) open position\(s\)$/u, '$1 position(s) ouverte(s)'],
-    [/^(\d+) fichier\(s\)$/u, '$1 file(s)', /^(\d+) file\(s\)$/u, '$1 fichier(s)'],
-    [/^(\d+) mois$/u, '$1 months', /^(\d+) months$/u, '$1 mois'],
-    [/^Déclaration (\d{4}) [·—] revenus (\d{4})$/u, 'Tax return $1 · income $2', /^Tax return (\d{4}) [·—] income (\d{4})$/u, 'Déclaration $1 · revenus $2'],
-    [/^Actualisé le (.+)$/u, 'Updated on $1', /^Updated on (.+)$/u, 'Actualisé le $1'],
-    [/^Du (.+) à aujourd’hui$/u, 'From $1 to today', /^From (.+) to today$/u, 'Du $1 à aujourd’hui']
-  ];
-
-  function storedLocale() {
-    try { return localStorage.getItem(STORAGE_KEY); }
-    catch (_) { return null; }
-  }
-
-  const savedLocale = storedLocale();
-  let locale = SUPPORTED.has(savedLocale) ? savedLocale : 'fr';
-  let translating = false;
-
-  function translate(value, requestedLocale = locale) {
-    if (typeof value !== 'string' || !value.trim()) return value;
-    const leading = value.match(/^\s*/u)[0];
-    const trailing = value.match(/\s*$/u)[0];
-    const source = value.trim();
-    const exact = requestedLocale === 'en-GB' ? EN[source] : REVERSE[source];
-    if (exact) return `${leading}${exact}${trailing}`;
-    for (const [frPattern, enReplacement, enPattern, frReplacement] of RULES) {
-      const pattern = requestedLocale === 'en-GB' ? frPattern : enPattern;
-      if (pattern.test(source)) {
-        return `${leading}${source.replace(pattern, requestedLocale === 'en-GB' ? enReplacement : frReplacement)}${trailing}`;
-      }
-    }
-    return value;
-  }
-
-  function translateElement(element) {
-    if (!(element instanceof Element) || element.matches('script, style')) return;
-    ['title', 'placeholder', 'aria-label'].forEach(attribute => {
-      if (element.hasAttribute(attribute)) {
-        const current = element.getAttribute(attribute);
-        const translated = translate(current);
-        if (translated !== current) element.setAttribute(attribute, translated);
-      }
-    });
-    element.childNodes.forEach(node => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        const translated = translate(node.nodeValue);
-        if (translated !== node.nodeValue) node.nodeValue = translated;
-      }
-      else if (node.nodeType === Node.ELEMENT_NODE) translateElement(node);
-    });
-  }
-
-  function refresh(root = document.body) {
-    if (!root || translating) return;
-    translating = true;
-    try {
-      if (root.nodeType === Node.TEXT_NODE) {
-        const translated = translate(root.nodeValue);
-        if (translated !== root.nodeValue) root.nodeValue = translated;
-      }
-      else if (root.nodeType === Node.ELEMENT_NODE) translateElement(root);
-      const title = document.querySelector('title');
-      if (title) {
-        const translated = translate(title.textContent);
-        if (translated !== title.textContent) title.textContent = translated;
-      }
-    } finally {
-      translating = false;
-      // Les mutations provoquées par nos propres traductions ne doivent jamais
-      // programmer un nouveau cycle d'observation.
-      observer.takeRecords();
-    }
-  }
-
-  function setLocale(nextLocale) {
-    locale = SUPPORTED.has(nextLocale) ? nextLocale : 'fr';
-    try { localStorage.setItem(STORAGE_KEY, locale); }
-    catch (_) { /* Le mode fichier privé peut interdire le stockage local. */ }
-    document.documentElement.lang = locale;
-    const selector = document.querySelector('#languageSelect');
-    if (selector) selector.value = locale;
-    refresh();
-    document.dispatchEvent(new CustomEvent('portfolio:languagechange', { detail: { locale } }));
-  }
-
-  const observer = new MutationObserver(mutations => {
-    if (translating) return;
-    mutations.forEach(mutation => {
-      if (mutation.type === 'characterData') refresh(mutation.target);
-      mutation.addedNodes.forEach(refresh);
-    });
-  });
-
-  window.PortfolioI18n = {
-    get locale() { return locale; },
-    refresh,
-    setLocale,
-    translate
-  };
-
-  const start = () => {
-    const selector = document.querySelector('#languageSelect');
-    if (selector) {
-      selector.value = locale;
-      selector.addEventListener('change', event => setLocale(event.target.value));
-    }
-    document.documentElement.lang = locale;
-    refresh();
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  };
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
-  else start();
-})();

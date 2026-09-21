@@ -12,7 +12,6 @@ import base64
 import csv
 import io
 import json
-import logging
 import secrets
 import threading
 import time
@@ -23,24 +22,23 @@ import webbrowser
 from datetime import date, datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
+
+from server.ecs_logging import (
+    ACCESS_LOGGER,
+    HISTORY_LOGGER,
+    LOGGER,
+    UPSTREAM_LOGGER,
+    configure_ecs_logging,
+    log_frontend_event,
+)
 
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG_DIR = ROOT / "logs"
 LOCAL_DATA_DIR = ROOT / "local-data"
 SNAPSHOT_FILE = LOCAL_DATA_DIR / "portfolio-snapshots.json"
-LOGGER = logging.getLogger("portfolio_studio.connector")
-ACCESS_LOGGER = logging.getLogger("portfolio_studio.access")
-UPSTREAM_LOGGER = logging.getLogger("portfolio_studio.upstream")
-HISTORY_LOGGER = logging.getLogger("portfolio_studio.history")
-FRONTEND_LOGGER = logging.getLogger("portfolio_studio.frontend")
-DASHBOARD_LOGGER = logging.getLogger("portfolio_studio.dashboard")
-ALL_LOGGERS = (LOGGER, ACCESS_LOGGER, UPSTREAM_LOGGER, HISTORY_LOGGER, FRONTEND_LOGGER, DASHBOARD_LOGGER)
-for app_logger in ALL_LOGGERS:
-    app_logger.propagate = False
 CONNECTOR_VERSION = 6
 REFERENCE_CACHE_SECONDS = 86_400
 ACTIVITY_CACHE_SECONDS = 300
@@ -170,11 +168,28 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if ACCESS_LOGGER.handlers:
             duration_ms = (time.monotonic() - self.request_started) * 1000
+            status = self.response_status or 0
+            raw_content_length = self.headers.get("Content-Length", "0") or "0"
+            content_length = int(raw_content_length) if raw_content_length.isdigit() else 0
+            user_agent = self.headers.get("User-Agent", "absent").replace("\n", " ").replace("\r", " ")[:200]
             ACCESS_LOGGER.info(
-                "request_id=%s method=%s path=%s status=%s duration_ms=%.1f content_length=%s user_agent=%s",
-                self.request_id, self.command, path, self.response_status or "?", duration_ms,
-                self.headers.get("Content-Length", "0"),
-                self.headers.get("User-Agent", "absent").replace("\n", " ").replace("\r", " ")[:200],
+                "%s %s %s", self.command, path, status or "?",
+                extra={"ecs_fields": {
+                    "event": {
+                        "action": "http-request",
+                        "category": ["web"],
+                        "type": ["access"],
+                        "outcome": "success" if status and status < 400 else "failure",
+                        "duration": round(duration_ms * 1_000_000),
+                    },
+                    "http": {
+                        "request": {"id": self.request_id, "method": self.command, "body": {"bytes": content_length}},
+                        "response": {"status_code": status},
+                    },
+                    "url": {"path": path},
+                    "source": {"address": self.client_address[0]},
+                    "user_agent": {"original": user_agent},
+                }},
             )
         else:
             super().log_message("%s %s", self.command, path)
@@ -303,11 +318,38 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
             "Contrôle local marker=%s host=%s source=%s sec_fetch_site=%s",
             marker_valid, host_parts.hostname or "absent",
             source_parts.hostname if source_parts else "absente", fetch_site or "absent",
+            extra={"ecs_fields": {
+                "event": {"action": "local-request-validation", "category": ["authentication"], "type": ["info"]},
+                "http": {"request": {"id": self.request_id, "method": self.command}},
+                "url": {"path": self.path.split("?", 1)[0]},
+                "labels": {
+                    "marker_valid": str(marker_valid).lower(),
+                    "host_valid": str(host_valid).lower(),
+                    "source_valid": str(source_valid).lower(),
+                    "fetch_valid": str(fetch_valid).lower(),
+                },
+            }},
         )
         if not (marker_valid and host_valid and source_valid and fetch_valid):
             ACCESS_LOGGER.warning(
                 "Requête locale refusée method=%s path=%s marker=%s host_ok=%s source_ok=%s fetch_ok=%s",
                 self.command, self.path.split("?", 1)[0], marker_valid, host_valid, source_valid, fetch_valid,
+                extra={"ecs_fields": {
+                    "event": {
+                        "action": "local-request-validation",
+                        "category": ["authentication"],
+                        "type": ["denied"],
+                        "outcome": "failure",
+                    },
+                    "http": {"request": {"id": self.request_id, "method": self.command}},
+                    "url": {"path": self.path.split("?", 1)[0]},
+                    "labels": {
+                        "marker_valid": str(marker_valid).lower(),
+                        "host_valid": str(host_valid).lower(),
+                        "source_valid": str(source_valid).lower(),
+                        "fetch_valid": str(fetch_valid).lower(),
+                    },
+                }},
             )
             self.send_json({"error": "Requête locale refusée."}, HTTPStatus.FORBIDDEN)
             return False
@@ -355,24 +397,62 @@ def upstream_json(
         with urllib.request.urlopen(request, timeout=20) as response:
             result = json.load(response)
             record_rate_limit(path, response.headers)
+            duration_ms = (time.monotonic() - started) * 1000
             UPSTREAM_LOGGER.info(
                 "method=%s endpoint=%s environment=%s status=%s duration_ms=%.1f rate_limit=%s rate_remaining=%s rate_reset=%s response_type=%s response_count=%s",
                 method, path.split("?", 1)[0], environment, response.status,
-                (time.monotonic() - started) * 1000,
+                duration_ms,
                 response.headers.get("x-ratelimit-limit", "absent"),
                 response.headers.get("x-ratelimit-remaining", "absent"),
                 response.headers.get("x-ratelimit-reset", "absent"),
                 type(result).__name__, len(result) if isinstance(result, list) else "n/a",
+                extra={"ecs_fields": {
+                    "event": {
+                        "action": "trading212-api-request",
+                        "category": ["web"],
+                        "type": ["access"],
+                        "outcome": "success",
+                        "duration": round(duration_ms * 1_000_000),
+                    },
+                    "http": {"request": {"method": method}, "response": {"status_code": response.status}},
+                    "url": {"domain": urllib.parse.urlsplit(UPSTREAMS[environment]).hostname, "path": path.split("?", 1)[0]},
+                    "service": {"target": {"name": "trading212-api"}, "environment": environment},
+                    "custom": {"trading212": {
+                        "rate_limit": response.headers.get("x-ratelimit-limit"),
+                        "rate_remaining": response.headers.get("x-ratelimit-remaining"),
+                        "rate_reset": response.headers.get("x-ratelimit-reset"),
+                        "response_type": type(result).__name__,
+                        "response_count": len(result) if isinstance(result, list) else None,
+                    }},
+                }},
             )
             return result
     except urllib.error.HTTPError as error:
         record_rate_limit(path, error.headers)
+        duration_ms = (time.monotonic() - started) * 1000
         UPSTREAM_LOGGER.warning(
             "method=%s endpoint=%s environment=%s status=%s duration_ms=%.1f rate_remaining=%s rate_reset=%s",
             method, path.split("?", 1)[0], environment, error.code,
-            (time.monotonic() - started) * 1000,
+            duration_ms,
             error.headers.get("x-ratelimit-remaining", "absent") if error.headers else "absent",
             error.headers.get("x-ratelimit-reset", "absent") if error.headers else "absent",
+            extra={"ecs_fields": {
+                "event": {
+                    "action": "trading212-api-request",
+                    "category": ["web"],
+                    "type": ["access", "error"],
+                    "outcome": "failure",
+                    "duration": round(duration_ms * 1_000_000),
+                },
+                "http": {"request": {"method": method}, "response": {"status_code": error.code}},
+                "url": {"domain": urllib.parse.urlsplit(UPSTREAMS[environment]).hostname, "path": path.split("?", 1)[0]},
+                "service": {"target": {"name": "trading212-api"}, "environment": environment},
+                "error": {"type": "HTTPError", "message": str(error.reason or error)},
+                "custom": {"trading212": {
+                    "rate_remaining": error.headers.get("x-ratelimit-remaining") if error.headers else None,
+                    "rate_reset": error.headers.get("x-ratelimit-reset") if error.headers else None,
+                }},
+            }},
         )
         messages = {
             401: "Identifiants Trading 212 refusés.",
@@ -382,9 +462,22 @@ def upstream_json(
         }
         raise Trading212Error(error.code, messages.get(error.code, f"Trading 212 a répondu avec l’erreur HTTP {error.code}.")) from None
     except (urllib.error.URLError, TimeoutError):
+        duration_ms = (time.monotonic() - started) * 1000
         UPSTREAM_LOGGER.exception(
             "Échec réseau method=%s endpoint=%s environment=%s duration_ms=%.1f",
-            method, path.split("?", 1)[0], environment, (time.monotonic() - started) * 1000,
+            method, path.split("?", 1)[0], environment, duration_ms,
+            extra={"ecs_fields": {
+                "event": {
+                    "action": "trading212-api-request",
+                    "category": ["network"],
+                    "type": ["error"],
+                    "outcome": "failure",
+                    "duration": round(duration_ms * 1_000_000),
+                },
+                "http": {"request": {"method": method}},
+                "url": {"domain": urllib.parse.urlsplit(UPSTREAMS[environment]).hostname, "path": path.split("?", 1)[0]},
+                "service": {"target": {"name": "trading212-api"}, "environment": environment},
+            }},
         )
         raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Connexion à Trading 212 impossible.") from None
 
@@ -726,52 +819,28 @@ def history_worker(
         server.update_history(status="error", message="Erreur inattendue pendant la synchronisation historique.", progress=0)
 
 
-def log_frontend_event(payload: dict[str, Any], request_id: str) -> None:
-    level_name = str(payload.get("level", "info")).lower()
-    level = {"debug": logging.DEBUG, "info": logging.INFO, "warning": logging.WARNING, "error": logging.ERROR}.get(level_name, logging.INFO)
-    allowed = ("event", "message", "source", "line", "column", "stack", "route", "protocol", "userAgent", "status", "durationMs")
-    safe = {}
-    for key in allowed:
-        if key not in payload:
-            continue
-        value = payload[key]
-        if isinstance(value, (str, int, float, bool)):
-            safe[key] = str(value)[:4000] if isinstance(value, str) else value
-    event = str(safe.get("event", ""))
-    target_logger = DASHBOARD_LOGGER if event.startswith(("dashboard_", "calculation_", "chart_", "panel_")) else FRONTEND_LOGGER
-    target_logger.log(level, "request_id=%s payload=%s", request_id, json.dumps(safe, ensure_ascii=False, separators=(",", ":")))
-
-
 def configure_logging(debug: bool) -> dict[str, Path]:
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    level = logging.DEBUG if debug else logging.INFO
-    formatter = logging.Formatter("%(asctime)s.%(msecs)03d %(levelname)s %(name)s thread=%(threadName)s %(message)s", datefmt="%Y-%m-%dT%H:%M:%S")
-    error_path = LOG_DIR / "errors.log"
-    error_handler = RotatingFileHandler(error_path, maxBytes=5_000_000, backupCount=5, encoding="utf-8")
-    error_handler.setLevel(logging.WARNING)
-    error_handler.setFormatter(formatter)
-    paths = {
-        "connector": LOG_DIR / "connector.log",
-        "access": LOG_DIR / "access.log",
-        "upstream": LOG_DIR / "trading212-api.log",
-        "history": LOG_DIR / "history.log",
-        "frontend": LOG_DIR / "frontend.log",
-        "dashboard": LOG_DIR / "dashboard.log",
-        "errors": error_path,
-    }
-    for app_logger, name in zip(ALL_LOGGERS, ("connector", "access", "upstream", "history", "frontend", "dashboard")):
-        app_logger.setLevel(level)
-        app_logger.handlers.clear()
-        file_handler = RotatingFileHandler(paths[name], maxBytes=5_000_000, backupCount=5, encoding="utf-8")
-        file_handler.setLevel(level)
-        file_handler.setFormatter(formatter)
-        app_logger.addHandler(file_handler)
-        app_logger.addHandler(error_handler)
-    stream_handler = logging.StreamHandler()
-    stream_handler.setLevel(level)
-    stream_handler.setFormatter(formatter)
-    LOGGER.addHandler(stream_handler)
-    return paths
+    """Façade conservée pour le lanceur et les intégrations existantes."""
+    return configure_ecs_logging(LOG_DIR, debug, CONNECTOR_VERSION)
+
+
+def run_server(port: int = 8000, open_browser: bool = True, debug: bool = False) -> None:
+    """Démarre le serveur local depuis un lanceur ou la ligne de commande."""
+    log_paths = configure_logging(debug)
+    server = ConnectorServer(("127.0.0.1", port))
+    LOGGER.info("Portfolio Studio connecté : http://127.0.0.1:%s/", port)
+    LOGGER.info("Journaux : %s", ", ".join(str(path) for path in log_paths.values()))
+    LOGGER.info("Mode debug : %s", "activé" if debug else "désactivé")
+    LOGGER.info("Les clés restent uniquement en mémoire. Ctrl+C pour arrêter et les effacer.")
+    if open_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(f"http://127.0.0.1:{port}/#data")).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.clear_credentials()
+        server.server_close()
 
 
 def main() -> None:
@@ -780,21 +849,7 @@ def main() -> None:
     parser.add_argument("--no-open", action="store_true", help="Ne pas ouvrir le navigateur automatiquement")
     parser.add_argument("--debug", action="store_true", help="Activer les diagnostics détaillés anonymisés")
     args = parser.parse_args()
-    log_paths = configure_logging(args.debug)
-    server = ConnectorServer(("127.0.0.1", args.port))
-    LOGGER.info("Portfolio Studio connecté : http://127.0.0.1:%s/", args.port)
-    LOGGER.info("Journaux : %s", ", ".join(str(path) for path in log_paths.values()))
-    LOGGER.info("Mode debug : %s", "activé" if args.debug else "désactivé")
-    LOGGER.info("Les clés restent uniquement en mémoire. Ctrl+C pour arrêter et les effacer.")
-    if not args.no_open:
-        threading.Timer(0.5, lambda: webbrowser.open(f"http://127.0.0.1:{args.port}/#data")).start()
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.clear_credentials()
-        server.server_close()
+    run_server(port=args.port, open_browser=not args.no_open, debug=args.debug)
 
 
 if __name__ == "__main__":

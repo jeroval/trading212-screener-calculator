@@ -8,14 +8,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from scripts.trading212_connector import (
+from server.ecs_logging import ALL_LOGGERS, ECS_VERSION, log_frontend_event
+from server.trading212_connector import (
     ConnectorServer,
     RATE_LIMIT_STATE,
     Trading212Error,
+    configure_logging,
     fetch_snapshot,
     fetch_recent_activity,
     history_worker,
-    log_frontend_event,
     report_payload,
     report_ranges,
     save_daily_snapshot,
@@ -23,6 +24,49 @@ from scripts.trading212_connector import (
     rate_limit_snapshot,
     record_rate_limit,
 )
+
+
+class StructuredLoggingTests(unittest.TestCase):
+    def test_access_log_is_ecs_json_and_contains_no_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("server.trading212_connector.LOG_DIR", root):
+                paths = configure_logging(debug=False)
+                server = ConnectorServer(("127.0.0.1", 0))
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=3)
+                    connection.request("GET", "/api/trading212/status", headers={"User-Agent": "integration-test"})
+                    response = connection.getresponse()
+                    response.read()
+                    connection.close()
+                    self.assertEqual(response.status, 200)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=2)
+
+                handlers = {handler for logger in ALL_LOGGERS for handler in logger.handlers}
+                try:
+                    for handler in handlers:
+                        handler.flush()
+                    document = json.loads(paths["access"].read_text(encoding="utf-8").splitlines()[-1])
+                    self.assertEqual(document["ecs"]["version"], ECS_VERSION)
+                    self.assertEqual(document["service"]["name"], "portfolio-studio")
+                    self.assertEqual(document["event"]["dataset"], "portfolio-studio.access")
+                    self.assertGreaterEqual(document["event"]["duration"], 0)
+                    self.assertEqual(document["http"]["request"]["method"], "GET")
+                    self.assertEqual(document["http"]["response"]["status_code"], 200)
+                    self.assertEqual(document["url"]["path"], "/api/trading212/status")
+                    self.assertEqual(document["user_agent"]["original"], "integration-test")
+                    self.assertNotIn("api_key", json.dumps(document))
+                    self.assertNotIn("secret", json.dumps(document))
+                finally:
+                    for logger in ALL_LOGGERS:
+                        logger.handlers.clear()
+                    for handler in handlers:
+                        handler.close()
 
 
 class ConnectorSecurityTests(unittest.TestCase):
@@ -87,13 +131,33 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertGreaterEqual(payload["version"], 2)
 
     def test_static_files_disable_stale_browser_cache(self):
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
-        connection.request("GET", "/views/summary.html")
-        response = connection.getresponse()
-        response.read()
-        connection.close()
-        self.assertEqual(response.status, 200)
-        self.assertEqual(response.getheader("Cache-Control"), "no-cache")
+        paths = (
+            "/index.html",
+            "/assets/css/base.css",
+            "/assets/css/features.css",
+            "/assets/css/data-imports.css",
+            "/assets/css/shell.css",
+            "/assets/css/responsive.css",
+            "/assets/css/card.css",
+            "/assets/js/shell.js",
+            "/assets/js/app/core.js",
+            "/assets/js/app/account-core.js",
+            "/assets/js/app/trading212-api.js",
+            "/assets/js/app/bootstrap.js",
+            "/assets/js/generated/views-bundle.js",
+            "/assets/js/translations/en-gb.js",
+            "/assets/js/i18n.js",
+            "/src/views/overview/summary.html",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+                connection.request("GET", path)
+                response = connection.getresponse()
+                response.read()
+                connection.close()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.getheader("Cache-Control"), "no-cache")
 
     def test_history_requires_an_authenticated_session(self):
         body = json.dumps({"from": "2025-01-01", "to": "2025-12-31"})
@@ -101,7 +165,7 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertIn("session", payload["error"])
 
-    @patch("scripts.trading212_connector.fetch_recent_activity")
+    @patch("server.trading212_connector.fetch_recent_activity")
     def test_recent_activity_endpoint_requires_session_and_then_uses_cache(self, fetch_recent_activity):
         status, _ = self.request("GET", "/api/trading212/activity")
         self.assertEqual(status, 401)
@@ -120,7 +184,7 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertTrue(second["cached"])
         fetch_recent_activity.assert_called_once()
 
-    @patch("scripts.trading212_connector.fetch_snapshot")
+    @patch("server.trading212_connector.fetch_snapshot")
     def test_credentials_stay_in_memory_and_disconnect_clears_them(self, fetch_snapshot):
         fetch_snapshot.return_value = {
             "connected": True,
@@ -154,8 +218,8 @@ class HistoricalReportTests(unittest.TestCase):
         self.assertEqual(payload["timeTo"], "2025-12-31T23:59:59Z")
         self.assertTrue(all(payload["dataIncluded"].values()))
 
-    @patch("scripts.trading212_connector.download_report")
-    @patch("scripts.trading212_connector.upstream_json")
+    @patch("server.trading212_connector.download_report")
+    @patch("server.trading212_connector.upstream_json")
     def test_worker_downloads_finished_report(self, upstream_json, download_report):
         upstream_json.side_effect = [
             {"reportId": 42},
@@ -194,7 +258,7 @@ class MaintainedApiReportTests(unittest.TestCase):
         self.assertNotIn("authorization", quota)
         self.assertNotIn("MUST_NOT_BE_STORED", json.dumps(quota))
 
-    @patch("scripts.trading212_connector.upstream_json")
+    @patch("server.trading212_connector.upstream_json")
     def test_recent_activity_uses_exactly_three_read_only_requests(self, upstream_json):
         upstream_json.side_effect = [
             {"items": [{"id": 1}], "nextPagePath": "/next/orders"},
@@ -214,8 +278,8 @@ class MaintainedApiReportTests(unittest.TestCase):
         self.assertTrue(payload["orders"]["hasMore"])
         self.assertEqual(payload["dividends"]["count"], 1)
 
-    @patch("scripts.trading212_connector.reference_data")
-    @patch("scripts.trading212_connector.upstream_json")
+    @patch("server.trading212_connector.reference_data")
+    @patch("server.trading212_connector.upstream_json")
     def test_snapshot_keeps_core_data_when_pending_orders_are_forbidden(self, upstream_json, reference_data):
         def response(path, *_args, **_kwargs):
             if path == "/equity/account/summary":
@@ -227,14 +291,14 @@ class MaintainedApiReportTests(unittest.TestCase):
             raise AssertionError(path)
         upstream_json.side_effect = response
         reference_data.return_value = {"instruments": [], "exchanges": []}
-        with patch("scripts.trading212_connector.save_daily_snapshot"):
+        with patch("server.trading212_connector.save_daily_snapshot"):
             snapshot = fetch_snapshot(("KEY", "SECRET"), "demo")
         self.assertTrue(snapshot["connected"])
         self.assertEqual(snapshot["pendingOrders"], [])
         self.assertEqual(len(snapshot["warnings"]), 1)
         self.assertIn("Permission insuffisante", snapshot["warnings"][0])
 
-    @patch("scripts.trading212_connector.upstream_json")
+    @patch("server.trading212_connector.upstream_json")
     def test_recent_activity_preserves_other_categories_after_one_failure(self, upstream_json):
         upstream_json.side_effect = [
             Trading212Error(403, "Permission history absente"),
@@ -259,10 +323,11 @@ class DiagnosticLogTests(unittest.TestCase):
                 "apiKey": "MUST_NOT_BE_LOGGED",
                 "rows": [{"Total": "123"}],
             }, "request-test")
-        output = "\n".join(captured.output)
-        self.assertIn("safe_event", output)
-        self.assertNotIn("MUST_NOT_BE_LOGGED", output)
-        self.assertNotIn("Total", output)
+        record = captured.records[0]
+        serialized = json.dumps(record.ecs_fields)
+        self.assertEqual(record.ecs_fields["event"]["action"], "safe_event")
+        self.assertNotIn("MUST_NOT_BE_LOGGED", serialized)
+        self.assertNotIn("Total", serialized)
 
     def test_dashboard_diagnostics_use_the_dedicated_logger(self):
         with self.assertLogs("portfolio_studio.dashboard", level="WARNING") as captured:
@@ -272,9 +337,9 @@ class DiagnosticLogTests(unittest.TestCase):
                 "message": "Courbe partielle",
                 "source": "summary.capital",
             }, "request-dashboard")
-        output = "\n".join(captured.output)
-        self.assertIn("chart_partial_data", output)
-        self.assertIn("summary.capital", output)
+        record = captured.records[0]
+        self.assertEqual(record.ecs_fields["event"]["action"], "chart_partial_data")
+        self.assertEqual(record.ecs_fields["custom"]["frontend"]["source"], "summary.capital")
 
 
 class LocalSnapshotTests(unittest.TestCase):
@@ -295,7 +360,7 @@ class LocalSnapshotTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch("scripts.trading212_connector.LOCAL_DATA_DIR", root), patch("scripts.trading212_connector.SNAPSHOT_FILE", root / "portfolio-snapshots.json"):
+            with patch("server.trading212_connector.LOCAL_DATA_DIR", root), patch("server.trading212_connector.SNAPSHOT_FILE", root / "portfolio-snapshots.json"):
                 save_daily_snapshot(snapshot)
                 snapshot["syncedAt"] = "2026-09-20T18:00:00+00:00"
                 snapshot["account"]["totalValue"] = 1250

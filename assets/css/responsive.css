@@ -1,0 +1,302 @@
+/* Android tablets and portrait smartphones ------------------------------ */
+@media(max-width:850px) {
+    .sidebar {
+        top: 0;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        scroll-snap-type: x proximity
+    }
+
+    .sidebar::-webkit-scrollbar {
+        display: none
+    }
+
+    .tool-nav .tab {
+        min-height: 44px;
+        scroll-snap-align: center
+    }
+
+    .view,
+    .cards,
+    .activity-cards,
+    .realized-cards,
+    .grid,
+    .projection-layout,
+    .panel,
+    .panel>*,
+    .workspace-header,
+    .toolbar {
+        min-width: 0;
+        max-width: 100%
+    }
+
+    .cards article,
+    .activity-cards article,
+    .realized-cards article {
+        min-width: 0;
+        overflow-wrap: anywhere
+    }
+
+    .scroll {
+        max-width: 100%;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch
+    }
+
+    .mobile-long-table {
+        max-height: 68vh;
+        border: 1px solid var(--line);
+        border-radius: 9px
+    }
+
+    .mobile-long-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: var(--card2)
+    }
+}
+
+@media(max-width:620px) {
+    main.workspace {
+        padding-right: max(12px, env(safe-area-inset-right));
+        padding-bottom: max(45px, env(safe-area-inset-bottom));
+        padding-left: max(12px, env(safe-area-inset-left))
+    }
+
+    .workspace-header {
+        gap: 12px
+    }
+
+    .workspace-header h1 {
+        font-size: clamp(21px, 7vw, 26px);
+        line-height: 1.08
+    }
+
+    .actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        gap: 7px
+    }
+
+    .actions button,
+    .actions .import,
+    .actions .language-picker {
+        min-width: 0;
+        min-height: 44px;
+        display: grid;
+        place-items: center;
+        padding: 8px;
+        text-align: center;
+        line-height: 1.1
+    }
+
+    .language-picker select {
+        width: 100%;
+        min-width: 0
+    }
+
+    #periods {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        width: 100%
+    }
+
+    #periods button {
+        min-width: 0;
+        min-height: 42px;
+        padding-inline: 4px
+    }
+
+    .zoom {
+        width: 100%;
+        min-height: 44px
+    }
+
+    .chart-controls {
+        justify-content: flex-start;
+        width: 100%
+    }
+
+    .range-label {
+        flex-basis: 100%
+    }
+
+    .drag-hint {
+        display: none
+    }
+
+    .zoom input {
+        width: auto;
+        min-width: 80px;
+        flex: 1
+    }
+
+    .zoom button {
+        min-width: 44px;
+        min-height: 44px
+    }
+
+    .panel {
+        padding: 14px
+    }
+
+    .cards strong,
+    .activity-cards strong,
+    .realized-cards strong {
+        font-size: clamp(18px, 5.8vw, 22px)
+    }
+
+    svg {
+        height: 250px
+    }
+
+    svg.large {
+        height: 300px
+    }
+
+    select,
+    input {
+        max-width: 100%;
+        font-size: 16px
+    }
+
+    .filters input,
+    .filters select,
+    .tax-config label,
+    .tax-config select,
+    .tax-config input {
+        width: 100%
+    }
+
+    .allocation {
+        flex-wrap: wrap;
+        justify-content: center
+    }
+
+    #alloc {
+        min-width: 0;
+        width: min(100%, 280px)
+    }
+
+    .projection-settings .head {
+        align-items: stretch
+    }
+
+    .projection-settings #projectionReset {
+        min-height: 44px
+    }
+}
+
+@media(max-width:480px) {
+    .actions {
+        grid-template-columns: 1fr 1fr
+    }
+
+    #openWindow {
+        display: none
+    }
+
+    .api-form {
+        grid-template-columns: 1fr
+    }
+
+    .api-form label:nth-child(2),
+    .api-form label:nth-child(3) {
+        grid-column: auto
+    }
+
+    .api-history-controls {
+        grid-template-columns: 1fr
+    }
+
+    .api-history-controls button {
+        grid-column: auto
+    }
+
+    .coverage-facts,
+    .coverage-controls,
+    .reconciliation-cards,
+    .reconciliation-layout {
+        grid-template-columns: 1fr
+    }
+
+    .coverage-controls .check-label,
+    .reconciliation-layout aside {
+        grid-column: auto
+    }
+
+    .coverage-timeline {
+        grid-template-columns: minmax(70px, .7fr) minmax(115px, 1.5fr) auto
+    }
+
+    .coverage-now {
+        padding-inline: 7px
+    }
+
+    .head {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .head select,
+    .head .switch {
+        width: 100%
+    }
+
+    .head .switch button {
+        flex: 1;
+        min-height: 40px
+    }
+
+    .scenario-inputs {
+        grid-template-columns: 1fr
+    }
+
+    .taxbar .switch {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        width: 100%
+    }
+
+    .taxbar .switch button {
+        min-height: 42px
+    }
+
+    .projection-legend {
+        flex-direction: row;
+        flex-wrap: wrap
+    }
+}
+
+@media(max-width:340px) {
+    .cards,
+    .activity-cards,
+    .realized-cards,
+    .projection-cards,
+    .import-cards {
+        grid-template-columns: 1fr
+    }
+
+    .cards article,
+    .activity-cards article,
+    .realized-cards article {
+        min-height: 92px
+    }
+
+    .allocation {
+        flex-direction: column
+    }
+}
+
+@media print {
+    .sidebar,
+    #openWindow {
+        display: none
+    }
+
+    .app-layout {
+        display: block
+    }
+}

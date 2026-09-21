@@ -6,17 +6,17 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-VIEWS = ROOT / "views"
-OUTPUT = ROOT / "views.bundle.js"
+VIEWS = ROOT / "src" / "views"
+OUTPUT = ROOT / "assets" / "js" / "generated" / "views-bundle.js"
 
 
 def main() -> None:
     pages = {
         path.stem: path.read_text(encoding="utf-8")
-        for path in sorted(VIEWS.glob("*.html"))
+        for path in sorted(VIEWS.rglob("*.html"))
     }
     content = (
-        "// Fichier généré par scripts/build-views.py. Ne pas modifier manuellement.\n"
+        "// Fichier généré par tools/build_views.py. Ne pas modifier manuellement.\n"
         "window.PORTFOLIO_VIEWS = "
         + json.dumps(pages, ensure_ascii=False, separators=(",", ":"))
         + ";\n"

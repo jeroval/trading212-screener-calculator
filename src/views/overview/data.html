@@ -39,8 +39,14 @@
   </article>
 
   <article class="panel quality-panel">
-    <div class="head"><div><h2>Qualité des données</h2><p>Contrôles automatiques après fusion et dédoublonnage</p></div><span class="quality-status info" id="qualitySummary">En attente de données</span></div>
-    <div class="quality-grid" id="qualityChecks"><div class="empty">Importez un ou plusieurs CSV pour lancer les contrôles.</div></div>
+    <div class="head"><div><h2>Qualité des données</h2><p>Contrôles automatiques après fusion et dédoublonnage</p></div><span class="quality-status info" id="qualitySummary" role="status" aria-live="polite">ℹ En attente de données</span></div>
+    <div class="quality-legend" aria-label="Légende des contrôles">
+      <span><b class="ok" aria-hidden="true">✔</b> Conforme</span>
+      <span><b class="warn" aria-hidden="true">⚠</b> À vérifier</span>
+      <span><b class="error" aria-hidden="true">✖</b> Bloquant</span>
+      <span><b class="info" aria-hidden="true">ℹ</b> Information</span>
+    </div>
+    <div class="quality-grid" id="qualityChecks" role="list"><div class="empty">Importez un ou plusieurs CSV pour lancer les contrôles.</div></div>
     <aside>Les dates fiscales sont classées selon la colonne « Time (UTC) ». Une période importée courte n’est jamais assimilée automatiquement à l’historique complet du compte. Vérifiez manuellement les opérations proches du changement d’année et les prix de revient signalés.</aside>
   </article>
 
