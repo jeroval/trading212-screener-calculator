@@ -10,11 +10,22 @@
   if (!EN) throw new Error('Le catalogue de traduction en-GB est introuvable.');
 
   const REVERSE = Object.fromEntries(Object.entries(EN).map(([fr, en]) => [en, fr]));
+  const FRAGMENTS = Object.entries(EN)
+    .filter(([fr, en]) => fr !== en && fr.length >= 4 && en.length >= 4)
+    .sort((left, right) => right[0].length - left[0].length);
+  const REVERSE_FRAGMENTS = FRAGMENTS.map(([fr, en]) => [en, fr])
+    .sort((left, right) => right[0].length - left[0].length);
   const RULES = [
     [/^(\d+) opération\(s\)$/u, '$1 operation(s)', /^(\d+) operation\(s\)$/u, '$1 opération(s)'],
+    [/^(\d+) opérations$/u, '$1 transactions', /^(\d+) transactions$/u, '$1 opérations'],
     [/^(\d+) position\(s\) ouverte\(s\)$/u, '$1 open position(s)', /^(\d+) open position\(s\)$/u, '$1 position(s) ouverte(s)'],
+    [/^(\d+) position\(s\)$/u, '$1 holding(s)', /^(\d+) holding\(s\)$/u, '$1 position(s)'],
     [/^(\d+) fichier\(s\)$/u, '$1 file(s)', /^(\d+) file\(s\)$/u, '$1 fichier(s)'],
     [/^(\d+) mois$/u, '$1 months', /^(\d+) months$/u, '$1 mois'],
+    [/^(\d+) ans$/u, '$1 years', /^(\d+) years$/u, '$1 ans'],
+    [/^([\d\s.,]+) j \(~([\d\s.,]+) mois\)$/u, '$1 days (~$2 months)', /^([\d\s.,]+) days \(~([\d\s.,]+) months\)$/u, '$1 j (~$2 mois)'],
+    [/^(.+\d) au (\d.+)$/u, '$1 to $2', /^(.+\d) to (\d.+)$/u, '$1 au $2'],
+    [/^(\d+) opérations · (\d+) mois · (\d+) instruments$/u, '$1 transactions · $2 months · $3 instruments', /^(\d+) transactions · (\d+) months · (\d+) instruments$/u, '$1 opérations · $2 mois · $3 instruments'],
     [/^⚠ (\d+) point\(s\) à vérifier$/u, '⚠ $1 item(s) to check', /^⚠ (\d+) item\(s\) to check$/u, '⚠ $1 point(s) à vérifier'],
     [/^Déclaration (\d{4}) [·—] revenus (\d{4})$/u, 'Tax return $1 · income $2', /^Tax return (\d{4}) [·—] income (\d{4})$/u, 'Déclaration $1 · revenus $2'],
     [/^Actualisé le (.+)$/u, 'Updated on $1', /^Updated on (.+)$/u, 'Actualisé le $1'],
@@ -43,6 +54,12 @@
         return `${leading}${source.replace(pattern, requestedLocale === 'en-GB' ? enReplacement : frReplacement)}${trailing}`;
       }
     }
+    const fragments = requestedLocale === 'en-GB' ? FRAGMENTS : REVERSE_FRAGMENTS;
+    let translatedSource = source;
+    fragments.forEach(([from, to]) => {
+      if (translatedSource.includes(from)) translatedSource = translatedSource.split(from).join(to);
+    });
+    if (translatedSource !== source) return `${leading}${translatedSource}${trailing}`;
     return value;
   }
 

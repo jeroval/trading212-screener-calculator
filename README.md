@@ -104,7 +104,7 @@ L’API fournit les positions, cours et résultats latents actuels. Le bouton **
 
 Les données API et les fichiers CSV locaux sont conservés dans deux jeux strictement séparés. Une connexion ou une actualisation API active le jeu API ; un import de fichier active le jeu CSV. Lorsque les deux existent, le sélecteur **Source active** permet de basculer toutes les vues et tous les calculs. Aucune opération API n’est fusionnée silencieusement avec une opération CSV.
 
-La page **Rapport API** complète cette synchronisation avec des fonctions strictement en lecture seule :
+La page **Diagnostic API**, rangée dans **Données & configuration**, complète cette synchronisation avec des fonctions strictement en lecture seule :
 
 - ventilation des liquidités disponibles, réservées et affectées aux paniers ;
 - gains réalisés et latents tels que déclarés par Trading 212 ;
@@ -169,7 +169,9 @@ La description des responsabilités, de l’ordre de chargement et des conventio
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
 
-La page **Profil investisseur** (`#profile`) synthétise le comportement réellement observé : performance simple et rendement annualisé pondéré par les flux, fréquence d’activité, durée de détention FIFO, régularité des ventes, concentration et allocation par classe d’actifs. L’évaluation du risque indique séparément les dimensions disponibles et manquantes ; elle ne transforme pas les seules transactions en profil réglementaire ou en recommandation d’investissement.
+La page **Performance** (`#performance`) regroupe le rendement annualisé pondéré par les flux (XIRR) et les résultats réalisés issus de l’historique importé.
+
+La page **Profil investisseur** (`#profile`) synthétise le comportement réellement observé : performance simple, fréquence d’activité, durée de détention FIFO, régularité des ventes, concentration et allocation par classe d’actifs. L’évaluation du profil indique séparément les dimensions disponibles et manquantes ; elle ne transforme pas les seules transactions en profil réglementaire ou en recommandation d’investissement.
 
 La page **Carte Trading 212** (`#card`) sépare les paiements `Card debit`, le cashback et les frais de carte. Elle calcule les dépenses, le coût net, le panier moyen, la fréquence d’utilisation et le taux de cashback, puis présente une évolution mensuelle, les principaux commerçants et les dernières opérations. Les catégories sont estimées localement à partir de `Name` et `Notes` ; elles restent explicitement signalées comme telles lorsque Trading 212 ne fournit pas une catégorie officielle.
 
@@ -189,11 +191,11 @@ L'application charge éventuellement `data/sample.csv` lorsqu'un exemple anonymi
 
 ### Importer plusieurs années
 
-Le sélecteur CSV accepte plusieurs fichiers simultanément. Vous pouvez également revenir plus tard dans **Données & imports** pour ajouter d'autres exports à la session courante.
+Le sélecteur CSV accepte plusieurs fichiers simultanément. Vous pouvez également revenir plus tard dans **Sources & imports** pour ajouter d'autres exports à la session courante.
 
 Les exports dont les périodes se chevauchent sont fusionnés. Le dédoublonnage utilise d'abord la colonne `ID` de Trading 212 puis, en son absence — notamment pour les dividendes — une empreinte des champs de l'opération. Le nombre d'occurrences identiques au sein d'un même fichier est préservé. Les fichiers sources ne sont jamais modifiés.
 
-La vue **Données & imports** contrôle aussi les valeurs invalides, les historiques de positions incomplets, les prix de revient impossibles à reconstituer et les montants en devise sans taux exploitable. Les splits et distributions ajustent les quantités sans créer artificiellement un gain ou une perte. Les paiements par carte sont traités comme des sorties de trésorerie ; les frais de carte, de dépôt et de conversion sont comptés dans les coûts explicites.
+La vue **Sources & imports** contrôle aussi les valeurs invalides, les historiques de positions incomplets, les prix de revient impossibles à reconstituer et les montants en devise sans taux exploitable. Les splits et distributions ajustent les quantités sans créer artificiellement un gain ou une perte. Les paiements par carte sont traités comme des sorties de trésorerie ; les frais de carte, de dépôt et de conversion sont comptés dans les coûts explicites.
 
 ### Audit reproductible des CSV
 

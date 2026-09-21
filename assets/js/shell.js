@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = '20260921-structure7';
+  const ASSET_VERSION = '20260921-structure16';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -16,26 +16,27 @@ const APPLICATION_SCRIPTS = [
 ];
 
 const VIEW_DEFINITIONS = [
-  { id: 'data', path: 'overview/data.html', title: 'Données et imports' },
-  { id: 'summary', path: 'overview/summary.html', title: 'Synthèse du portefeuille' },
-  { id: 'api-report', path: 'overview/api-report.html', title: 'Rapport API Trading 212' },
-  { id: 'performance', path: 'overview/performance.html', title: 'Analyse de performance' },
-  { id: 'profile', path: 'overview/profile.html', title: 'Profil investisseur' },
-  { id: 'positions', path: 'overview/positions.html', title: 'Screener des positions' },
-  { id: 'heatmap', path: 'overview/heatmap.html', title: 'Heatmap des performances' },
-  { id: 'activity', path: 'analytics/activity.html', title: 'Activité et flux' },
-  { id: 'card', path: 'analytics/card.html', title: 'Carte Trading 212' },
-  { id: 'costs', path: 'analytics/costs.html', title: 'Frais et taux de change' },
-  { id: 'dividends', path: 'analytics/dividends.html', title: 'Dividendes et revenus' },
+  { id: 'summary', path: 'dashboard/summary.html', title: 'Tableau de bord', usesPeriodControls: true },
+  { id: 'performance', path: 'dashboard/performance.html', title: 'Analyse de performance', usesPeriodControls: true },
+  { id: 'positions', path: 'dashboard/positions.html', title: 'Portefeuille', usesPeriodControls: true },
+  { id: 'activity', path: 'analytics/activity.html', title: 'Transactions et flux', usesPeriodControls: true },
+  { id: 'profile', path: 'dashboard/profile.html', title: 'Profil investisseur' },
+  { id: 'dividends', path: 'analytics/dividends.html', title: 'Dividendes et revenus', usesPeriodControls: true },
+  { id: 'costs', path: 'analytics/costs.html', title: 'Frais et taux de change', usesPeriodControls: true },
+  { id: 'card', path: 'analytics/card.html', title: 'Carte Trading 212', usesPeriodControls: true },
   { id: 'projections', path: 'planning/projections.html', title: 'Projections patrimoniales' },
   { id: 'rebalance', path: 'planning/rebalance.html', title: 'Calculatrice de rééquilibrage' },
-  { id: 'tax', path: 'planning/tax.html', title: 'Assistant de déclaration' }
+  { id: 'tax', path: 'planning/tax.html', title: 'Assistant de déclaration' },
+  { id: 'data', path: 'data/data.html', title: 'Sources et imports' },
+  { id: 'api-report', path: 'data/api-report.html', title: 'Diagnostic API Trading 212' }
 ];
 const VIEW_BY_ID = new Map(VIEW_DEFINITIONS.map(view => [view.id, view]));
+const LEGACY_VIEW_ALIASES = new Map([['heatmap', 'positions']]);
 
 function selectedViewId() {
   const route = location.hash.replace('#', '');
-  return VIEW_BY_ID.has(route) ? route : 'summary';
+  const resolvedRoute = LEGACY_VIEW_ALIASES.get(route) || route;
+  return VIEW_BY_ID.has(resolvedRoute) ? resolvedRoute : 'summary';
 }
 
 function activateView(viewId, updateHistory = true) {
@@ -45,6 +46,7 @@ function activateView(viewId, updateHistory = true) {
   document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === view.id));
   document.querySelector('#pageTitle').textContent = localizedTitle;
   document.title = `${localizedTitle} · Portfolio Studio`;
+  document.querySelector('.toolbar').hidden = !view.usesPeriodControls;
   if (matchMedia('(max-width: 850px)').matches) {
     const sidebar = document.querySelector('.sidebar');
     const activeButton = document.querySelector(`.tab[data-view="${view.id}"]`);

@@ -38,6 +38,34 @@
     </section>
   </article>
 
+  <article class="panel coverage-panel" id="coveragePanel">
+    <div class="head">
+      <div><h2>Couverture et fiabilité</h2><p>La période affichée ne remplace jamais l’historique réellement disponible</p></div>
+      <span class="quality-status info" id="coverageStatus">Aucune donnée</span>
+    </div>
+    <div class="coverage-timeline" id="coverageTimeline" aria-label="Couverture temporelle">
+      <div class="coverage-unknown">Historique inconnu</div><div class="coverage-known">Données importées</div><div class="coverage-now">Aujourd’hui</div>
+    </div>
+    <div class="coverage-facts">
+      <div><small>Première opération connue</small><strong id="coverageFirst">—</strong></div>
+      <div><small>Dernière opération connue</small><strong id="coverageLast">—</strong></div>
+      <div><small>Premier instantané local</small><strong id="coverageSnapshot">—</strong></div>
+      <div><small>Mode de calcul</small><strong id="coverageMode">Activité uniquement</strong></div>
+    </div>
+    <p class="coverage-message" id="coverageMessage">Importez un historique pour évaluer sa couverture.</p>
+    <details class="coverage-settings">
+      <summary>Définir la fiabilité ou une valeur initiale</summary>
+      <div class="coverage-controls">
+        <label class="check-label"><input id="historyComplete" type="checkbox"> Je confirme que les données commencent à l’ouverture du compte</label>
+        <label>Date initiale<input id="openingDate" type="date"></label>
+        <label>Valeur du compte à cette date<input id="openingValue" type="number" min="0" step="0.01" placeholder="Ex. 12500"></label>
+        <button id="applyOpeningBalance" type="button">Utiliser ce point de départ</button>
+        <button id="clearOpeningBalance" type="button" hidden>Effacer</button>
+      </div>
+      <small>La confirmation et la valeur initiale restent dans cette session du navigateur. Une valeur de départ permet une performance de période, mais ne reconstitue pas les années antérieures.</small>
+    </details>
+  </article>
+
   <article class="panel quality-panel">
     <div class="head"><div><h2>Qualité des données</h2><p>Contrôles automatiques après fusion et dédoublonnage</p></div><span class="quality-status info" id="qualitySummary" role="status" aria-live="polite">ℹ En attente de données</span></div>
     <div class="quality-legend" aria-label="Légende des contrôles">

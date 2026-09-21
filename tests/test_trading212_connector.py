@@ -147,7 +147,7 @@ class ConnectorSecurityTests(unittest.TestCase):
             "/assets/js/generated/views-bundle.js",
             "/assets/js/translations/en-gb.js",
             "/assets/js/i18n.js",
-            "/src/views/overview/summary.html",
+            "/src/views/dashboard/summary.html",
         )
         for path in paths:
             with self.subTest(path=path):

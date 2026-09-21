@@ -187,7 +187,7 @@ function dividendsView() {
     select.innerHTML = opts.join('');
     if (ps.some(x => x.ticker === selected)) select.value = selected;
     let filter = select.value;
-    document.querySelector('#dividendRows').innerHTML = [...events].filter(x => filter === 'all' || x.ticker === filter).sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString('fr-FR')}</td><td><b>${e(x.ticker)}</b></td><td>${e(x.name)}</td><td>${money.format(x.gross)}</td><td>${money.format(x.tax)}</td><td>${money.format(x.net)}</td><td>${money.format(x.flat)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun dividende</td></tr>';
+    document.querySelector('#dividendRows').innerHTML = [...events].filter(x => filter === 'all' || x.ticker === filter).sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString(uiLocale())}</td><td><b>${e(x.ticker)}</b></td><td>${e(x.name)}</td><td>${money.format(x.gross)}</td><td>${money.format(x.tax)}</td><td>${money.format(x.net)}</td><td>${money.format(x.flat)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun dividende</td></tr>';
     seriesBars('#dividendChart', Object.values(months), 'value', '#35d39e')
 }
 
@@ -304,6 +304,6 @@ function taxView() {
         ['Anomalies', d.excluded ? `${d.excluded} opération(s) sont exclues : je ne valide pas les montants avant correction.` : 'Aucune opération non convertible n’est exclue pour cette année.']
     ];
     document.querySelector('#taxChecklist').innerHTML = checks.map(x => `<div class="check"><b>□ ${x[0]}</b><span>${x[1]}</span></div>`).join('');
-    document.querySelector('#taxSales').innerHTML = [...d.sales].sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString('fr-FR')}</td><td><b>${e(x.ticker)}</b></td><td>${money.format(x.proceeds)}</td><td>${money.format(x.cost)}</td><td class="positive">${x.result>0?money.format(x.result):'—'}</td><td class="negative">${x.result<0?money.format(Math.abs(x.result)):'—'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aucune cession détectée pour cette année.</td></tr>';
+    document.querySelector('#taxSales').innerHTML = [...d.sales].sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString(uiLocale())}</td><td><b>${e(x.ticker)}</b></td><td>${money.format(x.proceeds)}</td><td>${money.format(x.cost)}</td><td class="positive">${x.result>0?money.format(x.result):'—'}</td><td class="negative">${x.result<0?money.format(Math.abs(x.result)):'—'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aucune cession détectée pour cette année.</td></tr>';
     S.taxDetail = d
 }

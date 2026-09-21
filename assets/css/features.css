@@ -746,3 +746,13 @@ nav {
         color: #b22036 !important
     }
 }
+.portfolio-heatmap-panel {
+    margin-top: 14px
+}
+
+.portfolio-heatmap-panel .panel-note {
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5
+}

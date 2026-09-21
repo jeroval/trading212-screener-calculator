@@ -25,9 +25,9 @@ async function connectorRequest(path, options = {}) {
 
 function apiCurrency(value, currency = 'EUR') {
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(n(value))
+        return new Intl.NumberFormat(uiLocale(), { style: 'currency', currency }).format(n(value))
     } catch (_) {
-        return `${n(value).toLocaleString('fr-FR')} ${currency}`
+        return `${n(value).toLocaleString(uiLocale())} ${currency}`
     }
 }
 
@@ -103,6 +103,22 @@ function observedComponents(rows, from = '', baseCurrency = S.baseCurrency) {
     }, { realized: 0, income: 0, costs: 0, unavailable: 0 })
 }
 
+function historicalRealizedLosses(rows, baseCurrency = S.baseCurrency) {
+    return rows.reduce((summary, row) => {
+        if (row.Action !== 'Market sell') return summary;
+        const result = baseAmount(row, 'Result', baseCurrency);
+        if (result === null) {
+            summary.unavailable++;
+            return summary
+        }
+        if (result < 0) {
+            summary.total += result;
+            summary.count++
+        }
+        return summary
+    }, { total: 0, count: 0, unavailable: 0 })
+}
+
 function accountTotalValue() {
     const account = S.live?.account || {}, investments = account.investments || {}, cash = account.cash || {};
     const explicit = account.totalValue === null || account.totalValue === undefined ? NaN : Number(account.totalValue);
@@ -131,7 +147,7 @@ function coverageDiagnostics() {
 function formatDay(value) {
     if (!value) return '—';
     const parsed = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
-    return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString('fr-FR')
+    return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(uiLocale())
 }
 
 function sourceProfile() {
@@ -157,7 +173,7 @@ function activateDataSource(source, renderDataset = true) {
     S.openingBalance = S.coverageSettings[source].openingBalance;
     document.body.classList.toggle('source-without-history', source === 'api' && !S.data.length);
     if (source === 'api' && !S.data.length) {
-        const historicalViews = new Set(['performance', 'activity', 'card', 'costs', 'dividends', 'tax', 'heatmap', 'positions']),
+        const historicalViews = new Set(['performance', 'activity', 'card', 'costs', 'dividends', 'tax', 'positions']),
             currentView = document.querySelector('.view.active')?.id;
         if (historicalViews.has(currentView) && typeof activateView === 'function') activateView('summary')
     }
@@ -229,8 +245,10 @@ function renderCoverage() {
 }
 
 function reconciliationRows(values, currency) {
-    const max = Math.max(1, ...values.map(item => Math.abs(item.value)));
-    return values.map(item => `<div class="bridge-row"><span>${e(item.label)}</span><div class="bridge-track"><div class="bridge-fill" style="width:${Math.max(1, Math.abs(item.value) / max * 100)}%;background:${item.color}"></div></div><strong class="${item.value < 0 ? 'negative' : item.value > 0 ? 'positive' : ''}">${apiCurrency(item.value, currency)}</strong></div>`).join('')
+    return values.map(item => {
+        const direction = item.value < 0 ? 'negative' : item.value > 0 ? 'positive' : '';
+        return `<tr${item.secondary ? ' class="secondary"' : ''}><th scope="row"><span class="metric-label">${e(item.label)}${item.help ? ` ${metricInfoButton(item.label, item.help)}` : ''}</span>${item.note ? `<small>${e(item.note)}</small>` : ''}</th><td class="${direction}">${apiCurrency(item.value, currency)}</td></tr>`
+    }).join('')
 }
 
 function renderAccountReconciliation() {
@@ -241,49 +259,31 @@ function renderAccountReconciliation() {
         return
     }
     panel.hidden = false;
-    const coverage = coverageDiagnostics(), account = S.live.account || {}, currency = account.currency || 'EUR',
-        currentValue = accountTotalValue(), from = coverage.mode === 'baseline' ? S.openingBalance.date : '',
-        flows = externalFlowSummary(S.data, from), components = observedComponents(S.data, from, currency),
-        currencyMatch = currency === S.baseCurrency,
-        hasFundingHistory = Boolean(S.data.length && flows.flows.length),
-        unrealized = n(account.investments?.unrealizedProfitLoss), flowComputable = hasFundingHistory && currencyMatch && !flows.unavailable,
-        coverageQualified = coverage.mode === 'complete' || coverage.mode === 'baseline',
-        opening = coverage.mode === 'baseline' ? n(S.openingBalance.value) : 0,
-        gain = flowComputable ? currentValue - opening - flows.net : null,
-        fundingBase = opening + flows.net,
-        simpleReturn = gain !== null && fundingBase > 0 ? gain / fundingBase : null;
-    const known = components.realized + components.income + components.costs + unrealized,
-        residual = coverage.mode === 'complete' && !components.unavailable && gain !== null ? gain - known : null;
+    const account = S.live.account || {}, currency = account.currency || 'EUR', rows = visibleHistoryRows(),
+        flows = externalFlowSummary(rows), components = observedComponents(rows, '', currency),
+        historicalLosses = historicalRealizedLosses(rows, currency),
+        documentedResult = components.realized + components.income + components.costs,
+        unavailable = flows.unavailable + components.unavailable;
     document.querySelector('#accountDeposits').textContent = apiCurrency(flows.deposits, currency);
     document.querySelector('#accountWithdrawals').textContent = apiCurrency(flows.withdrawals, currency);
     document.querySelector('#accountNetFunding').textContent = apiCurrency(flows.net, currency);
-    document.querySelector('#accountCurrentValue').textContent = apiCurrency(currentValue, currency);
-    document.querySelector('#accountGainLabel').textContent = coverageQualified ? 'Gain total du compte' : 'Gain sur flux observés';
-    document.querySelector('#accountTotalGain').textContent = gain === null ? 'Non calculable' : apiCurrency(gain, currency);
-    document.querySelector('#accountTotalGain').className = gain === null ? '' : gain >= 0 ? 'positive' : 'negative';
-    document.querySelector('#accountTotalGainPct').textContent = simpleReturn === null
-        ? !S.data.length ? 'Historique des dépôts et retraits requis'
-        : !flows.flows.length ? 'Aucun flux externe détecté'
-        : fundingBase <= 0 ? 'Apports nets positifs requis pour le pourcentage' : 'Conversion des flux indisponible'
-        : `${P.format(simpleReturn)} des apports nets${coverageQualified ? '' : ' observés'}`;
-    document.querySelector('#reconciliationPeriod').textContent = coverage.mode === 'baseline' ? `Du ${formatDay(from)} à aujourd’hui` : coverage.mode === 'complete' ? 'Depuis l’ouverture confirmée du compte' : 'Composantes visibles dans la période importée';
+    document.querySelector('#accountGainLabel').textContent = 'Résultat documenté';
+    document.querySelector('#accountTotalGain').textContent = apiCurrency(documentedResult, currency);
+    document.querySelector('#accountTotalGain').className = documentedResult >= 0 ? 'positive' : 'negative';
+    document.querySelector('#accountTotalGainPct').textContent = 'Ventes + revenus − frais';
+    document.querySelector('#reconciliationPeriod').textContent = `${visiblePeriodLabel()} · filtre appliqué à tous les montants ci-dessous`;
     document.querySelector('#reconciliationBridge').innerHTML = reconciliationRows([
-        { label: 'Résultat réalisé', value: components.realized, color: '#6ea2ff' },
-        { label: 'Dividendes et intérêts', value: components.income, color: '#35d39e' },
-        { label: 'Frais documentés', value: components.costs, color: '#ff7892' },
-        { label: 'Latent actuel API', value: unrealized, color: '#a88bff' },
-        ...(residual === null ? [] : [{ label: 'Écart non expliqué', value: residual, color: '#f5b955' }])
+        { label: 'Résultat réalisé', value: components.realized, help: 'Somme nette des gains et pertes provenant des ventes clôturées dans la période importée.' },
+        { label: 'Pertes réalisées sur la période', value: historicalLosses.total, secondary: true, note: `Déjà incluses dans le résultat réalisé · ${historicalLosses.count} vente(s) perdante(s)${historicalLosses.unavailable ? ` · ${historicalLosses.unavailable} résultat(s) indisponible(s)` : ''}` },
+        { label: 'Dividendes et intérêts', value: components.income },
+        { label: 'Frais documentés', value: components.costs }
     ], currency);
-    const reliable = residual !== null && Math.abs(residual) <= Math.max(1, currentValue * .001), status = document.querySelector('#reconciliationStatus');
-    status.textContent = !flowComputable ? 'Calcul bloqué' : !coverageQualified ? 'Calcul sur flux observés' : components.unavailable ? 'Conversion manquante' : coverage.mode === 'baseline' ? 'Période calculable' : reliable ? 'Rapprochement cohérent' : 'Écart à contrôler';
-    status.className = `quality-status ${!flowComputable || !coverageQualified || components.unavailable || coverage.mode === 'complete' && !reliable ? 'warn' : 'ok'}`;
-    document.querySelector('#reconciliationNotice').textContent = coverage.mode === 'complete'
-        ? reliable ? 'La valeur actuelle, les apports et les composantes connues se rapprochent dans la tolérance de 0,1 %.' : 'Un écart subsiste : contrôlez les devises, opérations inconnues, frais et éventuels mouvements absents.'
-        : !currencyMatch ? `Calcul bloqué : l’API utilise ${currency}, tandis que les flux importés sont en ${S.baseCurrency}.`
-        : flows.unavailable ? 'Calcul bloqué : au moins un apport externe ne peut pas être converti dans la devise du compte.'
-        : components.unavailable ? `${components.unavailable} composante(s) en devise étrangère sans taux fiable sont exclues. Le gain total reste calculable, mais pas son rapprochement détaillé.`
-        : coverage.mode === 'baseline' ? 'Le gain de période est calculable, mais le rapprochement par composante exige aussi le latent à la date initiale.'
-        : `Calcul provisoire sur la période importée : ${apiCurrency(currentValue, currency)} − ${apiCurrency(flows.net, currency)} d’apports nets = ${gain === null ? 'gain non calculable' : apiCurrency(gain, currency)}. Confirmez que l’historique commence à l’ouverture pour qualifier ce résultat de gain total.`
+    const status = document.querySelector('#reconciliationStatus');
+    status.textContent = !rows.length ? 'Aucune opération' : unavailable ? 'Données partielles' : 'Période appliquée';
+    status.className = `quality-status ${!rows.length || unavailable ? 'warn' : 'ok'}`;
+    document.querySelector('#reconciliationNotice').textContent = unavailable
+        ? `${unavailable} montant(s) sans conversion fiable sont exclus des totaux de la période.`
+        : 'Tous les montants de cette section utilisent la période sélectionnée. La situation actuelle affichée près du graphique reste une photographie du compte aujourd’hui.'
 }
 
 function setHistoryDateDefaults() {

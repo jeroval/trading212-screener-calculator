@@ -2,6 +2,14 @@
 
 function renderSummaryMetrics() {
     const a = S.a,
+        periodMonths = visible(),
+        periodComplete = periodMonths.length && periodMonths.every(month => !month.unknownAmounts && Number.isFinite(month.returnPct)),
+        periodResult = periodMonths.reduce((sum, month) => sum + month.pnl, 0),
+        periodRealized = periodMonths.reduce((sum, month) => sum + month.realized, 0),
+        periodIncome = periodMonths.reduce((sum, month) => sum + month.income, 0),
+        periodExcluded = periodMonths.reduce((sum, month) => sum + month.unknownAmounts, 0),
+        periodReturn = periodComplete ? periodMonths.reduce((factor, month) => factor * (1 + month.returnPct), 1) - 1 : null,
+        periodEnd = periodMonths.at(-1),
         account = S.activeSource === 'api' && S.live?.connected ? S.live.account || {} : {}, currency = account.currency || S.baseCurrency,
         apiTotal = finiteApiNumber(account.totalValue), apiRealized = finiteApiNumber(account.investments?.realizedProfitLoss);
     if (apiTotal !== null) {
@@ -12,13 +20,13 @@ function renderSummaryMetrics() {
         document.querySelector('#capitalMetricDetail').textContent = 'Positions + trésorerie · instantané actuel'
     } else {
         document.querySelector('#capitalMetricLabel').textContent = 'Capital reconstitué CSV';
-        document.querySelector('#capitalMetricDetail').textContent = !a ? 'Historique ou instantané API requis' : a.capital === null ? `${a.excludedAmounts} montant(s) sans conversion fiable` : 'Apports observés + résultats documentés';
-        if (!a || a.capital === null) document.querySelector('#capital').textContent = 'Non calculable';
-        else val('#capital', a.capital)
+        document.querySelector('#capitalMetricDetail').textContent = !a ? 'Historique ou instantané API requis' : periodEnd?.capital === null ? `${periodExcluded} montant(s) sans conversion fiable` : 'Valeur reconstituée en fin de période';
+        if (!a || !periodEnd || periodEnd.capital === null) document.querySelector('#capital').textContent = 'Non calculable';
+        else val('#capital', periodEnd.capital)
     }
     document.querySelector('#returnMetricLabel').textContent = 'Rendement réalisé estimé';
-    if (!a || a.ret === null) document.querySelector('#return').textContent = 'Non calculable';
-    else val('#return', a.ret, true);
+    if (!a || periodReturn === null) document.querySelector('#return').textContent = 'Non calculable';
+    else val('#return', periodReturn, true);
     if (apiRealized !== null) {
         document.querySelector('#realizedMetricLabel').textContent = 'Résultat réalisé API';
         document.querySelector('#realized').textContent = apiCurrency(apiRealized, currency);
@@ -26,18 +34,15 @@ function renderSummaryMetrics() {
         document.querySelector('#realized').classList.toggle('negative', apiRealized < 0);
         document.querySelector('#realizedMetricDetail').textContent = 'Valeur officielle actuelle Trading 212'
     } else {
-        document.querySelector('#realizedMetricLabel').textContent = a?.unknownRealized ? 'Résultat réalisé documenté' : 'Résultat réalisé';
-        if (a) val('#realized', a.realized);
+        document.querySelector('#realizedMetricLabel').textContent = periodExcluded ? 'Résultat réalisé documenté' : 'Résultat réalisé';
+        if (a) val('#realized', periodRealized);
         else document.querySelector('#realized').textContent = 'Non calculable';
-        document.querySelector('#realizedMetricDetail').textContent = a?.unknownRealized ? `${a.unknownRealized} vente(s) exclue(s), subtotal affiché` : a ? 'Ventes clôturées' : 'Historique des ventes requis'
+        document.querySelector('#realizedMetricDetail').textContent = periodExcluded ? `${periodExcluded} montant(s) exclu(s), sous-total affiché` : a ? 'Ventes clôturées sur la période' : 'Historique des ventes requis'
     }
-    if (a) val('#income', a.income);
+    if (a) val('#income', periodIncome);
     else document.querySelector('#income').textContent = 'Non calculable';
-    document.querySelector('#incomeMetricDetail').textContent = a?.unknownIncome ? `${a.unknownIncome} revenu(s) exclu(s), subtotal affiché` : a ? 'Dividendes et intérêts' : 'Historique des revenus requis';
-    if (!a || a.vol === null) document.querySelector('#volatility').textContent = 'Non calculable';
-    else val('#volatility', a.vol, true);
-    document.querySelector('#returnEur').textContent = !a ? 'Historique des opérations requis' : a.excludedAmounts ? `${money.format(a.pnl)} documentés · ${a.excludedAmounts} montant(s) exclu(s)` : money.format(a.pnl) + ' au total';
-    document.querySelector('#drawdown').textContent = !a ? 'Drawdown non calculable · historique de valorisation absent' : a.monetaryComplete ? 'Drawdown réalisé : ' + money.format(a.dd) : `Drawdown non calculable · ${a.excludedAmounts} montant(s) exclu(s)`
+    document.querySelector('#incomeMetricDetail').textContent = periodExcluded ? `${periodExcluded} montant(s) exclu(s), sous-total affiché` : a ? 'Dividendes et intérêts sur la période' : 'Historique des revenus requis';
+    document.querySelector('#returnEur').textContent = !a ? 'Historique des opérations requis' : periodExcluded ? `${money.format(periodResult)} documentés · ${periodExcluded} montant(s) exclu(s)` : `${money.format(periodResult)} sur la période`;
 }
 
 function render() {
@@ -48,9 +53,7 @@ function render() {
         document.querySelector('#summaryPeriod').textContent = visiblePeriodLabel();
         syncRangeControls();
         renderCapitalChartForAvailableSource();
-        bars('#monthChart', S.unit);
         allocation();
-        renderTopLines();
         renderLivePortfolio();
         renderCoverage();
         renderAccountReconciliation()
@@ -59,12 +62,15 @@ function render() {
         document.querySelector('#performancePeriod').textContent = visiblePeriodLabel();
         bars('#performanceChart', document.querySelector('#perfMetric').value);
         stats();
-        realizedInsights()
+        realizedInsights();
+        renderPerformanceXirr()
     });
     runPanelRender('profile', renderProfile);
     runPanelRender('card', renderCardDashboard);
-    runPanelRender('heatmap', heat);
-    runPanelRender('positions', positions);
+    runPanelRender('positions', () => {
+        positions();
+        heat()
+    });
     runPanelRender('activity', activity);
     runPanelRender('costs', costsView);
     runPanelRender('dividends', dividendsView);
@@ -106,7 +112,7 @@ function rebuildDataset(rows, name) {
     let flows = externalFlowSummary(rows);
     if (Number.isFinite(S.a.capital)) document.querySelector('#projectionInitial').value = Math.max(0, S.a.capital).toFixed(2);
     if (!flows.unavailable) document.querySelector('#projectionMonthly').value = Math.max(0, flows.deposits / Math.max(1, max)).toFixed(2);
-    document.querySelector('#subtitle').textContent = `${rows.length.toLocaleString('fr-FR')} opérations · ${max} mois · ${S.a.lines.length} instruments`;
+    document.querySelector('#subtitle').textContent = `${rows.length.toLocaleString(uiLocale())} opérations · ${max} mois · ${S.a.lines.length} instruments`;
     document.title = 'Portfolio Studio · ' + name;
     render()
 }
@@ -199,12 +205,6 @@ document.querySelector('#rangeBack').onclick = () => {
     if (S.a) render();
     else refreshCapitalView()
 };
-document.querySelectorAll('#summary .switch button').forEach(b => b.onclick = () => {
-    if (!S.a) return;
-    S.unit = b.dataset.unit;
-    document.querySelectorAll('#summary .switch button').forEach(x => x.classList.toggle('active', x === b));
-    bars('#monthChart', S.unit)
-});
 document.querySelectorAll('#taxMode button').forEach(b => b.onclick = () => {
     if (!S.a) return;
     S.taxMode = b.dataset.tax;
@@ -224,7 +224,6 @@ document.querySelector('#heatStatus').onchange = () => S.a && heat();
 document.querySelector('#heatMinCapital').oninput = () => S.a && heat();
 document.querySelector('#heatLimit').onchange = () => S.a && heat();
 document.querySelector('#flowMetric').onchange = () => S.a && activity();
-document.querySelector('#incomeFilter').onchange = () => S.a && activity();
 document.querySelectorAll('#projections input').forEach(input => input.oninput = projectionView);
 document.querySelector('#projectionReset').onclick = resetProjection;
 ['#rebalanceMode','#rebalanceUseCash'].forEach(selector => document.querySelector(selector).onchange = rebalanceView);
@@ -347,12 +346,26 @@ if (clearOpeningBalanceControl) clearOpeningBalanceControl.onclick = () => {
     renderProfile();
     maskPrivateValues()
 };
+initializeMetricInfo();
 projectionView();
 taxView();
 renderDataManager();
 renderProfile();
 refreshCapitalView();
 rebalanceView();
+document.addEventListener('portfolio:languagechange', () => {
+    if (S.a) render();
+    else {
+        renderDataManager();
+        renderApiConnection();
+        renderApiReport();
+        renderLivePortfolio();
+        refreshCapitalView();
+        renderProfile();
+        projectionView();
+        rebalanceView()
+    }
+});
 const privacyObserver = new MutationObserver(() => {
     if (S.privacy) maskPrivateValues()
 });

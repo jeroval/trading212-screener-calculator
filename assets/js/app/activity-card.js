@@ -45,7 +45,6 @@ function activity() {
             fees: 0
         }])),
         actions = {},
-        sources = {},
         curr = new Set,
         orders = 0,
         buys = 0,
@@ -95,28 +94,14 @@ function activity() {
         }
         if (/Dividend|Interest|cashback/i.test(a)) {
             if (total === null) return;
-            mo.income += total;
-            let type = /Dividend/i.test(a) ? 'dividend' : 'interest',
-                t = r.Ticker || (/cashback/i.test(a) ? 'Cashback' : 'Trésorerie'),
-                x = sources[t] ??= {
-                    ticker: t,
-                    name: r.Name || t,
-                    count: 0,
-                    total: 0,
-                    tax: 0,
-                    type
-                };
-            x.count++;
-            x.total += total;
-            x.tax += w;
-            sources[t] = x
+            mo.income += total
         }
     });
     let fees = fx + withholding + stamp + french + ancillary;
     document.querySelector('#turnover').textContent = money.format(volume);
     document.querySelector('#fees').textContent = money.format(fees);
     document.querySelector('#feeRate').textContent = volume ? `${(fees/volume*100).toFixed(3)} % du volume` : '—';
-    document.querySelector('#orders').textContent = orders.toLocaleString('fr-FR');
+    document.querySelector('#orders').textContent = orders.toLocaleString(uiLocale());
     document.querySelector('#buySellCount').textContent = `${buys} achats · ${sells} ventes`;
     document.querySelector('#currencies').textContent = curr.size;
     let grouped = {
@@ -135,19 +120,6 @@ function activity() {
     });
     let mx = Math.max(...Object.values(grouped), 1);
     document.querySelector('#actionsBreakdown').innerHTML = Object.entries(grouped).map(([k, v], i) => `<div class="alloc-row"><div class="alloc-name"><span>${k}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v/mx*100}%;background:${C[i%C.length]}"></div></div></div>`).join('');
-    let filter = document.querySelector('#incomeFilter').value,
-        src = Object.values(sources).filter(x => filter === 'all' || x.type === filter).sort((a, b) => b.total - a.total),
-        sum = src.reduce((s, x) => s + x.total, 0);
-    document.querySelector('#incomeRows').innerHTML = src.map(x => `<tr><td><b>${e(x.ticker)}</b></td><td>${e(x.name)}</td><td>${x.count}</td><td>${money.format(x.total)}</td><td>${money.format(x.tax)}</td><td>${sum?(x.total/sum*100).toFixed(1):0} %</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aucun revenu</td></tr>';
-    let costs = [
-            ['Conversion de devises', fx],
-            ['Retenues à la source', withholding],
-            ['Stamp duty', stamp],
-            ['Taxe française', french],
-            ['Autres coûts explicites', ancillary]
-        ],
-        cm = Math.max(...costs.map(x => x[1]), 1);
-    document.querySelector('#costBreakdown').innerHTML = costs.map(([k, v], i) => `<div class="alloc-row"><div class="alloc-name"><span>${k}</span><span>${money.format(v)}</span></div><div class="track"><div class="fill" style="width:${v/cm*100}%;background:${C[(i+3)%C.length]}"></div></div></div>`).join('');
     document.querySelector('#activityPeriod').textContent = visiblePeriodLabel();
     activityBars(Object.values(months), document.querySelector('#flowMetric').value)
 }
@@ -209,8 +181,8 @@ function renderCardDashboard() {
     document.querySelector('#cardNetCost').textContent = relevant.length ? money.format(spend + feeTotal - cashback) : '—';
     document.querySelector('#cardCashbackRate').textContent = spend ? P.format(cashback / spend) : '—';
     document.querySelector('#cardAverageSpend').textContent = knownPurchases.length ? money.format(spend / knownPurchases.length) : '—';
-    document.querySelector('#cardActiveDays').textContent = activeDays ? activeDays.toLocaleString('fr-FR') : '—';
-    document.querySelector('#cardFrequency').textContent = activeDays ? `${(purchases.length / activeDays).toLocaleString('fr-FR',{maximumFractionDigits:1})} paiement(s) par jour actif` : 'Aucune utilisation';
+    document.querySelector('#cardActiveDays').textContent = activeDays ? activeDays.toLocaleString(uiLocale()) : '—';
+    document.querySelector('#cardFrequency').textContent = activeDays ? `${(purchases.length / activeDays).toLocaleString(uiLocale(),{maximumFractionDigits:1})} paiement(s) par jour actif` : 'Aucune utilisation';
 
     const status = document.querySelector('#cardDataStatus'), message = document.querySelector('#cardDataMessage');
     if (!relevant.length) {

@@ -124,15 +124,12 @@ p {
 }
 
 body.source-without-history #allocationPanel,
-body.source-without-history #monthlyPerformancePanel,
-body.source-without-history #topLinesPanel,
 body.source-without-history .tab[data-view="performance"],
 body.source-without-history .tab[data-view="activity"],
 body.source-without-history .tab[data-view="card"],
 body.source-without-history .tab[data-view="costs"],
 body.source-without-history .tab[data-view="dividends"],
 body.source-without-history .tab[data-view="tax"],
-body.source-without-history .tab[data-view="heatmap"],
 body.source-without-history .tab[data-view="positions"] {
     display: none !important
 }
@@ -511,6 +508,78 @@ svg {
     justify-content: space-between;
     gap: 10px;
     font-size: 12px
+}
+
+.metric-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px
+}
+
+.metric-info-trigger {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 15px;
+    line-height: 18px;
+    text-align: center;
+    cursor: help
+}
+
+.metric-info-trigger:hover,
+.metric-info-trigger:focus-visible,
+.metric-info-trigger[aria-expanded="true"] {
+    color: var(--text);
+    background: #6ea2ff1c;
+    outline: none
+}
+
+.metric-info-trigger:focus-visible {
+    box-shadow: 0 0 0 2px #6ea2ff88
+}
+
+.metric-info-popover {
+    position: fixed;
+    z-index: 1000;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid #6ea2ff66;
+    border-radius: 9px;
+    background: #111b2d;
+    box-shadow: 0 14px 34px #0009;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
+    pointer-events: auto
+}
+
+.metric-info-popover[hidden] {
+    display: none
+}
+
+.allocation-label {
+    min-width: 0;
+    display: flex;
+    align-items: flex-start
+}
+
+.allocation-label > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.allocation-label small {
+    display: block;
+    color: var(--muted);
+    margin-top: 2px
 }
 
 .track {

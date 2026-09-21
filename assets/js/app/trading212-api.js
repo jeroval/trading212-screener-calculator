@@ -32,8 +32,7 @@ function renderLivePortfolio() {
         positions = Array.isArray(S.live.positions) ? S.live.positions : [],
         totalCost = n(investments.totalCost),
         unrealized = n(investments.unrealizedProfitLoss);
-    document.querySelector('#liveSyncDate').textContent = `Actualisé le ${new Date(S.live.syncedAt).toLocaleString('fr-FR')}`;
-    document.querySelector('#liveTotalValue').textContent = apiCurrency(accountTotalValue(), currency);
+    document.querySelector('#liveSyncDate').textContent = `Actualisé le ${new Date(S.live.syncedAt).toLocaleString(uiLocale())}`;
     document.querySelector('#liveCurrentValue').textContent = apiCurrency(investments.currentValue, currency);
     document.querySelector('#livePositionCount').textContent = `${positions.length} position(s) ouverte(s)`;
     document.querySelector('#liveTotalCost').textContent = apiCurrency(totalCost, currency);
@@ -44,18 +43,6 @@ function renderLivePortfolio() {
     document.querySelector('#liveUnrealizedPct').className = latentPct >= 0 ? 'positive' : 'negative';
     document.querySelector('#liveCash').textContent = apiCurrency(cash.availableToTrade, currency);
     document.querySelector('#liveCurrency').textContent = `Devise principale : ${currency}`;
-    document.querySelector('#livePositionRows').innerHTML = [...positions].sort((a, b) => n(b.walletImpact?.currentValue) - n(a.walletImpact?.currentValue)).map(position => {
-        const instrument = position.instrument || {},
-            wallet = position.walletImpact || {},
-            instrumentCurrency = instrument.currency || currency,
-            cost = n(wallet.totalCost),
-            pnl = n(wallet.unrealizedProfitLoss),
-            pct = cost ? pnl / cost : 0,
-            historical = S.a?.lines?.find(line => String(line.ticker).toUpperCase() === String(instrument.ticker || '').toUpperCase()),
-            documented = historical?.reliable ? historical : null,
-            combined = documented ? pnl + documented.realized + documented.income : null;
-        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(instrument.name || instrument.isin || '')}</small></td><td>${n(position.quantity).toLocaleString('fr-FR',{maximumFractionDigits:8})}</td><td>${apiCurrency(position.averagePricePaid,instrumentCurrency)}</td><td>${apiCurrency(position.currentPrice,instrumentCurrency)}</td><td>${apiCurrency(cost,currency)}</td><td>${apiCurrency(wallet.currentValue,currency)}</td><td class="${pnl>=0?'positive':'negative'}">${apiCurrency(pnl,currency)}</td><td class="${pct>=0?'positive':'negative'}">${P.format(pct)}</td><td class="${documented ? documented.realized >= 0 ? 'positive' : 'negative' : ''}">${documented ? apiCurrency(documented.realized,currency) : '—'}</td><td class="${documented ? documented.income >= 0 ? 'positive' : 'negative' : ''}">${documented ? apiCurrency(documented.income,currency) : '—'}</td><td class="${combined === null ? '' : combined >= 0 ? 'positive' : 'negative'}">${combined === null ? '—' : apiCurrency(combined,currency)}</td></tr>`
-    }).join('') || '<tr><td colspan="11" class="empty">Aucune position ouverte renvoyée par l’API.</td></tr>';
     maskPrivateValues()
 }
 
@@ -63,7 +50,7 @@ function apiDate(value, withTime = false) {
     if (!value) return '—';
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return '—';
-    return parsed.toLocaleString('fr-FR', withTime ? { dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'short' })
+    return parsed.toLocaleString(uiLocale(), withTime ? { dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'short' })
 }
 
 function renderApiQuota(usage) {
@@ -178,17 +165,17 @@ function renderApiReport() {
             opened = position.createdAt ? new Date(position.createdAt) : null, age = opened && !Number.isNaN(opened.getTime()) ? Math.max(0, Math.floor((Date.now() - opened.getTime()) / 86_400_000)) : null,
             weight = value !== null && invested ? value / invested : null, contribution = pnl !== null && grossLatent ? pnl / grossLatent : null;
         const market = exchanges.get(String(meta.workingScheduleId)) || '—', extended = meta.extendedHours === true ? ' · étendus' : '';
-        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(meta.name || instrument.name || instrument.isin || '')}</small></td><td>${e(meta.type || '—')}</td><td>${e(market + extended)}</td><td>${apiDate(position.createdAt)}</td><td>${age === null ? '—' : `${age} j`}</td><td>${weight === null ? '—' : P.format(weight)}</td><td>${finiteApiNumber(position.quantity)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityAvailableForTrading)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityInPies)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(value,currency)}</td><td class="${pnl === null ? '' : pnl >= 0 ? 'positive' : 'negative'}">${apiCurrencyOrDash(pnl,currency)}</td><td class="${contribution === null ? '' : contribution >= 0 ? 'positive' : 'negative'}">${contribution === null ? '—' : P.format(contribution)}</td></tr>`
+        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(meta.name || instrument.name || instrument.isin || '')}</small></td><td>${e(meta.type || '—')}</td><td>${e(market + extended)}</td><td>${apiDate(position.createdAt)}</td><td>${age === null ? '—' : `${age} j`}</td><td>${weight === null ? '—' : P.format(weight)}</td><td>${finiteApiNumber(position.quantity)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityAvailableForTrading)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityInPies)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(value,currency)}</td><td class="${pnl === null ? '' : pnl >= 0 ? 'positive' : 'negative'}">${apiCurrencyOrDash(pnl,currency)}</td><td class="${contribution === null ? '' : contribution >= 0 ? 'positive' : 'negative'}">${contribution === null ? '—' : P.format(contribution)}</td></tr>`
     }).join('') || '<tr><td colspan="12" class="empty">Aucune position ouverte.</td></tr>';
     document.querySelector('#apiPendingCount').textContent = String(pending.length);
-    document.querySelector('#apiPendingRows').innerHTML = pending.map(order => `<tr><td><b>${e(order.instrument?.ticker || order.ticker || '—')}</b></td><td>${e(order.side || '—')}</td><td>${e(order.type || '—')}</td><td>${apiDate(order.createdAt,true)}</td><td>${finiteApiNumber(order.quantity)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(order.filledQuantity)?.toLocaleString('fr-FR',{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(order.limitPrice,order.currency || currency)}</td><td>${apiCurrencyOrDash(order.stopPrice,order.currency || currency)}</td><td>${e(order.timeInForce || '—')}</td><td>${order.extendedHours === true ? 'Oui' : order.extendedHours === false ? 'Non' : '—'}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">Aucun ordre en attente.</td></tr>';
+    document.querySelector('#apiPendingRows').innerHTML = pending.map(order => `<tr><td><b>${e(order.instrument?.ticker || order.ticker || '—')}</b></td><td>${e(order.side || '—')}</td><td>${e(order.type || '—')}</td><td>${apiDate(order.createdAt,true)}</td><td>${finiteApiNumber(order.quantity)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(order.filledQuantity)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(order.limitPrice,order.currency || currency)}</td><td>${apiCurrencyOrDash(order.stopPrice,order.currency || currency)}</td><td>${e(order.timeInForce || '—')}</td><td>${order.extendedHours === true ? 'Oui' : order.extendedHours === false ? 'Non' : '—'}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">Aucun ordre en attente.</td></tr>';
     if (S.apiActivity) renderApiActivity();
     maskPrivateValues()
 }
 
 function eventValue(item) {
     const value = ['amount', 'value', 'total', 'paidAmount', 'filledValue'].map(key => finiteApiNumber(item?.[key])).find(value => value !== null), currency = item?.currency || item?.instrument?.currency;
-    return value === undefined ? '—' : currency ? apiCurrency(value, currency) : value.toLocaleString('fr-FR')
+    return value === undefined ? '—' : currency ? apiCurrency(value, currency) : value.toLocaleString(uiLocale())
 }
 
 function renderApiEventList(category, targetId, badgeId) {

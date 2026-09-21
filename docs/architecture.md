@@ -17,8 +17,9 @@ Ce document sert de point d’entrée aux personnes qui découvrent le projet. L
 ├── docs/                         # documentation technique
 ├── server/                       # serveur local et API Trading 212
 ├── src/views/
-│   ├── overview/                 # synthèse, données et portefeuille
-│   ├── analytics/                # activité, carte et revenus
+│   ├── dashboard/                # synthèse, performance et portefeuille
+│   ├── data/                     # sources, imports et diagnostic API
+│   ├── analytics/                # activité, carte, frais et revenus
 │   └── planning/                 # projections, fiscalité et rééquilibrage
 ├── tests/                        # tests unitaires et d’intégration
 ├── tools/                        # outils de développement
@@ -83,6 +84,15 @@ API Trading 212 ─> serveur local ┘
 Les jeux CSV et API restent séparés. Le sélecteur de source choisit lequel alimente l’état partagé `S`. Les clés API restent dans la mémoire du processus Python ; le navigateur ne reçoit que les réponses nécessaires à l’affichage.
 
 Les journaux du serveur suivent ECS en JSON ligne par ligne. Le détail des champs et des jeux de données est documenté dans [`logging.md`](logging.md).
+
+## Organisation de la navigation
+
+- **Tableaux de bord** : vue exécutive, performance, portefeuille, transactions et profil observé.
+- **Revenus & dépenses** : dividendes, frais et carte Trading 212.
+- **Planification** : projections, rééquilibrage et fiscalité.
+- **Données & configuration** : imports, qualité des données et diagnostic API.
+
+Chaque information détaillée possède une vue de référence unique. Le tableau de bord ne conserve que les indicateurs de synthèse ; la performance mensuelle appartient à `performance.html`, la heatmap à `positions.html`, les revenus à `dividends.html` et les coûts à `costs.html`.
 
 ## Tests et fichiers générés
 

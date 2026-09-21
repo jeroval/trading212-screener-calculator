@@ -291,7 +291,14 @@ function profileAllocation(portfolio) {
 
 function profileDurationLabel(days) {
     if (!Number.isFinite(days)) return '—';
-    return `${Math.round(days).toLocaleString('fr-FR')} j (~${(days / 30.4375).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mois)`
+    return `${Math.round(days).toLocaleString(uiLocale())} j (~${(days / 30.4375).toLocaleString(uiLocale(), { maximumFractionDigits: 1 })} mois)`
+}
+
+function renderPerformanceXirr() {
+    const performance = profilePerformance(profilePortfolioState()), value = document.querySelector('#performanceXirr');
+    if (!value) return;
+    value.textContent = performance.xirr === null ? 'Non calculable' : `${P.format(performance.xirr)} / an`;
+    document.querySelector('#performanceXirrDetail').textContent = performance.xirr === null ? 'Flux datés et valeur actuelle requis' : `${Math.max(0, performance.cashflowCount - 1)} flux externe(s) + valeur finale${performance.qualified ? '' : ' · historique non confirmé'}`
 }
 
 function renderProfile() {
@@ -305,19 +312,13 @@ function renderProfile() {
 
     document.querySelector('#profileSimpleReturn').textContent = performance.simpleReturn === null ? 'Non calculable' : P.format(performance.simpleReturn);
     document.querySelector('#profileSimpleReturnDetail').textContent = performance.gain === null ? 'Valeur actuelle et flux externes requis' : `${performance.qualified ? 'Gain' : 'Gain observé'} ${money.format(performance.gain)} · apports nets ${money.format(performance.fundingBase)}`;
-    document.querySelector('#profileXirr').textContent = performance.xirr === null ? 'Non calculable' : `${P.format(performance.xirr)} / an`;
-    document.querySelector('#profileXirrDetail').textContent = performance.xirr === null ? 'Flux datés et valeur actuelle requis' : `${Math.max(0, performance.cashflowCount - 1)} flux externe(s) + valeur finale${performance.qualified ? '' : ' · historique non confirmé'}`;
-    document.querySelector('#profileWinRate').textContent = trading.winRate === null ? '—' : P.format(trading.winRate);
-    document.querySelector('#profileWinRateDetail').textContent = trading.saleCount ? `${trading.wins} vente(s) positive(s) sur ${trading.saleCount} convertible(s)` : 'Historique des ventes requis';
-    document.querySelector('#profilePositiveMonths').textContent = trading.positiveMonthRate === null ? '—' : P.format(trading.positiveMonthRate);
-    document.querySelector('#profilePositiveMonthsDetail').textContent = trading.knownMonths ? `${trading.positiveMonths} mois positif(s) sur ${trading.knownMonths} calculable(s) · sans latent historique` : 'Historique mensuel requis';
     document.querySelector('#profileAverageTradeReturn').textContent = trading.meanReturn === null ? '—' : P.format(trading.meanReturn);
     document.querySelector('#profileMedianTradeReturn').textContent = trading.medianReturn === null ? '—' : P.format(trading.medianReturn);
 
-    document.querySelector('#profileTradesPerMonth').textContent = trading.tradesPerMonth === null ? '—' : trading.tradesPerMonth.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-    document.querySelector('#profileTradeCount').textContent = trading.count ? `${trading.count.toLocaleString('fr-FR')} achat(s) et vente(s) sur ${trading.elapsedMonths} mois` : 'Historique requis';
-    document.querySelector('#profileActiveDays').textContent = trading.activeDaysPerMonth === null ? '—' : trading.activeDaysPerMonth.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-    document.querySelector('#profileActiveWeeks').textContent = trading.activeWeeks ? trading.activeWeeks.toLocaleString('fr-FR') : '—';
+    document.querySelector('#profileTradesPerMonth').textContent = trading.tradesPerMonth === null ? '—' : trading.tradesPerMonth.toLocaleString(uiLocale(), { maximumFractionDigits: 1 });
+    document.querySelector('#profileTradeCount').textContent = trading.count ? `${trading.count.toLocaleString(uiLocale())} achat(s) et vente(s) sur ${trading.elapsedMonths} mois` : 'Historique requis';
+    document.querySelector('#profileActiveDays').textContent = trading.activeDaysPerMonth === null ? '—' : trading.activeDaysPerMonth.toLocaleString(uiLocale(), { maximumFractionDigits: 1 });
+    document.querySelector('#profileActiveWeeks').textContent = trading.activeWeeks ? trading.activeWeeks.toLocaleString(uiLocale()) : '—';
     document.querySelector('#profileActiveWeeksDetail').textContent = trading.elapsedWeeks ? `${P.format(trading.activeWeeks / trading.elapsedWeeks)} des ${trading.elapsedWeeks} semaines couvertes` : 'Historique requis';
     document.querySelector('#profileClosedHolding').textContent = profileDurationLabel(holding.closedDays);
     document.querySelector('#profileOpenHolding').textContent = profileDurationLabel(holding.openDays);
@@ -328,7 +329,7 @@ function renderProfile() {
     document.querySelector('#profileMedianPosition').textContent = concentration.median === null ? '—' : P.format(concentration.median);
     document.querySelector('#profileLargestPosition').textContent = concentration.largest === null ? '—' : P.format(concentration.largest);
     document.querySelector('#profileTopThree').textContent = concentration.count ? P.format(concentration.topThree) : '—';
-    document.querySelector('#profileEffectivePositions').textContent = concentration.effective === null ? '—' : concentration.effective.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+    document.querySelector('#profileEffectivePositions').textContent = concentration.effective === null ? '—' : concentration.effective.toLocaleString(uiLocale(), { maximumFractionDigits: 2 });
 
     const activityTrait = trading.tradesPerMonth === null ? 'Activité inconnue' : trading.tradesPerMonth >= 50 ? 'Très actif' : trading.tradesPerMonth >= 15 ? 'Actif' : trading.tradesPerMonth >= 4 ? 'Régulier' : 'Occasionnel',
         horizonTrait = holding.closedDays === null ? 'Horizon inconnu' : holding.closedDays < 30 ? 'Horizon court' : holding.closedDays < 180 ? 'Horizon court à moyen' : holding.closedDays < 365 ? 'Horizon moyen' : 'Horizon long',
@@ -344,7 +345,7 @@ function renderProfile() {
     const snapshotPoints = rawSnapshotPoints(), valuationReady = snapshotPoints.length >= 30 && new Set(snapshotPoints.map(point => point.date)).size >= 30,
         concentrationReady = concentration.count > 0, allocationReady = typedPositions === portfolio.positions.length && typedPositions > 0,
         riskChecks = [
-            ['Concentration du portefeuille', concentrationReady, concentrationReady ? `${concentration.effective.toLocaleString('fr-FR',{maximumFractionDigits:1})} positions effectives · top 3 ${P.format(concentration.topThree)}` : 'Valorisation actuelle requise'],
+            ['Concentration du portefeuille', concentrationReady, concentrationReady ? `${concentration.effective.toLocaleString(uiLocale(),{maximumFractionDigits:1})} positions effectives · top 3 ${P.format(concentration.topThree)}` : 'Valorisation actuelle requise'],
             ['Allocation par classe d’actifs', allocationReady, allocationReady ? `${allocationData.filter(item => item.name !== 'Type indisponible').length} classe(s) identifiée(s)` : 'Métadonnées API requises'],
             ['Volatilité et drawdown de marché', valuationReady, valuationReady ? `${snapshotPoints.length} instantanés quotidiens disponibles` : `${snapshotPoints.length} instantané(s) sur 30 minimum`],
             ['Tolérance et capacité de perte', false, 'Questionnaire personnel non renseigné']

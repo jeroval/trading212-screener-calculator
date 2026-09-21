@@ -83,12 +83,12 @@ function renderDataManager() {
     if (!document.querySelector('#importFileCount')) return;
     const dates = S.data.map(row => row['Time (UTC)']).filter(Boolean).sort(),
         activeImports = S.imports.filter(item => S.activeSource === 'api' ? item.source === 'api' : item.source === 'csv' || item.source === 'demo');
-    document.querySelector('#importFileCount').textContent = activeImports.length.toLocaleString('fr-FR');
-    document.querySelector('#uniqueRowCount').textContent = S.data.length.toLocaleString('fr-FR');
-    document.querySelector('#duplicateRowCount').textContent = S.duplicateCount.toLocaleString('fr-FR');
+    document.querySelector('#importFileCount').textContent = activeImports.length.toLocaleString(uiLocale());
+    document.querySelector('#uniqueRowCount').textContent = S.data.length.toLocaleString(uiLocale());
+    document.querySelector('#duplicateRowCount').textContent = S.duplicateCount.toLocaleString(uiLocale());
     document.querySelector('#coveragePeriod').textContent = dates.length ? `${dates[0].slice(0,4)} → ${dates.at(-1).slice(0,4)}` : '—';
-    document.querySelector('#coverageDetail').textContent = dates.length ? `${new Date(dates[0]).toLocaleDateString('fr-FR')} au ${new Date(dates.at(-1)).toLocaleDateString('fr-FR')}` : 'Aucune donnée';
-    document.querySelector('#importRows').innerHTML = activeImports.length ? activeImports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString('fr-FR')+' → '+new Date(item.end).toLocaleDateString('fr-FR'):'—'}</td><td>${item.total.toLocaleString('fr-FR')}</td><td class="positive">${item.added.toLocaleString('fr-FR')}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString('fr-FR')}</td><td><span class="badge">${e(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Aucun import pour la source active.</td></tr>';
+    document.querySelector('#coverageDetail').textContent = dates.length ? `${new Date(dates[0]).toLocaleDateString(uiLocale())} au ${new Date(dates.at(-1)).toLocaleDateString(uiLocale())}` : 'Aucune donnée';
+    document.querySelector('#importRows').innerHTML = activeImports.length ? activeImports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString(uiLocale())+' → '+new Date(item.end).toLocaleDateString(uiLocale()):'—'}</td><td>${item.total.toLocaleString(uiLocale())}</td><td class="positive">${item.added.toLocaleString(uiLocale())}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString(uiLocale())}</td><td><span class="badge">${e(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Aucun import pour la source active.</td></tr>';
     renderDataQuality();
     renderCoverage();
     renderAccountReconciliation();

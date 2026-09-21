@@ -52,6 +52,30 @@ function chartMonths() {
     return aggregateTimeSeries(visible(), ['realized', 'income', 'pnl', 'expenses', 'flow', 'unknownAmounts'])
 }
 
+function visibleHistoryRows(rows = S.data) {
+    const months = visible();
+    if (!months.length) return [];
+    const start = months[0].month, end = months.at(-1).month;
+    return rows.filter(row => {
+        const month = String(row['Time (UTC)'] || '').slice(0, 7);
+        return month >= start && month <= end
+    })
+}
+
+function periodChartMonths() {
+    const points = chartMonths(), firstMonth = visible()[0]?.month;
+    if (!points.length || !firstMonth) return points;
+    const previous = S.a?.months?.filter(month => month.month < firstMonth).at(-1),
+        contributionBefore = previous?.contrib || 0,
+        documentedResultBefore = previous?.pnlDocumentedCum || 0;
+    return points.map(point => ({
+        ...point,
+        contrib: point.contrib - contributionBefore,
+        pnlDocumentedCum: point.pnlDocumentedCum - documentedResultBefore,
+        pnlCum: Number.isFinite(point.pnlCum) ? point.pnlCum - documentedResultBefore : null
+    }))
+}
+
 function applyChartRange(start, end) {
     const snapshotMode = document.querySelector('#lineMetric')?.value === 'snapshot', current = snapshotMode ? snapshotChartPoints() : visible();
     if (!start || !end || !current.length || start === current[0].month && end === current.at(-1).month) return;
@@ -341,10 +365,24 @@ function refreshCapitalView() {
     maskPrivateValues()
 }
 
+function renderCapitalSeriesLegend(selectedKey) {
+    const target = document.querySelector('#capitalSeriesLegend');
+    if (!target) return;
+    const history = S.a ? periodChartMonths() : [], snapshot = snapshotChartPoints().at(-1), latest = history.at(-1),
+        historicalValue = (field, documentedField) => latest ? latest[field] ?? latest[documentedField] : null,
+        rows = [
+            { key: 'capital', label: 'Capital reconstitué · fin de période', help: 'Valeur comptable reconstituée à la fin de la période affichée : flux externes cumulés depuis l’origine plus résultats documentés. Ce n’est pas une valorisation historique de marché.', value: historicalValue('capital', 'capitalDocumented'), period: latest ? intervalLabel(latest) : '', currency: S.baseCurrency },
+            { key: 'contrib', label: 'Flux externes nets · période', help: 'Dépôts moins retraits et paiements par carte dans la période actuellement sélectionnée.', value: latest?.contrib, period: latest ? intervalLabel(latest) : '', currency: S.baseCurrency },
+            { key: 'pnl', label: 'Résultat documenté · période', help: 'Résultats de ventes, dividendes, intérêts et cashback, diminués des frais documentés dans la période sélectionnée. Le latent des positions ouvertes est exclu.', value: historicalValue('pnlCum', 'pnlDocumentedCum'), period: latest ? intervalLabel(latest) : '', currency: S.baseCurrency },
+            { key: 'snapshot', label: 'Valeur du portefeuille', help: 'Dernière valeur totale enregistrée par l’API : positions ouvertes valorisées au marché plus trésorerie.', value: finiteApiNumber(snapshot?.totalValue), period: snapshot ? formatDay(snapshot.date) : '', currency: snapshot?.currency || S.live?.account?.currency || 'EUR' }
+        ].filter(row => Number.isFinite(row.value));
+    target.innerHTML = rows.length ? rows.map(row => `<div class="capital-series-row${row.key === selectedKey ? ' selected' : ''}"><span><span class="metric-label">${e(row.label)} ${metricInfoButton(row.label, row.help)}</span><small>${e(row.period)}</small></span><strong>${apiCurrency(row.value, row.currency)}</strong></div>`).join('') : '<div class="empty">Aucune valeur disponible</div>'
+}
+
 function line() {
     let svg = document.querySelector('#capitalChart'), selector = document.querySelector('#lineMetric'),
         key = selector.value,
-        a = key === 'snapshot' ? snapshotChartPoints() : S.a ? chartMonths() : [],
+        a = key === 'snapshot' ? snapshotChartPoints() : S.a ? periodChartMonths() : [],
         W = 760,
         H = 310,
         p = {
@@ -355,6 +393,7 @@ function line() {
         },
         get = x => key === 'pnl' ? x.pnlCum ?? x.pnlDocumentedCum : key === 'capital' ? x.capital ?? x.capitalDocumented : key === 'snapshot' ? finiteApiNumber(x.totalValue) : x[key],
         subtitle = document.querySelector('#capitalChartSubtitle'), profile = sourceProfile(), historySource = profile.apiOnly ? 'l’historique API' : 'la couverture CSV importée';
+    renderCapitalSeriesLegend(key);
     if (subtitle) subtitle.textContent = key === 'snapshot' ? 'Valorisations exactes enregistrées par les instantanés API — aucun historique de cours n’est inventé' : `Apports et résultats documentés dans ${historySource}`;
     if (!a.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -411,10 +450,10 @@ function line() {
         { label: 'Trésorerie', value: apiCurrencyOrDash(x.cashAvailable, x.currency || 'EUR') },
         { label: 'Latent', value: apiCurrencyOrDash(x.investments?.unrealizedProfitLoss, x.currency || 'EUR'), color: finiteApiNumber(x.investments?.unrealizedProfitLoss) >= 0 ? '#35d39e' : '#ff697e' }
     ] : [
-        { label: key === 'capital' ? profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV' : key === 'pnl' ? 'Gains cumulés' : 'Flux externes nets', value: money.format(get(x)), color: '#6ea2ff' },
+        { label: key === 'capital' ? profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV' : key === 'pnl' ? 'Résultat documenté · période' : 'Flux externes nets · période', value: money.format(get(x)), color: '#6ea2ff' },
         { label: profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV', value: Number.isFinite(x.capital) ? money.format(x.capital) : `${money.format(x.capitalDocumented)} documentés` },
-        { label: 'Gains cumulés', value: Number.isFinite(x.pnlCum) ? money.format(x.pnlCum) : `${money.format(x.pnlDocumentedCum)} documentés` },
-        { label: 'Flux externes nets', value: money.format(x.contrib) },
+        { label: 'Résultat documenté · période', value: Number.isFinite(x.pnlCum) ? money.format(x.pnlCum) : `${money.format(x.pnlDocumentedCum)} documentés` },
+        { label: 'Flux externes nets · période', value: money.format(x.contrib) },
         ...(x.cumulativeReliable === false ? [{ label: 'Fiabilité', value: 'Partiel · montant(s) exclu(s)', color: '#f5b955' }] : [])
     ] })), { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
@@ -433,13 +472,7 @@ function allocation() {
     let d = document.querySelector('#donut');
     d.style.background = `conic-gradient(${seg.join(',')})`;
     d.dataset.total = money.format(sum) + '\ncoût restant';
-    document.querySelector('#alloc').innerHTML = shown.map((x, i) => `<div class="alloc-row"><div class="alloc-name"><span><i class="dot" style="background:${C[i%C.length]}"></i>${e(x.ticker)}</span><span>${sum?(x.cost/sum*100).toFixed(1):0}%</span></div><div class="track"><div class="fill" style="width:${sum?x.cost/sum*100:0}%;background:${C[i%C.length]}"></div></div></div>`).join('') || '<div class="empty">Aucune position ouverte</div>'
-}
-
-function renderTopLines() {
-    let a = [...S.a.lines].filter(x => x.reliable && x.pnl).sort((a, b) => b.pnl - a.pnl).slice(0, 8),
-        max = Math.max(1, ...a.map(x => Math.abs(x.pnl)));
-    document.querySelector('#top').innerHTML = a.map(x => `<div class="alloc-row"><div class="alloc-name"><b>${e(x.ticker)}</b><span class="${x.pnl>=0?'positive':'negative'}">${money.format(x.pnl)}</span></div><div class="track"><div class="fill" style="width:${Math.abs(x.pnl)/max*100}%;background:${x.pnl>=0?'#35d39e':'#ff697e'}"></div></div></div>`).join('')
+    document.querySelector('#alloc').innerHTML = shown.map((x, i) => `<div class="alloc-row"><div class="alloc-name"><span class="allocation-label" title="${e(x.name || x.ticker)}"><i class="dot" style="background:${C[i%C.length]}"></i><span>${e(x.name || x.ticker)}${x.name && x.name !== x.ticker ? `<small>${e(x.ticker)}</small>` : ''}</span></span><span>${sum?(x.cost/sum*100).toFixed(1):0}%</span></div><div class="track"><div class="fill" style="width:${sum?x.cost/sum*100:0}%;background:${C[i%C.length]}"></div></div></div>`).join('') || '<div class="empty">Aucune position ouverte</div>'
 }
 
 function stats() {
@@ -517,7 +550,7 @@ function heat() {
         }).join('');
         return `<tr data-capital="${capital(line)}"><td><b>${e(line.ticker)}</b><br><small>${e(line.name)}</small><small class="heat-capital">${line.status==='open'?'Capital actuel':'Capital historique'} : ${money.format(capital(line))}</small></td>${cells}</tr>`
     }).join('');
-    document.querySelector('#heatSummary').textContent = `${ls.length.toLocaleString('fr-FR')} ligne(s) affichée(s) sur ${matching.length.toLocaleString('fr-FR')} · triées par capital décroissant`;
+    document.querySelector('#heatSummary').textContent = `${ls.length.toLocaleString(uiLocale())} ligne(s) affichée(s) sur ${matching.length.toLocaleString(uiLocale())} · triées par capital décroissant`;
     document.querySelector('#heatTable').innerHTML = `<thead><tr><th>Instrument / capital investi</th>${header}</tr></thead><tbody>${body || `<tr><td colspan="${ms.length+1}" class="empty">Aucune position ne correspond aux filtres.</td></tr>`}</tbody>`
 }
 
@@ -536,7 +569,7 @@ function positions() {
         <tr>
             <td><div class="ticker">${e(line.ticker)}</div><div class="name">${e(line.name)}</div></td>
             <td><span class="badge">${line.status === 'open' ? 'Ouverte' : 'Clôturée'}</span></td>
-            <td>${line.qty.toLocaleString('fr-FR', { maximumFractionDigits: 6 })}</td>
+            <td>${line.qty.toLocaleString(uiLocale(), { maximumFractionDigits: 6 })}</td>
             <td>${line.reliable && line.avg ? money.format(line.avg) : '—'}</td>
             <td>${line.reliable ? money.format(line.cost) : '—'}</td>
             <td>${line.reliable ? money.format(line.bought) : '—'}</td>

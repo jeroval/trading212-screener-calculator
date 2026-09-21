@@ -1,17 +1,14 @@
 'use strict';
-const money = new Intl.NumberFormat('fr-FR', {
-        style: 'currency',
-        currency: 'EUR'
-    }),
-    P = new Intl.NumberFormat('fr-FR', {
-        style: 'percent',
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 2
-    }),
-    D = new Intl.DateTimeFormat('fr-FR', {
-        month: 'short',
-        year: '2-digit'
-    }),
+const uiLocale = () => window.PortfolioI18n?.locale || 'fr',
+    money = {
+        format: value => new Intl.NumberFormat(uiLocale(), { style: 'currency', currency: 'EUR' }).format(value)
+    },
+    P = {
+        format: value => new Intl.NumberFormat(uiLocale(), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(value)
+    },
+    D = {
+        format: value => new Intl.DateTimeFormat(uiLocale(), { month: 'short', year: '2-digit' }).format(value)
+    },
     C = ['#6ea2ff', '#35d39e', '#a88bff', '#f5b955', '#ff7892', '#55c9e8', '#a5d568', '#ee8e55'];
 const S = {
         data: [],
@@ -19,7 +16,6 @@ const S = {
         a: null,
         activeSource: 'none',
         range: 12,
-        unit: 'pct',
         sort: 'pnl',
         dir: -1,
         filter: 'all',
@@ -57,6 +53,81 @@ const S = {
         "'": '&#39;'
     } [c])),
     mn = m => D.format(new Date(m + '-15T12:00:00Z'));
+
+function metricInfoButton(label, explanation) {
+    return `<button type="button" class="metric-info-trigger" aria-label="Explication : ${e(label)}" aria-expanded="false" data-info="${e(explanation)}">🛈</button>`
+}
+
+function initializeMetricInfo() {
+    if (document.body.dataset.metricInfoReady === '1') return;
+    document.body.dataset.metricInfoReady = '1';
+    const popover = document.createElement('div');
+    popover.id = 'metricInfoPopover';
+    popover.className = 'metric-info-popover';
+    popover.setAttribute('role', 'tooltip');
+    popover.hidden = true;
+    document.body.appendChild(popover);
+    let active = null, pinned = false;
+
+    const close = () => {
+        if (active) {
+            active.setAttribute('aria-expanded', 'false');
+            active.removeAttribute('aria-describedby')
+        }
+        active = null;
+        pinned = false;
+        popover.hidden = true
+    };
+    const open = (trigger, keepOpen = false) => {
+        active?.setAttribute('aria-expanded', 'false');
+        active = trigger;
+        pinned = keepOpen;
+        popover.textContent = trigger.dataset.info || '';
+        popover.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        trigger.setAttribute('aria-describedby', popover.id);
+        const rect = trigger.getBoundingClientRect(), margin = 12,
+            width = Math.min(320, window.innerWidth - margin * 2);
+        popover.style.width = `${width}px`;
+        const height = popover.offsetHeight,
+            left = Math.min(window.innerWidth - width - margin, Math.max(margin, rect.left + rect.width / 2 - width / 2)),
+            below = rect.bottom + 8,
+            top = below + height <= window.innerHeight - margin ? below : Math.max(margin, rect.top - height - 8);
+        popover.style.left = `${left}px`;
+        popover.style.top = `${top}px`
+    };
+
+    document.addEventListener('mouseover', event => {
+        const trigger = event.target.closest?.('.metric-info-trigger');
+        if (trigger && !trigger.contains(event.relatedTarget)) open(trigger)
+    });
+    document.addEventListener('mouseout', event => {
+        const trigger = event.target.closest?.('.metric-info-trigger');
+        if (trigger && !pinned && !trigger.contains(event.relatedTarget) && !popover.contains(event.relatedTarget)) close()
+    });
+    document.addEventListener('focusin', event => {
+        const trigger = event.target.closest?.('.metric-info-trigger');
+        if (trigger) open(trigger)
+    });
+    document.addEventListener('focusout', event => {
+        if (!pinned && active && !popover.contains(event.relatedTarget)) close()
+    });
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest?.('.metric-info-trigger');
+        if (trigger) {
+            event.preventDefault();
+            if (active === trigger && pinned) close();
+            else open(trigger, true);
+            return
+        }
+        if (!popover.contains(event.target)) close()
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') close()
+    });
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true)
+}
 
 const currencyColumns = {
     'Total': 'Currency (Total)',
