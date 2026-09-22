@@ -177,11 +177,6 @@ body.privacy-mode .privacy-value {
     user-select: none
 }
 
-body.privacy-mode #donut::after {
-    content: '•••• €\A coût masqué';
-    white-space: pre-line
-}
-
 body.privacy-mode :is(#projectionInitial, #projectionMonthly, #projectionTarget, #heatMinCapital, #rebalanceContribution, #rebalanceMinimum) {
     color: transparent;
     text-shadow: 0 0 7px #a9bbd9;
@@ -469,34 +464,97 @@ svg {
     height: 410px
 }
 
-.allocation {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    min-height: 270px
-}
-
-#donut {
-    width: 175px;
-    height: 175px;
-    border-radius: 50%;
+.allocation-treemap {
     position: relative;
-    flex: none;
-    background: #33405a
+    width: 100%;
+    height: clamp(320px, 40vw, 440px);
+    margin-top: 18px;
+    overflow: hidden;
+    border: 1px solid #33405a;
+    border-radius: 14px;
+    background: #0e1728
 }
 
-#donut:after {
-    content: attr(data-total);
-    white-space: pre;
+.allocation-treemap > .empty {
     position: absolute;
-    inset: 38px;
-    background: var(--card);
-    border-radius: 50%;
+    inset: 0;
     display: grid;
-    place-items: center;
+    place-items: center
+}
+
+.allocation-tile {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+    overflow: hidden;
+    border: 2px solid #111b2d;
+    background: #1b2940;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--tile-color) 34%, #172338), color-mix(in srgb, var(--tile-color) 20%, #111b2d));
+    color: var(--text);
     text-align: center;
-    font-size: 12px;
-    font-weight: 700
+    cursor: default;
+    transition: filter .18s ease, transform .18s ease
+}
+
+.allocation-tile:hover,
+.allocation-tile:focus-visible {
+    z-index: 2;
+    filter: brightness(1.18);
+    outline: 2px solid var(--tile-color);
+    outline-offset: -3px
+}
+
+.allocation-tile strong {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(12px, 1.5vw, 17px);
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.allocation-tile-weight {
+    color: var(--tile-color);
+    font-size: clamp(11px, 1.25vw, 15px);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums
+}
+
+.allocation-tile small {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    color: #d6deef;
+    font-size: 11px;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2
+}
+
+.allocation-tile.compact {
+    gap: 2px;
+    padding: 7px
+}
+
+.allocation-tile.compact small,
+.allocation-tile.micro small {
+    display: none
+}
+
+.allocation-tile.micro {
+    gap: 1px;
+    padding: 4px
+}
+
+.allocation-tile.micro strong,
+.allocation-tile.micro .allocation-tile-weight {
+    font-size: 10px
 }
 
 .alloc-row {
@@ -561,25 +619,6 @@ svg {
 
 .metric-info-popover[hidden] {
     display: none
-}
-
-.allocation-label {
-    min-width: 0;
-    display: flex;
-    align-items: flex-start
-}
-
-.allocation-label > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap
-}
-
-.allocation-label small {
-    display: block;
-    color: var(--muted);
-    margin-top: 2px
 }
 
 .track {

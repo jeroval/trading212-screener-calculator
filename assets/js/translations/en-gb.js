@@ -614,6 +614,9 @@ Object.assign(window.PORTFOLIO_TRANSLATIONS['en-GB'], {
     'Revenu ou obligation': 'Income or liability', 'Revenus': 'Income', 'Revenus (€)': 'Income (€)',
     'Réalisé API': 'API realised', 'Réalisé documenté': 'Documented realised', 'Réinitialisation': 'Reset',
     'Répartition actuelle': 'Current allocation', 'Répartition enrichie': 'Enriched allocation', 'Réservé': 'Reserved',
+    'Pondération des positions ouvertes': 'Open-position weights',
+    'Valeurs de marché actuelles · source Trading 212': 'Current market values · Trading 212 source',
+    'Coût restant reconstitué · approximation sans valeur de marché': 'Reconstructed remaining cost · estimate without market values',
     'Résultat (€)': 'Result (€)', 'Résultat combiné': 'Combined result', 'Résultat moyen observé': 'Average observed result',
     'Résultat réalisé': 'Realised result', 'Résultat ÷ coût des titres vendus': 'Result ÷ cost of securities sold',
     'Résultats fournis par Trading 212 et montants convertibles dans la devise de base': 'Results supplied by Trading 212 and amounts convertible into the base currency',
@@ -793,4 +796,3 @@ Object.assign(window.PORTFOLIO_TRANSLATIONS['en-GB'], {
     'Données partielles': 'Partial data', 'Période appliquée': 'Period applied',
     'Tous les montants de cette section utilisent la période sélectionnée. La situation actuelle affichée près du graphique reste une photographie du compte aujourd’hui.': 'All amounts in this section use the selected period. The current position shown next to the chart remains a snapshot of the account today.'
 });
-

@@ -403,7 +403,13 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn('id="liveTotalValue"', summary)
         self.assertNotIn("querySelector('#liveTotalValue')", application)
         self.assertNotIn("querySelector('#accountCurrentValue')", application)
-        self.assertIn("x.name || x.ticker", application)
+        self.assertIn("details.name || instrument.name || ticker", application)
+        self.assertIn('id="allocationTreemap"', summary)
+        self.assertNotIn('id="donut"', summary)
+        self.assertNotIn('id="alloc"', summary)
+        self.assertIn("function treemapLayout", application)
+        self.assertIn("position.walletImpact?.currentValue", application)
+        self.assertNotIn("d.dataset.total", application)
 
     def test_card_dashboard_separates_spending_cashback_and_estimated_categories(self):
         card = view_source("card")

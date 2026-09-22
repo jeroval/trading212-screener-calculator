@@ -458,21 +458,77 @@ function line() {
     ] })), { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
+function allocationSource() {
+    if (S.activeSource === 'api' && S.live?.connected && Array.isArray(S.live.positions)) {
+        const metadata = metadataByTicker(), positions = S.live.positions.map(position => {
+            const instrument = position.instrument || {}, ticker = String(instrument.ticker || instrument.isin || '—'),
+                details = metadata.get(ticker) || instrument;
+            return {
+                ticker,
+                name: String(details.name || instrument.name || ticker),
+                value: finiteApiNumber(position.walletImpact?.currentValue)
+            }
+        }).filter(position => position.value !== null && position.value > .01);
+        if (positions.length) return { positions, basis: 'Valeurs de marché actuelles · source Trading 212' }
+    }
+    return {
+        positions: (S.a?.lines || []).filter(line => line.reliable && line.status === 'open' && line.cost > .01).map(line => ({
+            ticker: String(line.ticker || '—'),
+            name: String(line.name || line.ticker || '—'),
+            value: line.cost
+        })),
+        basis: 'Coût restant reconstitué · approximation sans valeur de marché'
+    }
+}
+
+function treemapLayout(items) {
+    const rectangles = [];
+    function divide(nodes, x, y, width, height) {
+        if (!nodes.length) return;
+        const total = nodes.reduce((sum, node) => sum + node.value, 0);
+        if (nodes.length === 1 || total <= 0) {
+            rectangles.push({ ...nodes[0], x, y, width, height });
+            return
+        }
+        let running = 0, split = 1, bestDistance = Infinity;
+        for (let index = 1; index < nodes.length; index++) {
+            running += nodes[index - 1].value;
+            const distance = Math.abs(total / 2 - running);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                split = index
+            }
+        }
+        const first = nodes.slice(0, split), second = nodes.slice(split),
+            firstTotal = first.reduce((sum, node) => sum + node.value, 0), ratio = firstTotal / total;
+        if (width >= height) {
+            const firstWidth = width * ratio;
+            divide(first, x, y, firstWidth, height);
+            divide(second, x + firstWidth, y, width - firstWidth, height)
+        } else {
+            const firstHeight = height * ratio;
+            divide(first, x, y, width, firstHeight);
+            divide(second, x, y + firstHeight, width, height - firstHeight)
+        }
+    }
+    divide(items, 0, 0, 100, 100);
+    return rectangles
+}
+
 function allocation() {
-    let a = S.a.lines.filter(x => x.reliable && x.status === 'open' && x.cost > .01).sort((a, b) => b.cost - a.cost),
-        sum = a.reduce((s, x) => s + x.cost, 0),
-        shown = a.slice(0, 8),
-        cur = 0,
-        seg = shown.map((x, i) => {
-            let q = cur;
-            cur += sum ? x.cost / sum * 100 : 0;
-            return `${C[i%C.length]} ${q}% ${cur}%`
-        });
-    if (cur < 100) seg.push(`#33405a ${cur}% 100%`);
-    let d = document.querySelector('#donut');
-    d.style.background = `conic-gradient(${seg.join(',')})`;
-    d.dataset.total = money.format(sum) + '\ncoût restant';
-    document.querySelector('#alloc').innerHTML = shown.map((x, i) => `<div class="alloc-row"><div class="alloc-name"><span class="allocation-label" title="${e(x.name || x.ticker)}"><i class="dot" style="background:${C[i%C.length]}"></i><span>${e(x.name || x.ticker)}${x.name && x.name !== x.ticker ? `<small>${e(x.ticker)}</small>` : ''}</span></span><span>${sum?(x.cost/sum*100).toFixed(1):0}%</span></div><div class="track"><div class="fill" style="width:${sum?x.cost/sum*100:0}%;background:${C[i%C.length]}"></div></div></div>`).join('') || '<div class="empty">Aucune position ouverte</div>'
+    const source = allocationSource(), positions = source.positions.sort((left, right) => right.value - left.value),
+        total = positions.reduce((sum, position) => sum + position.value, 0), target = document.querySelector('#allocationTreemap');
+    document.querySelector('#allocationBasis').textContent = source.basis;
+    if (!target || !total) {
+        if (target) target.innerHTML = '<div class="empty">Aucune position ouverte</div>';
+        return
+    }
+    target.innerHTML = treemapLayout(positions).map((position, index) => {
+        const weight = position.value / total, area = position.width * position.height,
+            density = area < 350 ? ' micro' : area < 700 ? ' compact' : '',
+            label = `${position.name} (${position.ticker}) · ${(weight * 100).toFixed(1)} %`;
+        return `<div class="allocation-tile${density}" role="listitem" tabindex="0" aria-label="${e(label)}" title="${e(label)}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;height:${position.height}%;--tile-color:${C[index%C.length]}"><strong>${e(position.ticker)}</strong><span class="allocation-tile-weight">${(weight*100).toFixed(1)} %</span><small>${e(position.name)}</small></div>`
+    }).join('')
 }
 
 function stats() {

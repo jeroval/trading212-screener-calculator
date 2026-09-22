@@ -163,17 +163,8 @@
         grid-template-columns: repeat(2, 1fr)
     }
 
-    .allocation {
-        min-height: 210px
-    }
-
-    #donut {
-        width: 140px;
-        height: 140px
-    }
-
-    #donut:after {
-        inset: 31px
+    .allocation-treemap {
+        height: 390px
     }
 
     .filters {

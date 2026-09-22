@@ -170,14 +170,8 @@
         width: 100%
     }
 
-    .allocation {
-        flex-wrap: wrap;
-        justify-content: center
-    }
-
-    #alloc {
-        min-width: 0;
-        width: min(100%, 280px)
+    .allocation-treemap {
+        height: 420px
     }
 
     .projection-settings .head {
@@ -285,9 +279,6 @@
         min-height: 92px
     }
 
-    .allocation {
-        flex-direction: column
-    }
 }
 
 @media print {

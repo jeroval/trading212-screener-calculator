@@ -1,11 +1,60 @@
+## Version ciblée
+
+Version prévue : `vX.Y.Z`
+
+- [ ] Majeure — changement incompatible
+- [ ] Mineure — nouvelle fonctionnalité compatible
+- [ ] Corrective — correction ou amélioration compatible
+- [ ] Sans nouvelle version — documentation ou maintenance interne uniquement
+
 ## Objet
 
-Décrire brièvement la modification.
+Résumer le besoin et le résultat obtenu en quelques phrases.
+
+## Évolutions
+
+### Ajouté
+
+-
+
+### Modifié
+
+-
+
+### Corrigé
+
+-
+
+### Supprimé
+
+-
+
+Supprimer les catégories qui ne s’appliquent pas.
+
+## Motivation et impact
+
+Expliquer pourquoi ce changement est utile, les vues concernées et ses éventuelles limites.
+
+## Journal des évolutions
+
+- [ ] La section **À publier** de `CHANGELOG.md` est à jour.
+- [ ] Aucun changement visible par l’utilisateur ne nécessite une entrée dans le journal.
 
 ## Vérifications
 
-- [ ] L'application démarre avec `python3 -m http.server`.
+- [ ] Les tests passent avec `py -3 -m unittest discover -s tests`.
+- [ ] L’application démarre avec le lanceur de la plateforme.
 - [ ] Les différentes vues restent accessibles depuis le menu.
-- [ ] L'import d'un CSV Trading 212 fonctionne.
-- [ ] Aucun export financier personnel n'est ajouté au commit.
+- [ ] L’import d’un CSV Trading 212 fonctionne si la modification le concerne.
 - [ ] Les calculs modifiés ont été vérifiés sur un jeu de données de test.
+- [ ] La mise en page a été contrôlée sur ordinateur et sur écran étroit si l’interface change.
+- [ ] Les vues générées ont été reconstruites avec `py -3 tools/build_views.py` lorsqu’une vue source change.
+- [ ] Aucun export financier personnel, secret ou fichier de `local-data/` n’est ajouté au commit.
+
+## Captures d’écran
+
+Ajouter un avant/après pour toute modification visuelle, ou indiquer « Sans objet ».
+
+## Risques et retour arrière
+
+Indiquer les risques connus et comment revenir à la version précédente si nécessaire.
