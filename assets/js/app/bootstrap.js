@@ -214,9 +214,8 @@ document.querySelectorAll('#taxMode button').forEach(b => b.onclick = () => {
 document.querySelector('#taxRate').oninput = () => S.a && dividendsView();
 document.querySelector('#dividendTicker').onchange = () => S.a && dividendsView();
 document.querySelector('#costMetric').onchange = () => S.a && costsView();
-document.querySelector('#lineMetric').onchange = () => {
-    S.capitalSourceAuto = false;
-    refreshCapitalView()
+document.querySelector('#lineMetrics').onchange = event => {
+    if (event.target.matches('[data-capital-series]')) refreshCapitalView()
 };
 document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceChart', event.target.value);
 document.querySelector('#heatMetric').onchange = () => S.a && heat();

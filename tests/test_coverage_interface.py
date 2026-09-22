@@ -179,7 +179,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("document.addEventListener('mouseover'", application)
         self.assertIn("document.addEventListener('click'", application)
         self.assertIn("event.key === 'Escape'", application)
-        self.assertIn("Le latent des positions ouvertes est exclu", application)
+        self.assertIn("Le latent est exclu", application)
         self.assertIn(".metric-info-popover", styles)
 
     def test_generated_bundle_matches_every_view(self):
@@ -269,6 +269,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("const FRAGMENTS", i18n)
         self.assertIn("const REVERSE_FRAGMENTS", i18n)
         self.assertIn("translatedSource.split(from).join(to)", i18n)
+        self.assertIn("'Cashback': 'Cashback'", translations)
         self.assertIn("document.addEventListener('portfolio:languagechange'", application)
         for source in (
             "Données partielles",
@@ -315,18 +316,34 @@ class CoverageInterfaceTests(unittest.TestCase):
         # chartTooltip est créé dynamiquement au premier survol d’un graphique.
         self.assertEqual(selectors - identifiers, {"chartTooltip"})
 
-    def test_capital_chart_has_independent_api_and_csv_sources(self):
+    def test_capital_chart_supports_multiple_series_without_reconstructed_curve(self):
         summary = view_source("summary")
         application = APPLICATION.read_text(encoding="utf-8")
         snapshot_function = application.split("function snapshotChartPoints()", 1)[1].split("function renderCapitalChartForAvailableSource()", 1)[0]
         apply_snapshot = application.split("function applyApiSnapshot(snapshot)", 1)[1].split("function mergeApiHistory", 1)[0]
-        self.assertIn("Capital reconstitué (CSV)", summary)
-        self.assertIn("Valeur du portefeuille (API)", summary)
+        self.assertNotIn('value="capital"', summary)
+        self.assertNotIn("Capital reconstitué · fin de période", application)
+        self.assertIn('id="lineMetrics"', summary)
+        self.assertEqual(summary.count("data-capital-series"), 4)
+        self.assertIn('value="interpolated" data-capital-series checked', summary)
+        self.assertIn("Valeur du portefeuille API", summary)
+        self.assertIn("function interpolatedCapitalPoints", application)
+        self.assertIn("Math.exp(Math.log(previous.value)", application)
+        self.assertIn("cash + positionsValue", application)
+        self.assertIn("function selectedCapitalSeries", application)
+        self.assertIn("series.length > 1", application)
+        self.assertIn("lifetimeHistory = S.a ? chartMonths()", application)
+        self.assertIn("Flux externes nets · cumul depuis l’origine", application)
         self.assertNotIn("visible()", snapshot_function)
         self.assertIn("rawSnapshotPoints()", snapshot_function)
         self.assertIn("refreshCapitalView();", apply_snapshot)
-        self.assertIn("const hasCsv = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0", application)
+        self.assertIn("hasHistory = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0", application)
         self.assertIn("if (S.a) render();\n    else refreshCapitalView()", application)
+
+    def test_personal_manual_data_directory_is_ignored(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("manual_data/", ignored)
+        self.assertNotIn("manual_data/*.csv", ignored)
 
     def test_missing_metrics_explain_their_state_without_inventing_values(self):
         summary = view_source("summary")
@@ -360,16 +377,42 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("periodRealized = periodMonths.reduce", application)
         self.assertIn("periodIncome = periodMonths.reduce", application)
         self.assertIn("periodReturn = periodComplete", application)
-        self.assertIn("components.realized + components.income + components.costs", application)
+        self.assertIn("realized.gains + realized.losses + components.distributions - components.costs", application)
         self.assertIn("filtre appliqué à tous les montants ci-dessous", application)
-        self.assertIn('class="reconciliation-table"', summary)
+        self.assertIn('class="reconciliation-table" id="reconciliationBridge"', summary)
         self.assertIn('function renderCapitalSeriesLegend', application)
-        self.assertIn('class="capital-series-row${', application)
+        self.assertIn('class="capital-series-row selected"', application)
         self.assertNotIn('class="bridge-track"', application)
-        self.assertIn("function historicalRealizedLosses", application)
+        self.assertIn("function historicalRealizedBreakdown", application)
         self.assertIn("result < 0", application)
-        self.assertIn("Pertes réalisées sur la période", application)
-        self.assertIn("Déjà incluses dans le résultat réalisé", application)
+        self.assertIn("result > 0", application)
+        self.assertIn("Plus-values réalisées", application)
+        self.assertIn("Moins-values réalisées", application)
+        self.assertIn("label: 'Distributions'", application)
+        self.assertIn("label: 'Dividendes'", application)
+        self.assertIn("label: 'Intérêts sur les fonds'", application)
+        self.assertIn("components.cashback", application)
+        self.assertIn("label: 'Frais'", application)
+        self.assertIn("components.conversionFees", application)
+        self.assertIn("components.foreignWithholding", application)
+        self.assertIn("components.transactionTaxes", application)
+        self.assertIn("components.cardAndDepositFees", application)
+        self.assertIn("item.children?.length", application)
+        self.assertIn('details class="reconciliation-group"', application)
+        self.assertIn("Résultat net réalisé", application)
+        self.assertIn("total: true", application)
+
+    def test_max_performance_is_independent_from_selected_period(self):
+        summary = view_source("summary")
+        application = APPLICATION.read_text(encoding="utf-8")
+        for identifier in ("accountLifetimeValue", "accountLifetimeFunding", "accountLifetimePerformance", "accountLifetimePerformancePct"):
+            self.assertIn(f'id="{identifier}"', summary)
+        self.assertIn("Performance MAX", summary)
+        self.assertIn("utilise toujours la période MAX", summary)
+        self.assertIn("lifetime = profilePerformance(portfolio)", application)
+        self.assertIn("lifetime.gain", application)
+        self.assertIn("lifetime.simpleReturn", application)
+        self.assertNotIn("visibleHistoryRows(), lifetime", application)
 
     def test_investor_profile_uses_observed_metrics_without_inventing_a_risk_score(self):
         profile = view_source("profile")
@@ -435,13 +478,14 @@ class CoverageInterfaceTests(unittest.TestCase):
         performance = view_source("performance")
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertIn('id="historicalSummaryCards"', summary)
-        self.assertIn('id="capitalHistoryOption"', summary)
+        self.assertIn('id="lineMetrics"', summary)
+        self.assertNotIn('id="capitalHistoryOption"', summary)
         self.assertIn('id="capitalEvolutionPanel"', summary)
         self.assertIn('id="allocationPanel"', summary)
         self.assertIn('id="performanceSourceDescription"', performance)
         self.assertIn("apiOnly: S.activeSource === 'api'", application)
         self.assertIn("summaryCards.hidden = profile.apiOnly", application)
-        self.assertIn("Capital reconstitué (historique API)", application)
+        self.assertNotIn("Capital reconstitué (historique API)", application)
         self.assertIn("Activité documentée par l’historique API", application)
 
     def test_csv_and_api_datasets_are_never_silently_merged(self):
@@ -467,9 +511,10 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("validateDashboardRender", application)
         self.assertIn("capitalDocumented", application)
         self.assertIn("pnlDocumentedCum", application)
-        self.assertIn('stroke-dasharray="7 5"', application)
-        self.assertIn("Courbe partielle", application)
-        self.assertIn("Math.ceil(a.length / 12)", application)
+        self.assertIn("dash: '7 5'", application)
+        self.assertIn("item.key === 'pnl'", application)
+        self.assertIn("item.dash || '4 4'", application)
+        self.assertIn("Math.ceil(domain.length / 12)", application)
         self.assertIn('log_directory / "dashboard.ndjson"', ecs_logging)
 
     def test_rebalance_tool_is_complete_and_never_places_orders(self):

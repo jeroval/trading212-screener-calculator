@@ -77,7 +77,7 @@ function periodChartMonths() {
 }
 
 function applyChartRange(start, end) {
-    const snapshotMode = document.querySelector('#lineMetric')?.value === 'snapshot', current = snapshotMode ? snapshotChartPoints() : visible();
+    const current = S.a?.months?.length ? visible() : snapshotChartPoints();
     if (!start || !end || !current.length || start === current[0].month && end === current.at(-1).month) return;
     S.rangeHistory.push({ range: S.range, customRange: S.customRange ? { ...S.customRange } : null, zoom: +document.querySelector('#zoom').value });
     S.customRange = { start, end };
@@ -303,6 +303,144 @@ function bars(id, metric) {
     enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
+function interpolationInstrumentKey(item) {
+    return String(item?.ISIN || item?.isin || item?.instrument?.isin || item?.Ticker || item?.ticker || item?.instrument?.ticker || '').trim().toUpperCase()
+}
+
+function interpolationCashImpact(row) {
+    const action = row.Action || '', total = baseAmount(row, 'Total');
+    if (action === 'Deposit' || action === 'Withdrawal' || action === 'Card debit') return signedExternalFlow(row);
+    if (action === 'Market buy') return total === null ? null : -total;
+    if (action === 'Market sell' || /Dividend|Interest|cashback/i.test(action) || action === 'New card cost' || action === 'Currency conversion') return total;
+    return 0
+}
+
+function interpolatedUnitPrice(anchors, regime, timestamp) {
+    const candidates = (anchors || []).filter(anchor => anchor.regime === regime);
+    if (!candidates.length) return { value: null, method: 'unavailable' };
+    let previous = null, next = null;
+    candidates.forEach(anchor => {
+        if (anchor.timestamp <= timestamp && (!previous || anchor.timestamp > previous.timestamp)) previous = anchor;
+        if (anchor.timestamp >= timestamp && (!next || anchor.timestamp < next.timestamp)) next = anchor
+    });
+    if (previous && next && previous.timestamp !== next.timestamp) {
+        const ratio = (timestamp - previous.timestamp) / (next.timestamp - previous.timestamp),
+            value = previous.value > 0 && next.value > 0
+                ? Math.exp(Math.log(previous.value) + ratio * (Math.log(next.value) - Math.log(previous.value)))
+                : previous.value + ratio * (next.value - previous.value);
+        return { value, method: 'interpolated' }
+    }
+    if (previous) return { value: previous.value, method: previous.timestamp === timestamp ? 'observed' : 'carried' };
+    if (next) return { value: next.value, method: 'backfilled' };
+    return { value: null, method: 'unavailable' }
+}
+
+function interpolatedCapitalPoints() {
+    if (!S.data.length || !S.a?.months?.length) return [];
+    const ordered = [...S.data].filter(row => row['Time (UTC)']).sort((left, right) => new Date(left['Time (UTC)']) - new Date(right['Time (UTC)'])),
+        splitDays = new Map(), anchors = new Map(), quantities = new Map(), snapshots = Array.isArray(S.live?.snapshots) ? [...S.live.snapshots] : [];
+    ordered.forEach(row => {
+        if (!/Stock distribution|Stock split open|Stock split close/.test(row.Action || '')) return;
+        const key = interpolationInstrumentKey(row), day = String(row['Time (UTC)']).slice(0, 10);
+        if (key && day) (splitDays.get(key) || splitDays.set(key, new Set()).get(key)).add(day)
+    });
+    const boundaries = new Map([...splitDays].map(([key, days]) => [key, [...days].sort().map(day => Date.parse(`${day}T00:00:00Z`))])),
+        regimeAt = (key, timestamp) => (boundaries.get(key) || []).filter(boundary => boundary <= timestamp).length,
+        addAnchor = (key, timestamp, value) => {
+            if (!key || !Number.isFinite(timestamp) || !Number.isFinite(value) || value <= 0) return;
+            const list = anchors.get(key) || [];
+            list.push({ timestamp, value, regime: regimeAt(key, timestamp) });
+            anchors.set(key, list)
+        };
+    ordered.forEach(row => {
+        if (!['Market buy', 'Market sell'].includes(row.Action)) return;
+        const quantity = n(row['No. of shares']), total = baseAmount(row, 'Total'), timestamp = Date.parse(row['Time (UTC)']);
+        if (quantity > 0 && total !== null) addAnchor(interpolationInstrumentKey(row), timestamp, Math.abs(total / quantity))
+    });
+    snapshots.sort((left, right) => String(left.syncedAt || left.date).localeCompare(String(right.syncedAt || right.date)));
+    const latestSnapshot = snapshots.at(-1), latestTimestamp = Date.parse(String(latestSnapshot?.syncedAt || latestSnapshot?.date || S.live?.syncedAt || '')),
+        livePositions = Array.isArray(latestSnapshot?.positions) && latestSnapshot.positions.length ? latestSnapshot.positions : Array.isArray(S.live?.positions) ? S.live.positions : [];
+    livePositions.forEach(position => {
+        const quantity = finiteApiNumber(position.quantity), value = finiteApiNumber(position.currentValue ?? position.walletImpact?.currentValue);
+        if (quantity > 0 && value !== null) addAnchor(interpolationInstrumentKey(position), latestTimestamp, value / quantity)
+    });
+    anchors.forEach(list => list.sort((left, right) => left.timestamp - right.timestamp));
+    const lastHistoryDay = String(ordered.at(-1)?.['Time (UTC)'] || '').slice(0, 10),
+        latestObservedDay = String(latestSnapshot?.date || latestSnapshot?.syncedAt || '').slice(0, 10),
+        latestAvailableDay = [lastHistoryDay, latestObservedDay].filter(Boolean).sort().at(-1) || lastHistoryDay;
+    let rowIndex = 0, cash = 0, cashReliable = true;
+    return S.a.months.map(month => {
+        const year = Number(month.month.slice(0, 4)), monthNumber = Number(month.month.slice(5, 7)),
+            naturalCutoff = Date.UTC(year, monthNumber, 0, 23, 59, 59, 999),
+            isLatestMonth = latestAvailableDay.startsWith(month.month),
+            cutoff = isLatestMonth ? Date.parse(`${latestAvailableDay}T23:59:59.999Z`) : naturalCutoff;
+        while (rowIndex < ordered.length && Date.parse(ordered[rowIndex]['Time (UTC)']) <= cutoff) {
+            const row = ordered[rowIndex++], action = row.Action || '', key = interpolationInstrumentKey(row), quantity = n(row['No. of shares']),
+                impact = interpolationCashImpact(row);
+            if (impact === null) cashReliable = false;
+            else cash += impact;
+            if (key && action === 'Market buy') quantities.set(key, (quantities.get(key) || 0) + quantity);
+            else if (key && action === 'Market sell') quantities.set(key, Math.max(0, (quantities.get(key) || 0) - quantity));
+            else if (key && (action === 'Stock distribution' || action === 'Stock split open')) quantities.set(key, (quantities.get(key) || 0) + quantity);
+            else if (key && action === 'Stock split close') quantities.set(key, Math.max(0, (quantities.get(key) || 0) - quantity))
+        }
+        let positionsValue = 0, interpolatedPositions = 0, carriedPositions = 0, backfilledPositions = 0, unavailablePositions = 0;
+        quantities.forEach((quantity, key) => {
+            if (quantity <= 1e-7) return;
+            const price = interpolatedUnitPrice(anchors.get(key), regimeAt(key, cutoff), cutoff);
+            if (price.value === null) unavailablePositions++;
+            else {
+                positionsValue += quantity * price.value;
+                if (price.method === 'interpolated') interpolatedPositions++;
+                else if (price.method === 'carried') carriedPositions++;
+                else if (price.method === 'backfilled') backfilledPositions++
+            }
+        });
+        let estimatedValue = unavailablePositions ? null : cash + positionsValue, displayedCash = cash,
+            displayedPositionsValue = positionsValue, pointCashReliable = cashReliable, observed = false, observedDate = '';
+        if (latestSnapshot && latestObservedDay.startsWith(month.month)) {
+            const observedValue = finiteApiNumber(latestSnapshot.totalValue), observedCash = finiteApiNumber(latestSnapshot.cashAvailable),
+                observedPositions = finiteApiNumber(latestSnapshot.investments?.currentValue);
+            if (observedValue !== null) {
+                estimatedValue = observedValue;
+                if (observedCash !== null) displayedCash = observedCash;
+                if (observedPositions !== null) displayedPositionsValue = observedPositions;
+                pointCashReliable = observedCash !== null;
+                observed = true;
+                observedDate = latestObservedDay
+            }
+        }
+        return {
+            month: month.month,
+            estimatedValue,
+            cash: displayedCash,
+            positionsValue: displayedPositionsValue,
+            cashReliable: pointCashReliable,
+            interpolatedPositions,
+            carriedPositions,
+            backfilledPositions,
+            unavailablePositions,
+            observed,
+            observedDate
+        }
+    })
+}
+
+function interpolatedCapitalChartPoints() {
+    const visibleMonths = new Set(visible().map(month => month.month)), grouped = new Map();
+    interpolatedCapitalPoints().filter(point => visibleMonths.has(point.month)).forEach(point => {
+        const key = intervalKey(point.month), previous = grouped.get(key), rangeStart = previous?.rangeStart || point.month;
+        grouped.set(key, {
+            ...point,
+            key,
+            rangeStart,
+            rangeEnd: point.month,
+            label: S.interval === 'year' ? key : S.interval === 'quarter' ? `T${key.at(-1)} ${key.slice(0,4)}` : mn(point.month)
+        })
+    });
+    return [...grouped.values()]
+}
+
 function rawSnapshotPoints() {
     if (S.activeSource !== 'api') return [];
     const snapshots = Array.isArray(S.live?.snapshots) ? [...S.live.snapshots] : [], byDay = new Map();
@@ -338,18 +476,57 @@ function snapshotChartPoints() {
     return [...grouped.values()]
 }
 
+function capitalSeriesDefinitions() {
+    const history = S.a ? periodChartMonths() : [], lifetimeHistory = S.a ? chartMonths() : [];
+    return [
+        {
+            key: 'interpolated', label: 'Capital interpolé · estimation', color: '#a88bff', dash: '7 5',
+            help: 'Trésorerie reconstruite plus positions valorisées par interpolation géométrique entre les prix de transaction. Le dernier point peut être ancré sur un instantané API observé.',
+            data: S.a ? interpolatedCapitalChartPoints() : [], get: point => point.estimatedValue,
+            currency: () => S.baseCurrency
+        },
+        {
+            key: 'contrib', label: 'Flux externes nets · cumul depuis l’origine', color: '#f5b955',
+            help: 'Dépôts cumulés moins retraits et paiements par carte depuis l’ouverture du compte, aux dates de la période affichée. L’écart avec le capital interpolé représente ainsi la performance cumulée approximative.',
+            data: lifetimeHistory, get: point => point.contrib, currency: () => S.baseCurrency
+        },
+        {
+            key: 'pnl', label: 'Résultat documenté · cumul période', color: '#35d39e',
+            help: 'Cumul des résultats de ventes, dividendes, intérêts et cashback, diminués des frais documentés depuis le début de la période affichée. Le latent est exclu.',
+            data: history, get: point => point.pnlCum ?? point.pnlDocumentedCum, currency: () => S.baseCurrency
+        },
+        {
+            key: 'snapshot', label: 'Valeur du portefeuille API', color: '#6ea2ff',
+            help: 'Valeur totale enregistrée par chaque instantané API : positions ouvertes valorisées au marché plus trésorerie.',
+            data: snapshotChartPoints(), get: point => finiteApiNumber(point.totalValue),
+            currency: point => point.currency || S.live?.account?.currency || 'EUR'
+        }
+    ]
+}
+
+function selectedCapitalSeries() {
+    const selected = new Set([...document.querySelectorAll('#lineMetrics [data-capital-series]:checked:not(:disabled)')].map(input => input.value));
+    return capitalSeriesDefinitions().filter(series => selected.has(series.key))
+}
+
 function renderCapitalChartForAvailableSource() {
-    const selector = document.querySelector('#lineMetric'), svg = document.querySelector('#capitalChart');
-    if (!selector || !svg) return;
+    const controls = [...document.querySelectorAll('#lineMetrics [data-capital-series]')], svg = document.querySelector('#capitalChart');
+    if (!controls.length || !svg) return;
     renderSourceAwareInterface();
-    const hasCsv = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0;
-    [...selector.options].forEach(option => {
-        const csvOption = option.value !== 'snapshot';
-        option.disabled = csvOption ? !hasCsv : !hasApi
+    const hasHistory = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0,
+        hasInterpolation = hasHistory && interpolatedCapitalPoints().some(point => Number.isFinite(point.estimatedValue)),
+        availability = { interpolated: hasInterpolation, contrib: hasHistory, pnl: hasHistory, snapshot: hasApi };
+    controls.forEach(input => {
+        input.disabled = !availability[input.value];
+        if (input.disabled) input.checked = false
     });
-    const selectedAvailable = selector.value === 'snapshot' ? hasApi : hasCsv;
-    if (S.capitalSourceAuto || !selectedAvailable) selector.value = hasCsv ? 'capital' : hasApi ? 'snapshot' : 'capital';
-    if (!hasCsv && hasApi) {
+    if (!controls.some(input => input.checked && !input.disabled)) {
+        const fallback = controls.find(input => input.value === 'interpolated' && !input.disabled)
+            || controls.find(input => input.value === 'snapshot' && !input.disabled)
+            || controls.find(input => !input.disabled);
+        if (fallback) fallback.checked = true
+    }
+    if (!hasHistory && hasApi) {
         const months = new Set(rawSnapshotPoints().map(item => item.month)).size, zoom = document.querySelector('#zoom');
         zoom.max = Math.max(3, months);
         zoom.value = Math.min(Number(S.range) || months, Math.max(3, months))
@@ -365,97 +542,95 @@ function refreshCapitalView() {
     maskPrivateValues()
 }
 
-function renderCapitalSeriesLegend(selectedKey) {
+function renderCapitalSeriesLegend(series) {
     const target = document.querySelector('#capitalSeriesLegend');
     if (!target) return;
-    const history = S.a ? periodChartMonths() : [], snapshot = snapshotChartPoints().at(-1), latest = history.at(-1),
-        historicalValue = (field, documentedField) => latest ? latest[field] ?? latest[documentedField] : null,
-        rows = [
-            { key: 'capital', label: 'Capital reconstitué · fin de période', help: 'Valeur comptable reconstituée à la fin de la période affichée : flux externes cumulés depuis l’origine plus résultats documentés. Ce n’est pas une valorisation historique de marché.', value: historicalValue('capital', 'capitalDocumented'), period: latest ? intervalLabel(latest) : '', currency: S.baseCurrency },
-            { key: 'contrib', label: 'Flux externes nets · période', help: 'Dépôts moins retraits et paiements par carte dans la période actuellement sélectionnée.', value: latest?.contrib, period: latest ? intervalLabel(latest) : '', currency: S.baseCurrency },
-            { key: 'pnl', label: 'Résultat documenté · période', help: 'Résultats de ventes, dividendes, intérêts et cashback, diminués des frais documentés dans la période sélectionnée. Le latent des positions ouvertes est exclu.', value: historicalValue('pnlCum', 'pnlDocumentedCum'), period: latest ? intervalLabel(latest) : '', currency: S.baseCurrency },
-            { key: 'snapshot', label: 'Valeur du portefeuille', help: 'Dernière valeur totale enregistrée par l’API : positions ouvertes valorisées au marché plus trésorerie.', value: finiteApiNumber(snapshot?.totalValue), period: snapshot ? formatDay(snapshot.date) : '', currency: snapshot?.currency || S.live?.account?.currency || 'EUR' }
-        ].filter(row => Number.isFinite(row.value));
-    target.innerHTML = rows.length ? rows.map(row => `<div class="capital-series-row${row.key === selectedKey ? ' selected' : ''}"><span><span class="metric-label">${e(row.label)} ${metricInfoButton(row.label, row.help)}</span><small>${e(row.period)}</small></span><strong>${apiCurrency(row.value, row.currency)}</strong></div>`).join('') : '<div class="empty">Aucune valeur disponible</div>'
+    const rows = series.map(item => {
+        const point = item.data.filter(entry => Number.isFinite(item.get(entry))).at(-1);
+        if (!point) return null;
+        return {
+            ...item, value: item.get(point), currencyCode: item.currency(point),
+            period: (point.observedDate ? formatDay(point.observedDate) : point.date ? formatDay(point.date) : intervalLabel(point))
+                + (['contrib', 'pnl'].includes(item.key) && point.cumulativeReliable === false ? ' · partiel' : '')
+        }
+    }).filter(Boolean);
+    target.innerHTML = rows.length ? rows.map(row => `<div class="capital-series-row selected" style="--series-color:${row.color}"><span><span class="metric-label">${e(row.label)} ${metricInfoButton(row.label, row.help)}</span><small>${e(row.period)}</small></span><strong>${apiCurrency(row.value, row.currencyCode)}</strong></div>`).join('') : '<div class="empty">Aucune courbe sélectionnée</div>'
 }
 
 function line() {
-    let svg = document.querySelector('#capitalChart'), selector = document.querySelector('#lineMetric'),
-        key = selector.value,
-        a = key === 'snapshot' ? snapshotChartPoints() : S.a ? periodChartMonths() : [],
-        W = 760,
-        H = 310,
-        p = {
-            l: 53,
-            r: 15,
-            t: 18,
-            b: 38
-        },
-        get = x => key === 'pnl' ? x.pnlCum ?? x.pnlDocumentedCum : key === 'capital' ? x.capital ?? x.capitalDocumented : key === 'snapshot' ? finiteApiNumber(x.totalValue) : x[key],
-        subtitle = document.querySelector('#capitalChartSubtitle'), profile = sourceProfile(), historySource = profile.apiOnly ? 'l’historique API' : 'la couverture CSV importée';
-    renderCapitalSeriesLegend(key);
-    if (subtitle) subtitle.textContent = key === 'snapshot' ? 'Valorisations exactes enregistrées par les instantanés API — aucun historique de cours n’est inventé' : `Apports et résultats documentés dans ${historySource}`;
-    if (!a.length) {
+    const svg = document.querySelector('#capitalChart'), series = selectedCapitalSeries(), W = 760, H = 310,
+        p = { l: 53, r: 15, t: 18, b: 38 }, subtitle = document.querySelector('#capitalChartSubtitle'),
+        pointKey = point => point.key || point.month;
+    renderCapitalSeriesLegend(series);
+    if (subtitle) subtitle.textContent = !series.length
+        ? 'Cochez une ou plusieurs courbes à afficher'
+        : series.length > 1
+            ? 'Comparaison superposée sur une même échelle monétaire'
+            : series[0].key === 'interpolated'
+                ? 'Estimation : trésorerie reconstruite + positions interpolées entre les prix de transaction'
+                : series[0].key === 'snapshot'
+                    ? 'Valorisations exactes enregistrées par les instantanés API'
+                    : series[0].help;
+    if (!series.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = `<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">${key === 'snapshot' ? 'Aucun instantané API dans la période affichée' : profile.apiOnly ? 'Aucune donnée historique API dans la période affichée' : 'Aucune donnée CSV dans la période affichée'}</text>`;
+        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Cochez au moins une courbe</text>';
         disableChartHover(svg);
         return
     }
-    let
-        v = a.map(get).filter(Number.isFinite);
-    if (!v.length) {
+    const domain = [...new Set(series.flatMap(item => item.data.map(pointKey).filter(Boolean)))].sort(),
+        domainIndex = new Map(domain.map((key, index) => [key, index])),
+        values = series.flatMap(item => item.data.map(item.get).filter(Number.isFinite));
+    if (!domain.length || !values.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Cumul non calculable : conversion ou historique manquant</text>';
+        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Aucune valeur calculable dans la période affichée</text>';
         disableChartHover(svg);
         return
     }
-    let
-        max = Math.max(1, ...v),
-        min = Math.min(0, ...v),
-        span = max - min,
-        X = i => p.l + i * (W - p.l - p.r) / Math.max(1, a.length - 1),
+    const max = Math.max(1, ...values), min = Math.min(0, ...values), span = max - min,
+        X = i => p.l + i * (W - p.l - p.r) / Math.max(1, domain.length - 1),
         Y = z => p.t + (max - z) / span * (H - p.t - p.b),
-        known = a.map((item, index) => ({ item, index, value: get(item) })).filter(point => Number.isFinite(point.value)),
-        pts = known.map(point => `${X(point.index)},${Y(point.value)}`).join(' '),
-        allKnown = known.length === a.length,
-        partialStart = ['capital', 'pnl'].includes(key) ? a.findIndex(item => item.cumulativeReliable === false) : -1,
-        partial = partialStart >= 0,
-        exactPoints = known.filter(point => !partial || point.index < partialStart),
-        partialPoints = partial ? known.filter(point => point.index >= Math.max(0, partialStart - 1)) : [],
-        exactPath = exactPoints.map(point => `${X(point.index)},${Y(point.value)}`).join(' '),
-        partialPath = partialPoints.map(point => `${X(point.index)},${Y(point.value)}`).join(' '),
-        s = axes(W, H, p, min, max, x => Math.round(x) + '€')
-            + (!partial && allKnown ? `<polygon points="${p.l},${H-p.b} ${pts} ${X(a.length-1)},${H-p.b}" fill="#6ea2ff18"/>` : '')
-            + (exactPath ? `<polyline points="${exactPath}" fill="none" stroke="#6ea2ff" stroke-width="3"/>` : '')
-            + (partialPath ? `<polyline points="${partialPath}" fill="none" stroke="#f5b955" stroke-width="3" stroke-dasharray="7 5"/>` : '');
-    if (partial) {
-        if (subtitle) subtitle.textContent += ` · cumul documenté partiel (${S.a.excludedAmounts} montant(s) exclu(s))`;
-        s += `<text x="${W-p.r}" y="${p.t+11}" text-anchor="end" fill="#f5b955" font-size="10">Courbe partielle : ${S.a.excludedAmounts} montant(s) exclu(s)</text>`;
-        dashboardLog('warning', 'chart_partial_data', `${S.a.excludedAmounts} montant(s) non convertibles ; cumul documenté affiché en pointillés`, 'summary.capital')
-    } else if (!allKnown) {
-        s += `<text x="${W-p.r}" y="${p.t+11}" text-anchor="end" fill="#f5b955" font-size="10">Courbe interrompue : donnée non convertible</text>`;
-        dashboardLog('warning', 'chart_incomplete_data', 'Au moins un point du graphique ne peut pas être calculé', 'summary.capital')
-    }
-    const labelStep = Math.max(1, Math.ceil(a.length / 12));
-    a.forEach((x, i) => {
-        const partialPoint = partial && i >= partialStart, color = partialPoint ? '#f5b955' : '#6ea2ff';
-        if (Number.isFinite(get(x))) s += `<circle cx="${X(i)}" cy="${Y(get(x))}" r="4" fill="#121b2c" stroke="${color}" stroke-width="2"/>`;
-        if (i % labelStep === 0 || i === a.length - 1) s += `<text x="${X(i)}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`
+        seriesMaps = new Map(series.map(item => [item.key, new Map(item.data.map(point => [pointKey(point), point]))]));
+    let s = axes(W, H, p, min, max, value => Math.round(value) + '€');
+    series.forEach(item => {
+        const known = item.data.map(point => ({ point, index: domainIndex.get(pointKey(point)), value: item.get(point) }))
+            .filter(entry => Number.isFinite(entry.value) && Number.isFinite(entry.index)),
+            path = known.map(entry => `${X(entry.index)},${Y(entry.value)}`).join(' '),
+            partial = item.key === 'pnl' && known.some(entry => entry.point.cumulativeReliable === false),
+            dash = (item.dash || partial) ? ` stroke-dasharray="${item.dash || '4 4'}"` : '';
+        if (path) s += `<polyline points="${path}" fill="none" stroke="${item.color}" stroke-width="3"${dash}/>`;
+        known.forEach(entry => {
+            s += `<circle cx="${X(entry.index)}" cy="${Y(entry.value)}" r="3.5" fill="#121b2c" stroke="${item.color}" stroke-width="2"/>`
+        })
+    });
+    const labelStep = Math.max(1, Math.ceil(domain.length / 12));
+    domain.forEach((key, index) => {
+        if (index % labelStep !== 0 && index !== domain.length - 1) return;
+        const point = series.map(item => seriesMaps.get(item.key).get(key)).find(Boolean);
+        s += `<text x="${X(index)}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${point ? intervalLabel(point) : e(key)}</text>`
     });
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = s;
-    enableChartHover(svg, known.map(({ item: x, index: i }) => ({ x: X(i), y: Y(get(x)), color: partial && i >= partialStart ? '#f5b955' : '#6ea2ff', title: intervalLabel(x), rangeStart: x.rangeStart, rangeEnd: x.rangeEnd, rows: key === 'snapshot' ? [
-        { label: 'Valeur totale', value: apiCurrencyOrDash(get(x), x.currency || 'EUR'), color: '#6ea2ff' },
-        { label: 'Positions', value: apiCurrencyOrDash(x.investments?.currentValue, x.currency || 'EUR') },
-        { label: 'Trésorerie', value: apiCurrencyOrDash(x.cashAvailable, x.currency || 'EUR') },
-        { label: 'Latent', value: apiCurrencyOrDash(x.investments?.unrealizedProfitLoss, x.currency || 'EUR'), color: finiteApiNumber(x.investments?.unrealizedProfitLoss) >= 0 ? '#35d39e' : '#ff697e' }
-    ] : [
-        { label: key === 'capital' ? profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV' : key === 'pnl' ? 'Résultat documenté · période' : 'Flux externes nets · période', value: money.format(get(x)), color: '#6ea2ff' },
-        { label: profile.apiOnly ? 'Capital reconstitué API' : 'Capital reconstitué CSV', value: Number.isFinite(x.capital) ? money.format(x.capital) : `${money.format(x.capitalDocumented)} documentés` },
-        { label: 'Résultat documenté · période', value: Number.isFinite(x.pnlCum) ? money.format(x.pnlCum) : `${money.format(x.pnlDocumentedCum)} documentés` },
-        { label: 'Flux externes nets · période', value: money.format(x.contrib) },
-        ...(x.cumulativeReliable === false ? [{ label: 'Fiabilité', value: 'Partiel · montant(s) exclu(s)', color: '#f5b955' }] : [])
-    ] })), { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
+    const hover = domain.map((key, index) => {
+        const entries = series.map(item => ({ item, point: seriesMaps.get(item.key).get(key) }))
+            .filter(entry => entry.point && Number.isFinite(entry.item.get(entry.point))),
+            representative = entries[0]?.point;
+        if (!representative) return null;
+        const rows = entries.map(entry => ({
+            label: entry.item.label,
+            value: apiCurrency(entry.item.get(entry.point), entry.item.currency(entry.point)),
+            color: entry.item.color
+        }));
+        const interpolation = entries.find(entry => entry.item.key === 'interpolated')?.point;
+        if (interpolation) rows.push({
+            label: 'Méthode',
+            value: interpolation.observed ? `Instantané API · ${formatDay(interpolation.observedDate)}` : `${interpolation.interpolatedPositions} interpolée(s) · ${interpolation.carriedPositions} reportée(s) · ${interpolation.backfilledPositions} rétropolée(s)`
+        });
+        return {
+            x: X(index), y: Y(entries[0].item.get(entries[0].point)), color: entries[0].item.color,
+            title: intervalLabel(representative), rangeStart: representative.rangeStart, rangeEnd: representative.rangeEnd, rows
+        }
+    }).filter(Boolean);
+    enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
 function allocationSource() {

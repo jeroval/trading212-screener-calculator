@@ -142,6 +142,15 @@
         padding: 14px
     }
 
+    .capital-series-controls {
+        justify-content: flex-start;
+        max-width: none
+    }
+
+    .capital-series-controls label {
+        flex: 1 1 145px
+    }
+
     .cards strong,
     .activity-cards strong,
     .realized-cards strong {
@@ -211,6 +220,7 @@
 
     .coverage-facts,
     .coverage-controls,
+    .lifetime-cards,
     .reconciliation-cards,
     .reconciliation-layout {
         grid-template-columns: 1fr

@@ -56,20 +56,13 @@
       Apports et résultats documentés dans la couverture importée
      </p>
     </div>
-    <select id="lineMetric">
-     <option value="capital" id="capitalHistoryOption">
-     Capital reconstitué (CSV)
-     </option>
-     <option value="pnl">
-      Résultat documenté
-     </option>
-     <option value="contrib">
-      Flux externes nets
-     </option>
-     <option value="snapshot">
-      Valeur du portefeuille (API)
-     </option>
-    </select>
+    <fieldset class="capital-series-controls" id="lineMetrics">
+     <legend>Courbes affichées</legend>
+     <label><input type="checkbox" value="interpolated" data-capital-series checked><i style="--series-color:#a88bff"></i>Capital interpolé</label>
+     <label><input type="checkbox" value="contrib" data-capital-series><i style="--series-color:#f5b955"></i>Flux externes nets</label>
+     <label><input type="checkbox" value="pnl" data-capital-series><i style="--series-color:#35d39e"></i>Résultat documenté</label>
+     <label><input type="checkbox" value="snapshot" data-capital-series><i style="--series-color:#6ea2ff"></i>Valeur du portefeuille API</label>
+    </fieldset>
    </div>
    <div class="capital-chart-layout">
     <svg id="capitalChart"></svg>
@@ -93,20 +86,27 @@
   </article>
 
  <div class="grid summary-details-grid">
-  <article class="panel wide reconciliation-panel" id="accountReconciliation" hidden>
+ <article class="panel wide reconciliation-panel" id="accountReconciliation" hidden>
    <div class="head"><div><h2>Flux et résultats observés</h2><p id="reconciliationPeriod">Mouvements identifiés dans l’historique importé</p></div><span class="quality-status info" id="reconciliationStatus">À calculer</span></div>
+   <div class="reconciliation-section-heading"><h3>Situation globale</h3><span class="badge">MAX</span></div>
+   <section class="realized-cards lifetime-cards">
+    <article><small>Valeur actuelle</small><strong id="accountLifetimeValue">—</strong><span>Positions + liquidités</span></article>
+    <article><small>Apports nets MAX</small><strong id="accountLifetimeFunding">—</strong><span>Dépôts − retraits et paiements carte</span></article>
+    <article class="lifetime-performance-card"><small><span class="metric-label">Performance MAX <button type="button" class="metric-info-trigger" aria-label="Explication : performance MAX" aria-expanded="false" data-info="Performance depuis la création du compte : valeur actuelle des positions et liquidités moins tous les apports nets depuis l’ouverture (dépôts moins retraits et paiements par carte). Le pourcentage rapporte cette différence aux apports nets. C’est un rendement simple, non annualisé et non pondéré selon la date des versements. Cet indicateur utilise toujours la période MAX et ne change pas avec la période sélectionnée.">🛈</button></span></small><strong id="accountLifetimePerformance">—</strong><span id="accountLifetimePerformancePct">Valeur actuelle − apports nets</span></article>
+   </section>
+   <div class="reconciliation-section-heading"><h3>Période sélectionnée</h3><small>Indicateurs ajustés au filtre</small></div>
    <section class="realized-cards reconciliation-cards">
     <article><small>Dépôts observés</small><strong id="accountDeposits">—</strong><span>Somme des versements importés</span></article>
     <article><small>Retraits observés</small><strong id="accountWithdrawals">—</strong><span>Retraits et paiements carte</span></article>
     <article><small>Apports nets</small><strong id="accountNetFunding">—</strong><span>Dépôts − retraits</span></article>
-    <article><small id="accountGainLabel">Résultat documenté</small><strong id="accountTotalGain">—</strong><span id="accountTotalGainPct">Ventes + revenus − frais</span></article>
+    <article><small id="accountGainLabel">Résultat net réalisé</small><strong id="accountTotalGain">—</strong><span id="accountTotalGainPct">Plus-values − pertes + revenus − frais</span></article>
    </section>
    <div class="reconciliation-layout">
     <div class="reconciliation-components">
-     <h3>Résultats documentés</h3>
-     <table class="reconciliation-table"><tbody id="reconciliationBridge"></tbody></table>
+     <h3>Calcul du résultat net réalisé</h3>
+     <div class="reconciliation-table" id="reconciliationBridge"></div>
     </div>
-    <aside id="reconciliationNotice">Le gain sur flux compare directement la valeur actuelle aux apports nets. Les résultats documentés servent au contrôle et ne doivent pas être additionnés une seconde fois.</aside>
+    <aside id="reconciliationNotice">Chaque composante documentée est affichée séparément afin de rendre le calcul vérifiable.</aside>
    </div>
   </article>
   <article class="panel" id="allocationPanel">

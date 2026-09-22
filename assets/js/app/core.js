@@ -26,7 +26,6 @@ const S = {
         privacy: false,
         live: null,
         apiActivity: null,
-        capitalSourceAuto: true,
         rebalanceTargets: {},
         connectorAvailable: false,
         connectorVersion: 0,
