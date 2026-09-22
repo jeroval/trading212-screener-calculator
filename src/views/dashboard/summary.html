@@ -1,0 +1,124 @@
+<section class="view active" id="summary">
+ <p class="view-period">Période des graphiques : <b id="summaryPeriod">—</b></p>
+ <section class="cards" id="historicalSummaryCards">
+ <article>
+  <small id="capitalMetricLabel">
+   Capital reconstitué CSV
+  </small>
+  <strong id="capital">
+   —
+  </strong>
+  <span id="capitalMetricDetail">
+   Apports observés + résultats documentés
+  </span>
+ </article>
+ <article>
+  <small id="returnMetricLabel">
+   Rendement réalisé estimé
+  </small>
+  <strong id="return">
+   —
+  </strong>
+  <span id="returnEur">
+   —
+  </span>
+ </article>
+ <article>
+  <small id="realizedMetricLabel">
+   Résultat réalisé
+  </small>
+  <strong id="realized">
+   —
+  </strong>
+  <span id="realizedMetricDetail">
+   Ventes clôturées
+  </span>
+ </article>
+ <article>
+  <small>
+   Revenus
+  </small>
+  <strong id="income">
+   —
+  </strong>
+  <span id="incomeMetricDetail">
+   Dividendes et intérêts
+  </span>
+ </article>
+ </section>
+ <article class="panel" id="capitalEvolutionPanel">
+   <div class="head">
+    <div>
+     <h2 id="capitalChartTitle">
+      Évolution du capital
+     </h2>
+     <p id="capitalChartSubtitle">
+      Apports et résultats documentés dans la couverture importée
+     </p>
+    </div>
+    <select id="lineMetric">
+     <option value="capital" id="capitalHistoryOption">
+     Capital reconstitué (CSV)
+     </option>
+     <option value="pnl">
+      Résultat documenté
+     </option>
+     <option value="contrib">
+      Flux externes nets
+     </option>
+     <option value="snapshot">
+      Valeur du portefeuille (API)
+     </option>
+    </select>
+   </div>
+   <div class="capital-chart-layout">
+    <svg id="capitalChart"></svg>
+    <aside class="capital-side-panel">
+     <section>
+      <h3>Dernières valeurs du graphique</h3>
+      <div class="capital-series-legend" id="capitalSeriesLegend"></div>
+     </section>
+     <section class="live-portfolio" id="livePortfolio" hidden>
+      <div class="capital-side-heading"><h3>Situation actuelle</h3><span class="badge">API</span></div>
+      <small id="liveSyncDate">Instantané connecté</small>
+      <dl class="capital-current-values">
+       <div><dt>Valeur des positions <small id="livePositionCount">—</small></dt><dd id="liveCurrentValue">—</dd></div>
+       <div><dt>Capital investi <small>Prix de revient API</small></dt><dd id="liveTotalCost">—</dd></div>
+       <div><dt><span class="metric-label">Résultat latent <button type="button" class="metric-info-trigger" aria-label="Explication : résultat latent" aria-expanded="false" data-info="Différence entre la valeur de marché actuelle des positions ouvertes et leur prix de revient API. Les ventes déjà clôturées sont exclues.">🛈</button></span><small id="liveUnrealizedPct">—</small></dt><dd id="liveUnrealized">—</dd></div>
+       <div><dt>Trésorerie disponible <small id="liveCurrency">—</small></dt><dd id="liveCash">—</dd></div>
+      </dl>
+     </section>
+    </aside>
+   </div>
+  </article>
+
+ <div class="grid summary-details-grid">
+  <article class="panel wide reconciliation-panel" id="accountReconciliation" hidden>
+   <div class="head"><div><h2>Flux et résultats observés</h2><p id="reconciliationPeriod">Mouvements identifiés dans l’historique importé</p></div><span class="quality-status info" id="reconciliationStatus">À calculer</span></div>
+   <section class="realized-cards reconciliation-cards">
+    <article><small>Dépôts observés</small><strong id="accountDeposits">—</strong><span>Somme des versements importés</span></article>
+    <article><small>Retraits observés</small><strong id="accountWithdrawals">—</strong><span>Retraits et paiements carte</span></article>
+    <article><small>Apports nets</small><strong id="accountNetFunding">—</strong><span>Dépôts − retraits</span></article>
+    <article><small id="accountGainLabel">Résultat documenté</small><strong id="accountTotalGain">—</strong><span id="accountTotalGainPct">Ventes + revenus − frais</span></article>
+   </section>
+   <div class="reconciliation-layout">
+    <div class="reconciliation-components">
+     <h3>Résultats documentés</h3>
+     <table class="reconciliation-table"><tbody id="reconciliationBridge"></tbody></table>
+    </div>
+    <aside id="reconciliationNotice">Le gain sur flux compare directement la valeur actuelle aux apports nets. Les résultats documentés servent au contrôle et ne doivent pas être additionnés une seconde fois.</aside>
+   </div>
+  </article>
+  <article class="panel" id="allocationPanel">
+   <h2>
+    Répartition actuelle
+   </h2>
+   <p id="allocationBasis">
+    Pondération des positions ouvertes
+   </p>
+   <div class="allocation-treemap" id="allocationTreemap" role="list" aria-label="Pondération des positions ouvertes">
+    <div class="empty">Aucune position ouverte</div>
+   </div>
+  </article>
+ </div>
+</section>

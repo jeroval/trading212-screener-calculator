@@ -1,0 +1,166 @@
+/* Application shell ------------------------------------------------------ */
+.app-layout {
+    display: grid;
+    grid-template-columns: 238px minmax(0, 1fr);
+    min-height: 100vh
+}
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    padding: 20px 14px;
+    overflow-y: auto;
+    background: #0b1220;
+    border-right: 1px solid var(--line)
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 7px 22px
+}
+
+.sidebar-brand strong,
+.sidebar-brand small {
+    display: block
+}
+
+.sidebar-brand small {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 10px
+}
+
+.brand-mark {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--blue), var(--purple));
+    color: #07101e;
+    font-size: 18px;
+    font-weight: 900
+}
+
+.menu-label {
+    margin: 18px 9px 6px;
+    color: #61708c;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase
+}
+
+.tool-nav {
+    position: static;
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    backdrop-filter: none
+}
+
+.tool-nav .tab {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    text-align: left
+}
+
+.tool-nav .tab span {
+    width: 18px;
+    color: #7183a5;
+    text-align: center
+}
+
+.tool-nav .tab.active {
+    color: var(--text);
+    border-color: #30415f;
+    background: #18243a
+}
+
+.privacy-note {
+    margin: 25px 7px 0;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--green);
+    font-size: 10px;
+    line-height: 1.5
+}
+
+.privacy-note span {
+    color: var(--muted)
+}
+
+main.workspace {
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 24px 26px 55px
+}
+
+.workspace-header {
+    margin-bottom: 14px
+}
+
+.loading,
+.load-error {
+    padding: 60px 20px;
+    color: var(--muted);
+    text-align: center
+}
+
+.load-error {
+    margin-top: 20px;
+    border: 1px solid var(--red);
+    border-radius: 12px;
+    color: #ffacb8
+}
+
+@media(max-width:850px) {
+    .app-layout {
+        display: block
+    }
+
+    .sidebar {
+        position: sticky;
+        z-index: 20;
+        height: auto;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 8px;
+        overflow-x: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line)
+    }
+
+    .sidebar-brand,
+    .menu-label,
+    .privacy-note {
+        display: none
+    }
+
+    .tool-nav {
+        display: flex;
+        flex: none
+    }
+
+    .tool-nav .tab {
+        width: auto;
+        white-space: nowrap
+    }
+
+    main.workspace {
+        padding: 17px 12px 45px
+    }
+}

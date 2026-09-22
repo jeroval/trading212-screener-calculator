@@ -1,0 +1,56 @@
+<section class="view" id="profile">
+ <p class="view-period">Historique analysé : <b id="profilePeriod">—</b></p>
+ <article class="panel profile-intro">
+  <div class="head">
+   <div><h2>Profil investisseur observé</h2><p>Comportement mesuré à partir des opérations et du portefeuille actuel</p></div>
+   <span class="quality-status info" id="profileDataStatus">Données requises</span>
+  </div>
+  <div class="profile-traits" id="profileTraits"></div>
+  <aside>Ce profil décrit l’activité du compte. Il ne remplace pas une évaluation personnelle de la tolérance au risque, de la capacité à subir des pertes, des objectifs et des besoins de liquidité.</aside>
+ </article>
+
+ <h2 class="profile-section-title">Performance du compte</h2>
+ <section class="realized-cards profile-cards">
+  <article><small>Gain sur apports nets</small><strong id="profileSimpleReturn">—</strong><span id="profileSimpleReturnDetail">Valeur actuelle et historique complet requis</span></article>
+  <article><small>Rendement moyen par vente</small><strong id="profileAverageTradeReturn">—</strong><span>Moyenne non pondérée</span></article>
+  <article><small>Rendement médian par vente</small><strong id="profileMedianTradeReturn">—</strong><span>Moins sensible aux valeurs extrêmes</span></article>
+ </section>
+
+ <div class="grid profile-grid">
+  <article class="panel">
+   <h2>Activité et horizon observés</h2>
+   <p>Achats et ventes sur toute la couverture disponible</p>
+   <div class="stats profile-stats">
+    <div><small>Opérations par mois</small><strong id="profileTradesPerMonth">—</strong><span id="profileTradeCount">—</span></div>
+    <div><small>Jours actifs par mois</small><strong id="profileActiveDays">—</strong><span>Jours avec achat ou vente</span></div>
+    <div><small>Semaines actives</small><strong id="profileActiveWeeks">—</strong><span id="profileActiveWeeksDetail">—</span></div>
+    <div><small>Durée des positions clôturées</small><strong id="profileClosedHolding">—</strong><span>Estimation FIFO pondérée par quantité</span></div>
+    <div><small>Ancienneté des positions ouvertes</small><strong id="profileOpenHolding">—</strong><span id="profileOpenHoldingDetail">Portefeuille actuel requis</span></div>
+   </div>
+  </article>
+  <article class="panel">
+   <h2>Concentration actuelle</h2>
+   <p>Poids calculés à partir de la valeur actuelle des positions</p>
+   <div class="stats profile-stats">
+    <div><small>Nombre de positions</small><strong id="profilePositionCount">—</strong><span>Positions valorisées</span></div>
+    <div><small>Position moyenne</small><strong id="profileMeanPosition">—</strong><span>Égal à 100 % ÷ nombre de positions</span></div>
+    <div><small>Position médiane</small><strong id="profileMedianPosition">—</strong><span>Poids central du portefeuille</span></div>
+    <div><small>Plus grande position</small><strong id="profileLargestPosition">—</strong><span>Poids individuel maximal</span></div>
+    <div><small>Trois premières positions</small><strong id="profileTopThree">—</strong><span>Concentration cumulée</span></div>
+    <div><small>Positions effectives</small><strong id="profileEffectivePositions">—</strong><span>Inverse de l’indice de concentration</span></div>
+   </div>
+  </article>
+ </div>
+
+ <div class="grid profile-grid">
+  <article class="panel wide">
+   <div class="head"><div><h2>Allocation par classe d’actifs</h2><p>Classification fournie par les métadonnées Trading 212</p></div><span class="quality-status info" id="profileAllocationStatus">API requise</span></div>
+   <div id="profileAllocation" class="profile-allocation"><div class="empty">Connectez l’API pour obtenir les types d’instruments.</div></div>
+  </article>
+  <article class="panel profile-risk-panel">
+   <div class="head"><div><h2>Évaluation du risque</h2><p>Couverture des dimensions nécessaires</p></div><span class="quality-status warn" id="profileRiskStatus">Évaluation partielle</span></div>
+   <div id="profileRiskChecks" class="profile-risk-checks"></div>
+   <aside id="profileRiskNotice">Aucun score global n’est produit à partir des seules transactions.</aside>
+  </article>
+ </div>
+</section>

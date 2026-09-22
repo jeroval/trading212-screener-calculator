@@ -1,0 +1,85 @@
+<section class="view" id="positions">
+ <article class="panel">
+  <div class="head">
+   <div>
+    <h2>
+     Screener des lignes
+    </h2>
+    <p>
+     Cliquez sur un en-tête pour trier
+    </p>
+   </div>
+  </div>
+  <div class="filters">
+   <input id="search" placeholder="Rechercher un ticker ou une société…"/>
+   <select id="status">
+    <option value="all">
+     Toutes les lignes
+    </option>
+    <option value="open">
+     Positions ouvertes
+    </option>
+    <option value="closed">
+     Positions clôturées
+    </option>
+   </select>
+  </div>
+  <div class="scroll mobile-long-table">
+   <table class="data">
+    <thead>
+     <tr>
+      <th data-sort="ticker">
+       Instrument
+      </th>
+      <th data-sort="status">
+       Statut
+      </th>
+      <th data-sort="qty">
+       Quantité
+      </th>
+      <th data-sort="avg">
+       Coût moyen
+      </th>
+      <th data-sort="cost">
+       Coût restant
+      </th>
+      <th data-sort="bought">
+       Achats
+      </th>
+      <th data-sort="sold">
+       Ventes
+      </th>
+      <th data-sort="income">
+       Revenus
+      </th>
+      <th data-sort="pnl">
+       Résultat total
+      </th>
+      <th data-sort="realizedPct">
+       Gain réalisé
+      </th>
+     </tr>
+    </thead>
+    <tbody id="lines">
+    </tbody>
+   </table>
+  </div>
+ </article>
+ <article class="panel portfolio-heatmap-panel">
+  <div class="head">
+   <div>
+    <h2>Heatmap par ligne</h2>
+    <p>Performance réalisée mensuelle de chaque instrument</p>
+   </div>
+   <select id="heatMetric"><option value="pct">Rendement (%)</option><option value="eur">Résultat (€)</option></select>
+  </div>
+  <div class="filters heat-filters">
+   <span id="heatSummary">—</span>
+   <label>Positions <select id="heatStatus"><option value="open">Ouvertes</option><option value="period">Actives sur la période</option><option value="closed">Clôturées sur la période</option><option value="all">Toutes les lignes</option></select></label>
+   <label>Capital minimum <span class="input-suffix"><input id="heatMinCapital" min="0" step="100" type="number" value="0"><i>€</i></span></label>
+   <label>Lignes <select id="heatLimit"><option value="30">30</option><option value="50">50</option><option value="100">100</option><option value="all">Toutes</option></select></label>
+  </div>
+  <div class="scroll"><table class="heat" id="heatTable"></table></div>
+  <p class="panel-note">Les positions ouvertes sont affichées par défaut et triées selon leur coût restant. Un tiret indique que l’export ne contient pas de base de rendement fiable.</p>
+ </article>
+</section>

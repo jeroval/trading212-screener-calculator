@@ -1,0 +1,749 @@
+.api-report-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.api-report-cards {
+    margin-bottom: 14px
+}
+
+.compact-data {
+    min-width: 650px
+}
+
+.api-activity-grid {
+    grid-template-columns: repeat(3, 1fr)
+}
+
+.api-event-list {
+    display: grid;
+    gap: 8px;
+    max-height: 430px;
+    overflow: auto
+}
+
+.api-event {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #0e1728
+}
+
+.api-event b,
+.api-event small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.api-event small {
+    color: var(--muted)
+}
+
+.api-event em {
+    color: var(--muted);
+    font-size: 10px;
+    font-style: normal;
+    grid-column: 1 / -1
+}
+
+.rebalance-layout {
+    display: grid;
+    grid-template-columns: minmax(240px, .6fr) minmax(0, 1.8fr);
+    gap: 14px;
+    margin: 14px 0
+}
+
+.rebalance-settings {
+    display: grid;
+    align-content: start;
+    gap: 11px
+}
+
+.rebalance-settings>label {
+    display: grid;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.rebalance-settings .check-label {
+    display: flex;
+    align-items: center
+}
+
+.rebalance-settings .check-label input {
+    width: auto
+}
+
+.rebalance-presets {
+    display: grid;
+    gap: 7px;
+    margin-top: 3px
+}
+
+.rebalance-settings small {
+    color: var(--muted);
+    line-height: 1.5
+}
+
+.rebalance-cards {
+    height: 100%;
+    margin-top: 0;
+    grid-template-columns: repeat(3, 1fr)
+}
+
+.rebalance-target {
+    width: 92px;
+    text-align: right
+}
+
+.rebalance-action {
+    display: inline-block;
+    min-width: 62px;
+    padding: 4px 7px;
+    border-radius: 999px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 750
+}
+
+.rebalance-action.buy {
+    color: var(--green);
+    background: #35d39e18
+}
+
+.rebalance-action.sell {
+    color: var(--red);
+    background: #ff697e18
+}
+
+.rebalance-action.hold {
+    color: var(--muted);
+    background: #8e9dbb14
+}
+
+@media(max-width:1100px) {
+    .cards {
+        grid-template-columns: repeat(3, 1fr)
+    }
+
+    .grid {
+        grid-template-columns: 1fr
+    }
+
+    .api-activity-grid {
+        grid-template-columns: 1fr
+    }
+
+    .rebalance-layout {
+        grid-template-columns: 1fr
+    }
+}
+
+@media(max-width:620px) {
+    main {
+        padding: 17px 12px
+    }
+
+    header,
+    .toolbar {
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .cards {
+        grid-template-columns: repeat(2, 1fr)
+    }
+
+    .allocation-treemap {
+        height: 390px
+    }
+
+    .filters {
+        flex-direction: column
+    }
+
+    .filters input {
+        min-width: 0
+    }
+
+    .stats {
+        grid-template-columns: 1fr
+    }
+
+    .api-report-actions {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .rebalance-cards {
+        grid-template-columns: repeat(2, 1fr)
+    }
+}
+
+.activity-cards,
+.realized-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 14px
+}
+
+.realized-cards {
+    grid-template-columns: repeat(6, 1fr)
+}
+
+.activity-cards article,
+.realized-cards article {
+    padding: 15px;
+    min-height: 105px;
+    background: linear-gradient(145deg, var(--card2), var(--card));
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    box-shadow: 0 12px 30px #0004
+}
+
+.activity-cards small,
+.realized-cards small {
+    display: block;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-size: 10px
+}
+
+.activity-cards strong,
+.realized-cards strong {
+    display: block;
+    font-size: 21px;
+    margin: 9px 0 5px
+}
+
+.activity-cards span,
+.realized-cards span {
+    color: var(--muted);
+    font-size: 11px
+}
+
+#realizedAttribution {
+    margin-top: 16px;
+    max-height: 320px;
+    overflow: auto
+}
+
+.profile-intro {
+    border-color: #6ea2ff55;
+    background: linear-gradient(145deg, #172640, #10192a)
+}
+
+.profile-traits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 18px 0 14px
+}
+
+.profile-traits span {
+    padding: 8px 11px;
+    border: 1px solid #6ea2ff55;
+    border-radius: 999px;
+    color: #bcd4ff;
+    background: #6ea2ff12;
+    font-size: 12px;
+    font-weight: 700
+}
+
+.profile-section-title {
+    margin: 22px 0 0;
+    font-size: 17px
+}
+
+.profile-cards {
+    margin-bottom: 16px
+}
+
+.profile-grid {
+    align-items: stretch;
+    margin-top: 16px
+}
+
+.profile-stats {
+    margin-top: 16px
+}
+
+.profile-stats div {
+    min-height: 92px
+}
+
+.profile-stats span {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4
+}
+
+.profile-allocation {
+    display: grid;
+    gap: 12px;
+    margin-top: 17px
+}
+
+.profile-risk-checks {
+    display: grid;
+    gap: 9px;
+    margin-top: 15px
+}
+
+.profile-risk-panel aside,
+.profile-intro aside {
+    margin-top: 15px
+}
+
+@media(max-width:1100px) {
+    .realized-cards {
+        grid-template-columns: repeat(3, 1fr)
+    }
+}
+
+@media(max-width:1000px) {
+    .activity-cards {
+        grid-template-columns: repeat(2, 1fr)
+    }
+}
+
+@media(max-width:620px) {
+
+    .activity-cards,
+    .realized-cards {
+        grid-template-columns: repeat(2, 1fr)
+    }
+}
+
+.taxbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 13px 16px;
+    margin-top: 14px;
+    background: #111d31;
+    border: 1px solid var(--line);
+    border-radius: 11px
+}
+
+.taxbar>div {
+    display: flex;
+    align-items: center;
+    gap: 12px
+}
+
+.taxbar label {
+    color: var(--muted);
+    font-size: 12px
+}
+
+.taxbar input {
+    width: 78px;
+    margin-left: 6px
+}
+
+.taxbar .switch {
+    display: inline-flex
+}
+
+@media(max-width:650px) {
+
+    .taxbar,
+    .taxbar>div {
+        align-items: flex-start;
+        flex-direction: column
+    }
+}
+
+.tax-config {
+    display: flex;
+    align-items: end;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 14px;
+    margin-top: 14px;
+    background: #111d31;
+    border: 1px solid var(--line);
+    border-radius: 11px
+}
+
+.projection-layout {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 14px;
+    margin-top: 14px
+}
+
+.projection-settings {
+    align-self: start;
+    position: sticky;
+    top: 58px
+}
+
+.projection-settings>label {
+    display: grid;
+    gap: 5px;
+    margin-top: 13px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.projection-settings label span {
+    float: right;
+    color: var(--text)
+}
+
+.projection-settings input[type="range"] {
+    width: 100%;
+    padding: 0;
+    accent-color: var(--blue)
+}
+
+.scenario-inputs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 13px
+}
+
+.scenario-inputs label {
+    display: grid;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 10px
+}
+
+.scenario-inputs input {
+    min-width: 0;
+    width: 100%
+}
+
+.projection-cards {
+    margin-top: 0;
+    grid-template-columns: repeat(3, 1fr)
+}
+
+.projection-legend {
+    display: flex;
+    gap: 12px;
+    font-size: 11px
+}
+
+.projection-legend .low {
+    color: #f5b955
+}
+
+.projection-legend .base {
+    color: #6ea2ff
+}
+
+.projection-legend .high {
+    color: #35d39e
+}
+
+.sensitivity {
+    min-width: 420px;
+    margin-top: 12px
+}
+
+@media(max-width:1100px) {
+    .projection-layout {
+        grid-template-columns: 1fr
+    }
+
+    .projection-settings {
+        position: static
+    }
+}
+
+@media(max-width:650px) {
+    .projection-cards {
+        grid-template-columns: repeat(2, 1fr)
+    }
+
+    .projection-legend {
+        flex-direction: column;
+        gap: 3px
+    }
+}
+
+.tax-config label {
+    display: grid;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.tax-config input {
+    width: 145px
+}
+
+.tax-config-simple {
+    align-items: center
+}
+
+.tax-config-simple label {
+    min-width: min(100%, 330px)
+}
+
+.tax-campaign {
+    flex: 1;
+    color: var(--text);
+    font-weight: 700
+}
+
+.tax-intro {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 14px
+}
+
+.tax-intro>div {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px
+}
+
+.tax-intro h2 {
+    margin: 1px 0 5px;
+    font-size: 14px
+}
+
+.tax-intro p,
+.tax-help-card p,
+.details-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55
+}
+
+.tax-step-number {
+    display: grid;
+    place-items: center;
+    flex: 0 0 29px;
+    height: 29px;
+    border-radius: 50%;
+    background: #213d69;
+    color: #a9c9ff;
+    font-weight: 800
+}
+
+.tax-actions-panel,
+.tax-details {
+    margin-top: 14px
+}
+
+.tax-simple-matrix th:nth-child(1),
+.tax-simple-matrix td:nth-child(1),
+.tax-simple-matrix th:nth-child(2),
+.tax-simple-matrix td:nth-child(2),
+.tax-simple-matrix th:nth-child(4),
+.tax-simple-matrix td:nth-child(4) {
+    text-align: left
+}
+
+.tax-year-examples {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px
+}
+
+.tax-year-examples span {
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: #111d31;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.tax-year-examples b {
+    color: var(--text)
+}
+
+.tax-official-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px
+}
+
+.tax-official-links a {
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: #9fc2ff;
+    font-size: 11px;
+    text-decoration: none
+}
+
+.tax-official-links a:hover {
+    border-color: #547ab5
+}
+
+.tax-details>summary {
+    cursor: pointer;
+    font-weight: 750
+}
+
+.tax-details[open]>summary {
+    margin-bottom: 12px
+}
+
+.tax-sales-head {
+    margin-top: 18px
+}
+
+@media(max-width:900px) {
+    .tax-intro {
+        grid-template-columns: 1fr
+    }
+}
+
+.tax-warning {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: 1px solid #765d2d;
+    background: #2b2112;
+    color: #f4cc81;
+    border-radius: 9px;
+    font-size: 12px
+}
+
+.tax-matrix th:nth-child(3),
+.tax-matrix td:nth-child(3),
+.tax-matrix th:last-child,
+.tax-matrix td:last-child {
+    text-align: left
+}
+
+.confidence {
+    display: inline-block;
+    border-radius: 12px;
+    padding: 3px 7px;
+    font-size: 10px
+}
+
+.confidence.high {
+    background: #143d35;
+    color: #73e7bf
+}
+
+.confidence.medium {
+    background: #403418;
+    color: #f0c86c
+}
+
+.confidence.low {
+    background: #45232d;
+    color: #ff9aaa
+}
+
+.check {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px
+}
+
+.check b {
+    display: block;
+    margin-bottom: 3px
+}
+
+.check span {
+    color: var(--muted)
+}
+
+nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #080d19ee;
+    backdrop-filter: blur(10px)
+}
+
+@media(max-width:650px) {
+    .tax-config {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .tax-config input {
+        width: 100%
+    }
+
+    .tax-intro {
+        grid-template-columns: 1fr
+    }
+}
+
+@media print {
+    body {
+        background: white;
+        color: #111
+    }
+
+    .actions,
+    nav,
+    .toolbar,
+    .switch {
+        display: none
+    }
+
+    .view {
+        display: block !important;
+        break-inside: avoid
+    }
+
+    .panel,
+    .cards article,
+    .activity-cards article {
+        box-shadow: none;
+        border-color: #bbb;
+        background: white
+    }
+
+    p,
+    footer,
+    .cards span,
+    .cards small {
+        color: #555
+    }
+
+    .grid {
+        grid-template-columns: 1fr
+    }
+
+    .positive {
+        color: #087d59 !important
+    }
+
+    .negative {
+        color: #b22036 !important
+    }
+}
+.portfolio-heatmap-panel {
+    margin-top: 14px
+}
+
+.portfolio-heatmap-panel .panel-note {
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5
+}

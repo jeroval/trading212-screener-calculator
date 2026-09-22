@@ -1,0 +1,96 @@
+<section class="view" id="data">
+  <section class="realized-cards import-cards">
+    <article><small>Fichiers importés</small><strong id="importFileCount">0</strong><span>Ajouts successifs autorisés</span></article>
+    <article><small>Opérations uniques</small><strong id="uniqueRowCount">0</strong><span>Après dédoublonnage</span></article>
+    <article><small>Doublons écartés</small><strong id="duplicateRowCount">0</strong><span>ID ou empreinte identique</span></article>
+    <article><small>Période couverte</small><strong id="coveragePeriod">—</strong><span id="coverageDetail">Aucune donnée</span></article>
+  </section>
+
+  <div class="import-dropzone" id="importDropzone">
+    <div class="drop-icon">⇧</div>
+    <h2>Ajouter des exports Trading 212</h2>
+    <p>Sélectionnez plusieurs CSV en une seule fois ou ajoutez de nouveaux fichiers plus tard.</p>
+    <button id="addFiles">Choisir les fichiers CSV</button>
+    <small>Les périodes peuvent se chevaucher : les opérations déjà présentes seront automatiquement ignorées.</small>
+  </div>
+
+  <article class="panel api-panel">
+    <div class="head"><div><h2>Connexion Trading 212</h2><p>Positions et valorisation actuelles via l’API officielle</p></div><span class="api-status offline" id="apiStatus">Connecteur non détecté</span></div>
+    <div class="api-form" id="apiForm">
+      <label>Environnement<select id="apiEnvironment"><option value="live">Compte réel</option><option value="demo">Compte démo</option></select></label>
+      <label>Clé API<input id="apiKey" type="text" autocomplete="off" spellcheck="false" placeholder="Clé en lecture seule"></label>
+      <label>Secret API<input id="apiSecret" type="password" autocomplete="off" spellcheck="false" placeholder="Jamais enregistré"></label>
+      <button id="apiConnect">Se connecter</button>
+      <button id="apiRefresh" hidden>Actualiser</button>
+      <button id="apiDisconnect" hidden>Déconnecter</button>
+    </div>
+    <p class="api-message" id="apiMessage">Le mode CSV reste disponible sans connexion.</p>
+    <aside>Utilisez exclusivement une nouvelle clé en lecture seule avec les permissions « account data », « portfolio » et « history ». Le secret reste en mémoire dans le connecteur local et disparaît à son arrêt.</aside>
+    <section class="api-history">
+      <div><h3>Historique complet</h3><p>Importe les ordres, dividendes, intérêts, frais et mouvements de trésorerie.</p></div>
+      <div class="api-history-controls">
+        <label>Depuis<input id="apiHistoryFrom" type="date"></label>
+        <label>Jusqu’au<input id="apiHistoryTo" type="date"></label>
+        <button id="apiHistorySync" disabled>Synchroniser l’historique</button>
+      </div>
+      <progress id="apiHistoryProgress" max="100" value="0" hidden></progress>
+      <p class="api-message" id="apiHistoryMessage">La clé API doit également posséder la permission « history ».</p>
+    </section>
+  </article>
+
+  <article class="panel coverage-panel" id="coveragePanel">
+    <div class="head">
+      <div><h2>Couverture et fiabilité</h2><p>La période affichée ne remplace jamais l’historique réellement disponible</p></div>
+      <span class="quality-status info" id="coverageStatus">Aucune donnée</span>
+    </div>
+    <div class="coverage-timeline" id="coverageTimeline" aria-label="Couverture temporelle">
+      <div class="coverage-unknown">Historique inconnu</div><div class="coverage-known">Données importées</div><div class="coverage-now">Aujourd’hui</div>
+    </div>
+    <div class="coverage-facts">
+      <div><small>Première opération connue</small><strong id="coverageFirst">—</strong></div>
+      <div><small>Dernière opération connue</small><strong id="coverageLast">—</strong></div>
+      <div><small>Premier instantané local</small><strong id="coverageSnapshot">—</strong></div>
+      <div><small>Mode de calcul</small><strong id="coverageMode">Activité uniquement</strong></div>
+    </div>
+    <p class="coverage-message" id="coverageMessage">Importez un historique pour évaluer sa couverture.</p>
+    <details class="coverage-settings">
+      <summary>Définir la fiabilité ou une valeur initiale</summary>
+      <div class="coverage-controls">
+        <label class="check-label"><input id="historyComplete" type="checkbox"> Je confirme que les données commencent à l’ouverture du compte</label>
+        <label>Date initiale<input id="openingDate" type="date"></label>
+        <label>Valeur du compte à cette date<input id="openingValue" type="number" min="0" step="0.01" placeholder="Ex. 12500"></label>
+        <button id="applyOpeningBalance" type="button">Utiliser ce point de départ</button>
+        <button id="clearOpeningBalance" type="button" hidden>Effacer</button>
+      </div>
+      <small>La confirmation et la valeur initiale restent dans cette session du navigateur. Une valeur de départ permet une performance de période, mais ne reconstitue pas les années antérieures.</small>
+    </details>
+  </article>
+
+  <article class="panel quality-panel">
+    <div class="head"><div><h2>Qualité des données</h2><p>Contrôles automatiques après fusion et dédoublonnage</p></div><span class="quality-status info" id="qualitySummary" role="status" aria-live="polite">ℹ En attente de données</span></div>
+    <div class="quality-legend" aria-label="Légende des contrôles">
+      <span><b class="ok" aria-hidden="true">✔</b> Conforme</span>
+      <span><b class="warn" aria-hidden="true">⚠</b> À vérifier</span>
+      <span><b class="error" aria-hidden="true">✖</b> Bloquant</span>
+      <span><b class="info" aria-hidden="true">ℹ</b> Information</span>
+    </div>
+    <div class="quality-grid" id="qualityChecks" role="list"><div class="empty">Importez un ou plusieurs CSV pour lancer les contrôles.</div></div>
+    <aside>Les dates fiscales sont classées selon la colonne « Time (UTC) ». Une période importée courte n’est jamais assimilée automatiquement à l’historique complet du compte. Vérifiez manuellement les opérations proches du changement d’année et les prix de revient signalés.</aside>
+  </article>
+
+  <div class="grid">
+    <article class="panel wide">
+      <div class="head"><div><h2>Historique des imports</h2><p>Résultat du traitement de chaque fichier</p></div><button id="clearImports">Vider la session</button></div>
+      <div class="scroll"><table class="data"><thead><tr><th>Fichier</th><th>Période</th><th>Lignes lues</th><th>Ajoutées</th><th>Doublons</th><th>État</th></tr></thead><tbody id="importRows"><tr><td colspan="6" class="empty">Aucun fichier importé.</td></tr></tbody></table></div>
+    </article>
+    <article class="panel">
+      <h2>Règles de dédoublonnage</h2>
+      <div class="dedupe-rule"><b>1. Identifiant Trading 212</b><span>Lorsque la colonne ID est renseignée, elle constitue la clé prioritaire.</span></div>
+      <div class="dedupe-rule"><b>2. Empreinte de l’opération</b><span>Sans ID — notamment pour les dividendes — comparaison de l’action, date, instrument, quantité, prix, résultat, total, devises, frais et taxes.</span></div>
+      <div class="dedupe-rule"><b>3. Occurrences identiques préservées</b><span>Si un même fichier contient plusieurs lignes strictement identiques, leur nombre d’occurrences est conservé. Un autre export contenant les mêmes occurrences sera dédoublonné.</span></div>
+      <div class="dedupe-rule"><b>4. Chevauchements autorisés</b><span>Deux exports couvrant les mêmes mois peuvent être chargés sans doubler les opérations.</span></div>
+      <div class="dedupe-rule"><b>5. Ordre chronologique</b><span>Après fusion, toutes les opérations sont retriées par date avant les calculs.</span></div>
+    </article>
+  </div>
+  <aside>Le dédoublonnage ne supprime que des opérations strictement identiques ou partageant le même ID. Deux ordres distincts exécutés à la même seconde restent conservés s’ils possèdent des montants ou identifiants différents.</aside>
+</section>

@@ -4,41 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portfolio Studio</title>
-  <link rel="stylesheet" href="styles.css?v=20260920-card1">
+  <link rel="stylesheet" href="assets/css/base.css?v=20260921-structure16">
+  <link rel="stylesheet" href="assets/css/features.css?v=20260921-structure16">
+  <link rel="stylesheet" href="assets/css/data-imports.css?v=20260921-structure16">
+  <link rel="stylesheet" href="assets/css/shell.css?v=20260921-structure16">
+  <link rel="stylesheet" href="assets/css/responsive.css?v=20260921-structure16">
+  <link rel="stylesheet" href="assets/css/card.css?v=20260921-structure16">
 </head>
 <body>
   <div class="app-layout">
     <aside class="sidebar">
       <div class="sidebar-brand"><span class="brand-mark">P</span><div><strong>Portfolio Studio</strong><small>Trading 212 Analytics</small></div></div>
-      <p class="menu-label">Vue globale</p>
+      <p class="menu-label">Tableaux de bord</p>
       <nav class="tool-nav">
-        <button class="tab" data-view="data"><span>＋</span>Données & imports</button>
-        <button class="tab active" data-view="summary"><span>◫</span>Synthèse</button>
-        <button class="tab" data-view="api-report"><span>◉</span>Rapport API</button>
+        <button class="tab active" data-view="summary"><span>◫</span>Dashboard</button>
         <button class="tab" data-view="performance"><span>↗</span>Performance</button>
+        <button class="tab" data-view="positions"><span>▦</span>Portefeuille</button>
+        <button class="tab" data-view="activity"><span>◎</span>Transactions & flux</button>
         <button class="tab" data-view="profile"><span>◇</span>Profil investisseur</button>
-        <button class="tab" data-view="positions"><span>≡</span>Positions</button>
-        <button class="tab" data-view="heatmap"><span>▦</span>Heatmap</button>
       </nav>
-      <p class="menu-label">Analyse</p>
+      <p class="menu-label">Revenus & dépenses</p>
       <nav class="tool-nav">
-        <button class="tab" data-view="activity"><span>◎</span>Activité</button>
-        <button class="tab" data-view="card"><span>▣</span>Carte</button>
-        <button class="tab" data-view="costs"><span>€</span>Frais & change</button>
         <button class="tab" data-view="dividends"><span>↓</span>Dividendes</button>
+        <button class="tab" data-view="costs"><span>€</span>Frais & change</button>
+        <button class="tab" data-view="card"><span>▣</span>Carte</button>
       </nav>
-      <p class="menu-label">Outils</p>
+      <p class="menu-label">Planification</p>
       <nav class="tool-nav">
         <button class="tab" data-view="projections"><span>⌁</span>Projections</button>
         <button class="tab" data-view="rebalance"><span>⇄</span>Rééquilibrage</button>
-        <button class="tab" data-view="tax"><span>§</span>Déclaration fiscale</button>
+        <button class="tab" data-view="tax"><span>§</span>Fiscalité</button>
+      </nav>
+      <p class="menu-label">Données & configuration</p>
+      <nav class="tool-nav">
+        <button class="tab" data-view="data"><span>＋</span>Sources & imports</button>
+        <button class="tab" data-view="api-report"><span>◉</span>Diagnostic API</button>
       </nav>
       <div class="privacy-note">Calculs locaux<br><span>Aucune donnée envoyée</span></div>
     </aside>
 
     <main class="workspace">
       <header class="workspace-header">
-        <div><h1 id="pageTitle">Synthèse</h1><p id="subtitle">Analyse locale de votre export Trading 212</p></div>
+        <div><h1 id="pageTitle">Tableau de bord</h1><p id="subtitle">Analyse locale de votre export Trading 212</p></div>
         <div class="actions">
           <label class="language-picker" title="Changer la langue">
             <span class="sr-only">Langue</span>
@@ -70,8 +77,9 @@
       <footer>Les imports restent dans votre navigateur. Les instantanés API quotidiens sont conservés localement et les métriques non calculables sont signalées.</footer>
     </main>
   </div>
-  <script src="views.bundle.js?v=20260920-card1"></script>
-  <script src="i18n.js?v=20260920-card1"></script>
-  <script src="shell.js?v=20260920-card1"></script>
+  <script src="assets/js/generated/views-bundle.js?v=20260921-structure16"></script>
+  <script src="assets/js/translations/en-gb.js?v=20260921-structure16"></script>
+  <script src="assets/js/i18n.js?v=20260921-structure16"></script>
+  <script src="assets/js/shell.js?v=20260921-structure16"></script>
 </body>
 </html>

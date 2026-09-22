@@ -4,7 +4,7 @@ Ne publiez jamais d'exports Trading 212 réels dans un ticket, une pull request 
 
 Une clé API et son secret doivent être traités comme un mot de passe. Si l'un d'eux a été partagé dans un message, une capture d'écran, un journal ou un dépôt, révoquez immédiatement la clé depuis Trading 212 et créez-en une nouvelle. Pour Portfolio Studio, accordez uniquement les droits de lecture `account data`, `portfolio` et `history` ; n'accordez jamais de permission de passage ou d'annulation d'ordres.
 
-Le connecteur local conserve la clé et le secret uniquement en mémoire vive pendant son exécution. Il ne faut pas les ajouter à un fichier `.env`, au code source, au stockage du navigateur ou à la configuration VS Code. Arrêter `start-connected.sh` ou utiliser le bouton **Déconnecter** efface la session locale.
+Le connecteur local conserve la clé et le secret uniquement en mémoire vive pendant son exécution. Il ne faut pas les ajouter à un fichier `.env`, au code source, au stockage du navigateur ou à la configuration VS Code. Fermer le lanceur actif ou utiliser le bouton **Déconnecter** efface la session locale.
 
 Les instantanés quotidiens de valorisation sont enregistrés dans `local-data/portfolio-snapshots.json` avec des permissions locales restrictives. Ils contiennent des montants, positions, tickers et ISIN, mais aucun identifiant API. Ce dossier est ignoré par Git : ne le publiez pas et sauvegardez-le uniquement sur un support de confiance.
 
