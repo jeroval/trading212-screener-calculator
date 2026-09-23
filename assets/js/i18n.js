@@ -48,6 +48,10 @@
     const source = value.trim();
     const exact = requestedLocale === 'en-GB' ? EN[source] : REVERSE[source];
     if (exact) return `${leading}${exact}${trailing}`;
+    const alreadyTranslated = requestedLocale === 'en-GB'
+      ? Object.prototype.hasOwnProperty.call(REVERSE, source)
+      : Object.prototype.hasOwnProperty.call(EN, source);
+    if (alreadyTranslated) return value;
     for (const [frPattern, enReplacement, enPattern, frReplacement] of RULES) {
       const pattern = requestedLocale === 'en-GB' ? frPattern : enPattern;
       if (pattern.test(source)) {

@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import ipaddress
 import io
 import json
 import secrets
+import socket
 import threading
 import time
 import urllib.error
@@ -39,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG_DIR = ROOT / "logs"
 LOCAL_DATA_DIR = ROOT / "local-data"
 SNAPSHOT_FILE = LOCAL_DATA_DIR / "portfolio-snapshots.json"
-CONNECTOR_VERSION = 6
+CONNECTOR_VERSION = 7
 REFERENCE_CACHE_SECONDS = 86_400
 ACTIVITY_CACHE_SECONDS = 300
 UPSTREAMS = {
@@ -143,6 +145,8 @@ class ConnectorServer(ThreadingHTTPServer):
 
 class ConnectorHandler(SimpleHTTPRequestHandler):
     server: ConnectorServer
+    server_version = "PortfolioStudio"
+    sys_version = ""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.request_id = secrets.token_hex(5)
@@ -157,7 +161,21 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'",
+        )
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Permitted-Cross-Domain-Policies", "none")
+        self.send_header("X-XSS-Protection", "0")
         super().end_headers()
+
+    def version_string(self) -> str:
+        return self.server_version
 
     def send_response(self, code: int, message: str | None = None) -> None:
         self.response_status = code
@@ -197,6 +215,8 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlsplit(self.path)
         if self.path == "/api/trading212/status":
+            if not self.valid_loopback_host():
+                return
             credentials, environment = self.server.session()
             self.send_json({
                 "available": True,
@@ -236,7 +256,10 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
             except Trading212Error as error:
                 self.send_json({"error": str(error)}, error.status)
             return
-        super().do_GET()
+        self.serve_static(head_only=False)
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self.serve_static(head_only=True)
 
     def do_POST(self) -> None:  # noqa: N802
         if self.path == "/api/debug/client-log":
@@ -354,6 +377,46 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": "Requête locale refusée."}, HTTPStatus.FORBIDDEN)
             return False
         return True
+
+    def valid_loopback_host(self) -> bool:
+        try:
+            hostname = urllib.parse.urlsplit(f"//{self.headers.get('Host', '')}").hostname
+        except ValueError:
+            hostname = None
+        if hostname in {"127.0.0.1", "localhost", "::1"}:
+            return True
+        self.send_error(HTTPStatus.FORBIDDEN, "Hôte local refusé.")
+        return False
+
+    def static_target(self) -> Path | None:
+        try:
+            decoded = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path, errors="strict")
+        except (UnicodeDecodeError, ValueError):
+            return None
+        if "\x00" in decoded:
+            return None
+        relative = Path("index.html") if decoded == "/" else Path(decoded.lstrip("/"))
+        if any(part in {"", ".", ".."} or part.startswith(".") for part in relative.parts):
+            return None
+        candidate = (ROOT / relative).resolve()
+        allowed_roots = ((ROOT / "assets").resolve(), (ROOT / "src" / "views").resolve())
+        allowed = candidate == (ROOT / "index.html").resolve() or any(
+            candidate.is_relative_to(directory) for directory in allowed_roots
+        )
+        return candidate if allowed and candidate.is_file() else None
+
+    def serve_static(self, head_only: bool) -> None:
+        if not self.valid_loopback_host():
+            return
+        target = self.static_target()
+        if target is None:
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        self.path = "/" + target.relative_to(ROOT).as_posix()
+        if head_only:
+            super().do_HEAD()
+        else:
+            super().do_GET()
 
     def read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0"))
@@ -714,13 +777,46 @@ def report_payload(start: date, end: date) -> dict[str, Any]:
     }
 
 
-def download_report(url: str) -> list[dict[str, str]]:
+def validate_report_url(url: str) -> str:
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != "https" or not parsed.hostname:
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Lien de téléchargement historique invalide.")
-    started = time.monotonic()
     try:
-        with urllib.request.urlopen(url, timeout=60) as response:
+        port = parsed.port or 443
+    except ValueError:
+        raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Lien de téléchargement historique invalide.") from None
+    if port != 443:
+        raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Port de téléchargement historique non autorisé.")
+    hostname = parsed.hostname.rstrip(".").lower()
+    try:
+        literal_addresses = [ipaddress.ip_address(hostname.split("%", 1)[0])]
+    except ValueError:
+        try:
+            literal_addresses = [
+                ipaddress.ip_address(item[4][0].split("%", 1)[0])
+                for item in socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+            ]
+        except (socket.gaierror, ValueError):
+            raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Hôte du rapport historique introuvable.") from None
+    if not literal_addresses or any(not address.is_global for address in literal_addresses):
+        raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Destination du rapport historique non autorisée.")
+    return url
+
+
+class SafeReportRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request: Any, file_pointer: Any, code: int, message: str, headers: Any, new_url: str) -> Any:
+        validate_report_url(new_url)
+        return super().redirect_request(request, file_pointer, code, message, headers, new_url)
+
+
+def download_report(url: str) -> list[dict[str, str]]:
+    validate_report_url(url)
+    report_host = urllib.parse.urlsplit(url).hostname or "unknown"
+    started = time.monotonic()
+    opener = urllib.request.build_opener(SafeReportRedirectHandler())
+    try:
+        with opener.open(url, timeout=60) as response:
+            validate_report_url(response.geturl())
             raw = response.read(50_000_001)
     except (urllib.error.URLError, TimeoutError):
         raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Téléchargement du rapport historique impossible.") from None
@@ -730,7 +826,7 @@ def download_report(url: str) -> list[dict[str, str]]:
     rows = [dict(row) for row in csv.DictReader(io.StringIO(text))]
     HISTORY_LOGGER.info(
         "Rapport téléchargé host=%s bytes=%s rows=%s duration_ms=%.1f",
-        parsed.hostname, len(raw), len(rows), (time.monotonic() - started) * 1000,
+        report_host, len(raw), len(rows), (time.monotonic() - started) * 1000,
     )
     return rows
 

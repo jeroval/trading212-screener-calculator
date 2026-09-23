@@ -633,27 +633,121 @@ function line() {
     enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
+function allocationDisplayTicker(value) {
+    const ticker = String(value || '—').trim().replace(/_EQ$/u, '');
+    if (/^[A-Z0-9.]+_[A-Z]{2}$/u.test(ticker)) return ticker.replace(/_[A-Z]{2}$/u, '');
+    return ticker.replace(/(?<=[A-Z0-9])[a-z]$/u, '')
+}
+
+function allocationPerformanceScale(positions) {
+    const returns = positions.map(position => position.returnPct).filter(Number.isFinite);
+    return {
+        gain: Math.max(0, ...returns),
+        loss: Math.abs(Math.min(0, ...returns))
+    }
+}
+
+function allocationPerformanceColor(returnPct, scale) {
+    if (!Number.isFinite(returnPct)) return '#4b5568';
+    const interpolate = (from, to, ratio) => `rgb(${from.map((value, index) => Math.round(value + (to[index] - value) * ratio)).join(' ')})`,
+        yellow = [245, 190, 55];
+    if (returnPct >= 0) {
+        const ratio = scale.gain > 0 ? Math.min(1, returnPct / scale.gain) : 0;
+        return interpolate(yellow, [74, 222, 128], ratio)
+    }
+    const ratio = scale.loss > 0 ? Math.min(1, Math.abs(returnPct) / scale.loss) : 0;
+    return interpolate(yellow, [116, 24, 35], ratio)
+}
+
 function allocationSource() {
     if (S.activeSource === 'api' && S.live?.connected && Array.isArray(S.live.positions)) {
-        const metadata = metadataByTicker(), positions = S.live.positions.map(position => {
-            const instrument = position.instrument || {}, ticker = String(instrument.ticker || instrument.isin || '—'),
-                details = metadata.get(ticker) || instrument;
+        const metadata = metadataByTicker(), accountCurrency = String(S.live.account?.currency || 'EUR'),
+            positions = S.live.positions.map(position => {
+            const instrument = position.instrument || {}, rawTicker = String(instrument.ticker || instrument.isin || '—'),
+                details = metadata.get(rawTicker) || instrument,
+                invested = finiteApiNumber(position.walletImpact?.totalCost),
+                pnl = finiteApiNumber(position.walletImpact?.unrealizedProfitLoss);
             return {
-                ticker,
-                name: String(details.name || instrument.name || ticker),
-                value: finiteApiNumber(position.walletImpact?.currentValue)
+                ticker: allocationDisplayTicker(rawTicker),
+                name: String(details.name || instrument.name || rawTicker),
+                value: finiteApiNumber(position.walletImpact?.currentValue),
+                invested,
+                pnl,
+                returnPct: invested !== null && invested > 0 && pnl !== null ? pnl / invested : null,
+                price: finiteApiNumber(position.currentPrice),
+                valueCurrency: accountCurrency,
+                priceCurrency: String(details.currencyCode || instrument.currencyCode || accountCurrency)
             }
         }).filter(position => position.value !== null && position.value > .01);
         if (positions.length) return { positions, basis: 'Valeurs de marché actuelles · source Trading 212' }
     }
     return {
         positions: (S.a?.lines || []).filter(line => line.reliable && line.status === 'open' && line.cost > .01).map(line => ({
-            ticker: String(line.ticker || '—'),
+            ticker: allocationDisplayTicker(line.ticker),
             name: String(line.name || line.ticker || '—'),
-            value: line.cost
+            value: line.cost,
+            invested: line.cost,
+            pnl: null,
+            returnPct: null,
+            price: null,
+            valueCurrency: S.baseCurrency || 'EUR',
+            priceCurrency: S.baseCurrency || 'EUR'
         })),
         basis: 'Coût restant reconstitué · approximation sans valeur de marché'
     }
+}
+
+function positionAllocationTooltip(tooltip, tile, clientX, clientY) {
+    const tileRect = tile.getBoundingClientRect(), margin = 12,
+        preferredX = Number.isFinite(clientX) ? clientX + 14 : tileRect.left + tileRect.width / 2,
+        preferredY = Number.isFinite(clientY) ? clientY + 14 : tileRect.bottom + 8,
+        rect = tooltip.getBoundingClientRect(),
+        left = Math.min(window.innerWidth - rect.width - margin, Math.max(margin, preferredX)),
+        top = preferredY + rect.height <= window.innerHeight - margin
+            ? preferredY
+            : Math.max(margin, (Number.isFinite(clientY) ? clientY : tileRect.top) - rect.height - 14);
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`
+}
+
+function showAllocationTooltip(tile, position, clientX, clientY) {
+    const host = document.querySelector('#viewHost') || document.body;
+    let tooltip = document.querySelector('#allocationTooltip');
+    if (!tooltip) {
+        tooltip = document.createElement('div');
+        tooltip.id = 'allocationTooltip';
+        tooltip.className = 'allocation-tooltip';
+        tooltip.setAttribute('role', 'tooltip');
+        host.appendChild(tooltip)
+    }
+    const heading = document.createElement('strong'), name = document.createElement('small');
+    heading.textContent = position.ticker;
+    name.textContent = position.name;
+    tooltip.replaceChildren(heading, name);
+    [
+        ['Montant investi', apiCurrencyOrDash(position.invested, position.valueCurrency)],
+        ['Gain / perte', position.returnPct === null ? 'Non disponible' : `${apiCurrencyOrDash(position.pnl, position.valueCurrency)} · ${P.format(position.returnPct)}`, 'performance'],
+        ['Dernier prix connu', apiCurrencyOrDash(position.price, position.priceCurrency)]
+    ].forEach(([label, value, type]) => {
+        const row = document.createElement('span'), key = document.createElement('i'), result = document.createElement('b');
+        key.textContent = label;
+        result.textContent = value;
+        if (type === 'performance' && Number.isFinite(position.returnPct)) {
+            result.className = position.returnPct >= 0 ? 'allocation-gain' : 'allocation-loss'
+        }
+        row.append(key, result);
+        tooltip.appendChild(row)
+    });
+    tooltip.hidden = false;
+    tile.setAttribute('aria-describedby', tooltip.id);
+    positionAllocationTooltip(tooltip, tile, clientX, clientY);
+    if (S.privacy) maskPrivateValues()
+}
+
+function hideAllocationTooltip(tile) {
+    tile?.removeAttribute('aria-describedby');
+    const tooltip = document.querySelector('#allocationTooltip');
+    if (tooltip) tooltip.hidden = true
 }
 
 function treemapLayout(items) {
@@ -692,18 +786,31 @@ function treemapLayout(items) {
 
 function allocation() {
     const source = allocationSource(), positions = source.positions.sort((left, right) => right.value - left.value),
-        total = positions.reduce((sum, position) => sum + position.value, 0), target = document.querySelector('#allocationTreemap');
+        total = positions.reduce((sum, position) => sum + position.value, 0), target = document.querySelector('#allocationTreemap'),
+        performanceScale = allocationPerformanceScale(positions);
     document.querySelector('#allocationBasis').textContent = source.basis;
     if (!target || !total) {
         if (target) target.innerHTML = '<div class="empty">Aucune position ouverte</div>';
         return
     }
-    target.innerHTML = treemapLayout(positions).map((position, index) => {
+    const layout = treemapLayout(positions);
+    target.innerHTML = layout.map(position => {
         const weight = position.value / total, area = position.width * position.height,
             density = area < 350 ? ' micro' : area < 700 ? ' compact' : '',
-            label = `${position.name} (${position.ticker}) · ${(weight * 100).toFixed(1)} %`;
-        return `<div class="allocation-tile${density}" role="listitem" tabindex="0" aria-label="${e(label)}" title="${e(label)}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;height:${position.height}%;--tile-color:${C[index%C.length]}"><strong>${e(position.ticker)}</strong><span class="allocation-tile-weight">${(weight*100).toFixed(1)} %</span><small>${e(position.name)}</small></div>`
-    }).join('')
+            performance = position.returnPct === null ? 'performance indisponible' : `gain / perte ${P.format(position.returnPct)}`,
+            label = `${position.name} (${position.ticker}) · ${(weight * 100).toFixed(1)} % · ${performance}`;
+        return `<div class="allocation-tile${density}" role="listitem" tabindex="0" aria-label="${e(label)}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;height:${position.height}%;--tile-color:${allocationPerformanceColor(position.returnPct, performanceScale)}"><strong>${e(position.ticker)}</strong><span class="allocation-tile-weight">${(weight*100).toFixed(1)} %</span><small>${e(position.name)}</small></div>`
+    }).join('');
+    target.querySelectorAll('.allocation-tile').forEach((tile, index) => {
+        tile.addEventListener('mouseenter', event => showAllocationTooltip(tile, layout[index], event.clientX, event.clientY));
+        tile.addEventListener('mousemove', event => {
+            const tooltip = document.querySelector('#allocationTooltip');
+            if (tooltip && !tooltip.hidden) positionAllocationTooltip(tooltip, tile, event.clientX, event.clientY)
+        });
+        tile.addEventListener('mouseleave', () => hideAllocationTooltip(tile));
+        tile.addEventListener('focus', () => showAllocationTooltip(tile, layout[index]));
+        tile.addEventListener('blur', () => hideAllocationTooltip(tile))
+    })
 }
 
 function stats() {

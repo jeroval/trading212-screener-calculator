@@ -155,6 +155,23 @@ class CoverageInterfaceTests(unittest.TestCase):
         all_identifiers = data_identifiers + summary_identifiers
         self.assertEqual(len(all_identifiers), len(set(all_identifiers)))
 
+    def test_import_defaults_to_zero_at_the_earliest_available_date(self):
+        application = APPLICATION.read_text(encoding="utf-8")
+        self.assertIn("openingBalanceMode: 'uninitialized'", application)
+        self.assertIn("const firstImportedDate = rows.map", application)
+        self.assertIn("S.openingBalance = { date: firstImportedDate, value: 0 }", application)
+        self.assertIn("S.openingBalanceMode = 'automatic'", application)
+        self.assertIn("S.openingBalanceMode = 'manual'", application)
+        self.assertIn("S.openingBalanceMode = 'cleared'", application)
+        self.assertIn("Valeur initiale fixée automatiquement à 0 €", application)
+
+    def test_translation_does_not_retranslate_text_already_in_target_language(self):
+        i18n = I18N.read_text(encoding="utf-8")
+        self.assertIn("const alreadyTranslated", i18n)
+        self.assertIn("Object.prototype.hasOwnProperty.call(EN, source)", i18n)
+        self.assertIn("Object.prototype.hasOwnProperty.call(REVERSE, source)", i18n)
+        self.assertIn("if (alreadyTranslated) return value", i18n)
+
     def test_data_quality_states_do_not_rely_on_colour_alone(self):
         data_view = view_source("data")
         application = APPLICATION.read_text(encoding="utf-8")
@@ -314,7 +331,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         application = APPLICATION.read_text(encoding="utf-8")
         selectors = set(re.findall(r"querySelector\(['\"]#([A-Za-z0-9_-]+)", application))
         # chartTooltip est créé dynamiquement au premier survol d’un graphique.
-        self.assertEqual(selectors - identifiers, {"chartTooltip"})
+        self.assertEqual(selectors - identifiers, {"chartTooltip", "allocationTooltip"})
 
     def test_capital_chart_supports_multiple_series_without_reconstructed_curve(self):
         summary = view_source("summary")
@@ -446,11 +463,22 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn('id="liveTotalValue"', summary)
         self.assertNotIn("querySelector('#liveTotalValue')", application)
         self.assertNotIn("querySelector('#accountCurrentValue')", application)
-        self.assertIn("details.name || instrument.name || ticker", application)
+        self.assertIn("details.name || instrument.name || rawTicker", application)
         self.assertIn('id="allocationTreemap"', summary)
         self.assertNotIn('id="donut"', summary)
         self.assertNotIn('id="alloc"', summary)
         self.assertIn("function treemapLayout", application)
+        self.assertIn("function allocationDisplayTicker", application)
+        self.assertIn("replace(/_EQ$/u, '')", application)
+        self.assertIn("function allocationPerformanceColor", application)
+        self.assertIn("function allocationPerformanceScale", application)
+        self.assertIn("'allocation-gain' : 'allocation-loss'", application)
+        self.assertIn("position.walletImpact?.totalCost", application)
+        self.assertIn("position.walletImpact?.unrealizedProfitLoss", application)
+        self.assertIn("position.currentPrice", application)
+        self.assertIn("showAllocationTooltip", application)
+        self.assertIn("Montant investi", application)
+        self.assertIn("Dernier prix connu", application)
         self.assertIn("position.walletImpact?.currentValue", application)
         self.assertNotIn("d.dataset.total", application)
 
@@ -543,6 +571,13 @@ class CoverageInterfaceTests(unittest.TestCase):
             self.assertNotIn(obsolete, tax)
         self.assertIn("Déclaration ${Number(y)+1} — revenus ${y}", application)
         self.assertIn("document.querySelector('#taxYear').onchange = taxView", application)
+
+    def test_csv_exports_neutralize_spreadsheet_formulas(self):
+        income_tax = (APPLICATION_DIRECTORY / "income-tax.js").read_text(encoding="utf-8")
+        self.assertIn("const safeCell = value =>", income_tax)
+        self.assertIn("/^[=+\\-@\\t\\r\\n＝＋－＠]/u.test(text)", income_tax)
+        self.assertIn("? `'${text}` : text", income_tax)
+        self.assertIn("row.map(safeCell)", income_tax)
 
 
 if __name__ == "__main__":

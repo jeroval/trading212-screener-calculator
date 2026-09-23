@@ -244,7 +244,11 @@ function taxData() {
 }
 
 function csvDownload(name, rows) {
-    let text = rows.map(row => row.map(x => `"${String(x??'').replaceAll('"','""')}"`).join(';')).join('\n'),
+    const safeCell = value => {
+        const text = String(value ?? ''), protectedText = /^[=+\-@\t\r\n＝＋－＠]/u.test(text) ? `'${text}` : text;
+        return `"${protectedText.replaceAll('"', '""')}"`
+    };
+    let text = rows.map(row => row.map(safeCell).join(';')).join('\n'),
         blob = new Blob(['\ufeff' + text], {
             type: 'text/csv;charset=utf-8'
         }),

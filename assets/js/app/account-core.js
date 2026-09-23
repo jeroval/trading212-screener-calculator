@@ -198,13 +198,18 @@ function activateDataSource(source, renderDataset = true) {
     if (!['api', 'csv'].includes(source)) return;
     const previous = S.activeSource;
     if (['api', 'csv'].includes(previous)) {
-        S.coverageSettings[previous] = { historyConfirmed: S.historyConfirmed, openingBalance: S.openingBalance }
+        S.coverageSettings[previous] = {
+            historyConfirmed: S.historyConfirmed,
+            openingBalance: S.openingBalance,
+            openingBalanceMode: S.openingBalanceMode
+        }
     }
     S.activeSource = source;
     S.data = [...S.datasets[source]];
     S.duplicateCount = S.duplicateCounts[source] || 0;
     S.historyConfirmed = S.coverageSettings[source].historyConfirmed;
     S.openingBalance = S.coverageSettings[source].openingBalance;
+    S.openingBalanceMode = S.coverageSettings[source].openingBalanceMode || 'uninitialized';
     document.body.classList.toggle('source-without-history', source === 'api' && !S.data.length);
     if (source === 'api' && !S.data.length) {
         const historicalViews = new Set(['performance', 'activity', 'card', 'costs', 'dividends', 'tax', 'positions']),
@@ -251,7 +256,9 @@ function renderCoverage() {
     document.querySelector('.coverage-unknown').hidden = coverage.mode === 'complete';
     const settings = {
         complete: ['Historique confirmé', 'ok', 'Depuis l’ouverture', 'Les gains globaux peuvent être rapprochés avec la valeur actuelle. La confirmation reste sous votre responsabilité.'],
-        baseline: ['Période calculable', 'ok', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'La performance est calculée depuis la valeur initiale saisie. Les années antérieures restent hors périmètre.'],
+        baseline: S.openingBalanceMode === 'automatic'
+            ? ['Point de départ estimé', 'warn', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'Valeur initiale fixée automatiquement à 0 € à la date de la première opération importée. Modifiez-la si le compte existait déjà auparavant.']
+            : ['Période calculable', 'ok', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'La performance est calculée depuis la valeur initiale saisie. Les années antérieures restent hors périmètre.'],
         partial: ['Historique partiel', 'warn', 'Activité uniquement', coverage.historyGaps ? `${coverage.historyGaps} vente(s) utilisent des quantités absentes de l’historique : la confirmation de complétude ne peut pas être retenue.` : coverage.startsWithDeposit ? 'Le premier événement est un dépôt, mais confirmez que cet export commence bien à l’ouverture du compte avant d’utiliser un gain global.' : 'Le début du compte ou sa valeur initiale manque. Les gains globaux et annualisés sont volontairement masqués.'],
         none: ['Aucune donnée', 'info', 'Activité uniquement', 'Importez les opérations depuis l’ouverture, ou fournissez une valeur initiale datée.']
     }[coverage.mode];
