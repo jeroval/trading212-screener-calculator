@@ -328,7 +328,7 @@ function renderAccountReconciliation() {
     document.querySelector('#accountTotalGain').textContent = apiCurrency(documentedResult, currency);
     document.querySelector('#accountTotalGain').className = documentedResult >= 0 ? 'positive' : 'negative';
     document.querySelector('#accountTotalGainPct').textContent = 'Gains + pertes + distributions − frais';
-    document.querySelector('#reconciliationPeriod').textContent = `${visiblePeriodLabel()} · filtre appliqué à tous les montants ci-dessous`;
+    document.querySelector('#reconciliationPeriod').textContent = visiblePeriodLabel();
     document.querySelector('#reconciliationBridge').innerHTML = reconciliationRows([
         { label: 'Plus-values réalisées', value: realized.gains, note: `${realized.gainCount} vente(s) gagnante(s)` },
         { label: 'Moins-values réalisées', value: realized.losses, note: `${realized.lossCount} vente(s) perdante(s)${realized.unavailable ? ` · ${realized.unavailable} résultat(s) indisponible(s)` : ''}` },

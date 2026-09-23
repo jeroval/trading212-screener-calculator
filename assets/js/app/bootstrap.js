@@ -254,6 +254,14 @@ document.querySelector('#status').onchange = e => {
     S.filter = e.target.value;
     if (S.a) positions()
 };
+document.querySelector('#lines').onclick = event => {
+    const row = event.target.closest('tr[data-position-key]');
+    if (!row) return;
+    const key = row.dataset.positionKey;
+    if (S.expandedPositions.has(key)) S.expandedPositions.delete(key);
+    else S.expandedPositions.add(key);
+    positions()
+};
 document.querySelectorAll('.data th[data-sort]').forEach(x => x.onclick = () => {
     if (!S.a) return;
     if (S.sort === x.dataset.sort) S.dir *= -1;

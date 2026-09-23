@@ -8,6 +8,7 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 
 ### Ajouté
 
+- Le screener permet désormais de dérouler chaque instrument pour consulter ses achats et ventes, regroupés par date avec montant total, quantité, prix moyen exécuté et résultat réalisé.
 - Courbe de capital interpolé combinant la trésorerie reconstruite et une valorisation géométrique des positions entre les prix de transaction, avec ancrage final sur l’instantané API lorsqu’il existe.
 - Détail de la méthode et de la couverture au survol de chaque point estimé.
 - Indicateur « Performance MAX » indépendant de la période sélectionnée, affichant en euros et en pourcentage l’écart entre la valeur actuelle du compte et les apports nets depuis l’ouverture.
@@ -31,6 +32,7 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 - La bordure inférieure du bandeau supérieur a également été retirée pour éliminer le trait clair au-dessus du contenu.
 - La période dynamique est désormais affichée une seule fois dans le bandeau supérieur, sans répéter l’intervalle déjà indiqué par son sélecteur ; les rappels de période présents dans les vues sont masqués.
 - Sur les écrans de bureau suffisamment grands, le tableau de bord adapte désormais ses deux rangées de panneaux à la hauteur visible du navigateur ; le graphique et la treemap se redimensionnent, tandis que les détails trop longs défilent à l’intérieur de leur panneau.
+- Le rapprochement distingue désormais clairement la « Situation historique » MAX de la « Période sélectionnée » ; la période et la portée du filtre sont affichées uniquement au-dessus des indicateurs concernés.
 
 ### Supprimé
 

@@ -862,6 +862,62 @@ function heat() {
     document.querySelector('#heatTable').innerHTML = `<thead><tr><th>Instrument / capital investi</th>${header}</tr></thead><tbody>${body || `<tr><td colspan="${ms.length+1}" class="empty">Aucune position ne correspond aux filtres.</td></tr>`}</tbody>`
 }
 
+function positionTradeHistory(line) {
+    const groups = new Map();
+    S.data.forEach(row => {
+        const action = row.Action || '', ticker = row.Ticker || row.ISIN || 'Autres';
+        if (ticker !== line.ticker || !['Market buy', 'Market sell'].includes(action)) return;
+        const date = String(row['Time (UTC)'] || '').slice(0, 10);
+        if (!date) return;
+        const key = `${date}|${action}`, quantity = Math.abs(n(row['No. of shares'])),
+            total = baseAmount(row, 'Total'), result = action === 'Market sell' ? baseAmount(row, 'Result') : 0,
+            rawPrice = n(row['Price / share']), priceCurrency = String(row['Currency (Price / share)'] || '').trim().toUpperCase(),
+            group = groups.get(key) || {
+                date, action, quantity: 0, total: 0, totalKnown: true, result: 0, resultKnown: true,
+                priceWeighted: 0, priceQuantity: 0, priceCurrency, executions: 0
+            };
+        group.quantity += quantity;
+        group.executions++;
+        if (total === null) group.totalKnown = false;
+        else group.total += Math.abs(total);
+        if (action === 'Market sell') {
+            if (result === null) group.resultKnown = false;
+            else group.result += result
+        }
+        if (rawPrice > 0 && quantity > 0 && (!group.priceCurrency || group.priceCurrency === priceCurrency)) {
+            group.priceCurrency ||= priceCurrency;
+            group.priceWeighted += rawPrice * quantity;
+            group.priceQuantity += quantity
+        }
+        groups.set(key, group)
+    });
+    return [...groups.values()].sort((left, right) => right.date.localeCompare(left.date) || left.action.localeCompare(right.action))
+}
+
+function positionTradeHistoryRow(line) {
+    const operations = positionTradeHistory(line), buys = operations.filter(item => item.action === 'Market buy').length,
+        sells = operations.length - buys;
+    const rows = operations.map(item => {
+        const isSale = item.action === 'Market sell', averagePrice = item.priceQuantity ? item.priceWeighted / item.priceQuantity : null,
+            resultClass = isSale && item.resultKnown ? item.result >= 0 ? 'positive' : 'negative' : '';
+        return `<tr>
+            <td>${formatDay(item.date)}</td>
+            <td><span class="position-operation ${isSale ? 'sell' : 'buy'}">${isSale ? 'Vente' : 'Achat'}</span>${item.executions > 1 ? `<small>${item.executions} exécutions regroupées</small>` : ''}</td>
+            <td>${item.totalKnown ? money.format(item.total) : '—'}</td>
+            <td>${item.quantity.toLocaleString(uiLocale(), { maximumFractionDigits: 6 })}</td>
+            <td>${averagePrice === null ? '—' : apiCurrency(averagePrice, item.priceCurrency || S.baseCurrency)}</td>
+            <td class="${resultClass}">${isSale && item.resultKnown ? money.format(item.result) : '—'}</td>
+        </tr>`
+    }).join('');
+    return `<tr class="position-detail-row"><td colspan="10"><div class="position-detail">
+        <div class="position-detail-heading"><strong>Historique des achats et ventes</strong><span>${buys} achat(s) · ${sells} vente(s) · regroupés par date</span></div>
+        <div class="scroll"><table class="position-operation-table">
+            <thead><tr><th>Date</th><th>Opération</th><th>Montant total</th><th>Quantité totale</th><th>Prix moyen exécuté</th><th>Résultat réalisé</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="6" class="empty">Aucun achat ou vente documenté.</td></tr>'}</tbody>
+        </table></div>
+    </div></td></tr>`
+}
+
 function positions() {
     let lines = S.a.lines.filter(line =>
         (S.filter === 'all' || line.status === S.filter) &&
@@ -873,9 +929,10 @@ function positions() {
             : left[S.sort] - right[S.sort];
         return value * S.dir
     });
-    document.querySelector('#lines').innerHTML = lines.map(line => `
-        <tr>
-            <td><div class="ticker">${e(line.ticker)}</div><div class="name">${e(line.name)}</div></td>
+    document.querySelector('#lines').innerHTML = lines.map((line, index) => {
+        const expanded = S.expandedPositions.has(line.ticker), detailId = `position-detail-${index}`;
+        return `<tr class="position-summary-row${expanded ? ' expanded' : ''}" data-position-key="${e(line.ticker)}">
+            <td><button class="position-line-toggle" type="button" aria-expanded="${expanded}" aria-controls="${detailId}"><span class="position-chevron" aria-hidden="true">›</span><span><span class="ticker">${e(line.ticker)}</span><span class="name">${e(line.name)}</span></span></button></td>
             <td><span class="badge">${line.status === 'open' ? 'Ouverte' : 'Clôturée'}</span></td>
             <td>${line.qty.toLocaleString(uiLocale(), { maximumFractionDigits: 6 })}</td>
             <td>${line.reliable && line.avg ? money.format(line.avg) : '—'}</td>
@@ -885,6 +942,6 @@ function positions() {
             <td>${line.reliable ? money.format(line.income) : '—'}</td>
             <td class="${line.reliable ? line.pnl >= 0 ? 'positive' : 'negative' : ''}">${line.reliable ? money.format(line.pnl) : '—'}</td>
             <td class="${line.reliable ? line.realizedPct >= 0 ? 'positive' : 'negative' : ''}">${percentOrDash(line.realizedPct)}</td>
-        </tr>
-    `).join('') || '<tr><td class="empty" colspan="10">Aucune ligne</td></tr>'
+        </tr>${expanded ? positionTradeHistoryRow(line).replace('class="position-detail-row"', `class="position-detail-row" id="${detailId}"`) : ''}`
+    }).join('') || '<tr><td class="empty" colspan="10">Aucune ligne</td></tr>'
 }

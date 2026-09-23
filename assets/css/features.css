@@ -741,6 +741,119 @@ nav {
     margin-top: 14px
 }
 
+.position-summary-row {
+    cursor: pointer;
+    transition: background .15s ease
+}
+
+.position-summary-row:hover,
+.position-summary-row.expanded {
+    background: #6ea2ff0a
+}
+
+.position-line-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left
+}
+
+.position-line-toggle:hover,
+.position-line-toggle:focus-visible {
+    border: 0;
+    background: transparent
+}
+
+.position-chevron {
+    color: var(--blue);
+    font-size: 18px;
+    line-height: 1;
+    transition: transform .16s ease
+}
+
+.position-summary-row.expanded .position-chevron {
+    transform: rotate(90deg)
+}
+
+.position-line-toggle .name {
+    display: block
+}
+
+.position-detail-row > td {
+    padding: 0 8px 12px;
+    background: #08122566
+}
+
+.position-detail {
+    padding: 12px 14px;
+    border: 1px solid #6ea2ff33;
+    border-radius: 10px;
+    background: #0d1728
+}
+
+.position-detail-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 9px
+}
+
+.position-detail-heading span {
+    color: var(--muted);
+    font-size: 11px
+}
+
+.position-operation-table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums
+}
+
+.position-operation-table th,
+.position-operation-table td {
+    padding: 8px;
+    border-top: 1px solid var(--line);
+    text-align: right
+}
+
+.position-operation-table th:first-child,
+.position-operation-table td:first-child,
+.position-operation-table th:nth-child(2),
+.position-operation-table td:nth-child(2) {
+    text-align: left
+}
+
+.position-operation-table th {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600
+}
+
+.position-operation {
+    display: inline-block;
+    min-width: 48px;
+    font-weight: 700
+}
+
+.position-operation.buy {
+    color: var(--green)
+}
+
+.position-operation.sell {
+    color: #f5b955
+}
+
+.position-operation + small {
+    margin-left: 8px;
+    color: var(--muted)
+}
+
 .portfolio-heatmap-panel .panel-note {
     margin: 12px 0 0;
     color: var(--muted);

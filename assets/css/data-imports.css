@@ -304,6 +304,11 @@
     letter-spacing: .05em
 }
 
+.reconciliation-section-heading h3 span {
+    color: var(--text);
+    letter-spacing: 0
+}
+
 .reconciliation-section-heading small {
     color: var(--muted);
     font-size: 11px

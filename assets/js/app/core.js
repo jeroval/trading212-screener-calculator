@@ -20,6 +20,7 @@ const S = {
         dir: -1,
         filter: 'all',
         search: '',
+        expandedPositions: new Set(),
         interval: 'month',
         customRange: null,
         rangeHistory: [],
