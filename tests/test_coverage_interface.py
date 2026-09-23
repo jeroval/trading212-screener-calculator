@@ -199,6 +199,13 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Le latent est exclu", application)
         self.assertIn(".metric-info-popover", styles)
 
+    def test_chart_hover_uses_the_rendered_svg_coordinate_system(self):
+        application = APPLICATION.read_text(encoding="utf-8")
+        self.assertIn("const matrix = svg.getScreenCTM()", application)
+        self.assertIn("const pointer = svg.createSVGPoint()", application)
+        self.assertIn("pointer.matrixTransform(matrix.inverse()).x", application)
+        self.assertIn("Math.abs(item.x - svgX)", application)
+
     def test_generated_bundle_matches_every_view(self):
         source = BUNDLE.read_text(encoding="utf-8")
         prefix = "// Fichier généré par tools/build_views.py. Ne pas modifier manuellement.\nwindow.PORTFOLIO_VIEWS = "

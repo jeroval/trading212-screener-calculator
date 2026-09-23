@@ -22,6 +22,7 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 - Le libellé « Synchroniser l’historique » n’est plus retraduit partiellement par le moteur bilingue.
 - La date la plus ancienne de chaque historique importé est désormais utilisée par défaut comme point de départ à 0 €, tout en restant modifiable ou supprimable dans le panneau de couverture.
 - La courbe distincte « Valeur du portefeuille API », redondante avec le dernier point du capital interpolé, a été retirée. L’aide précise désormais que l’historique est estimé tandis que la dernière valeur est directement observée lors de la synchronisation API.
+- Le survol des graphiques utilise désormais les coordonnées réellement rendues du SVG : le mois sélectionné suit correctement l’axe vertical de la souris, y compris lorsque le graphique est redimensionné.
 
 ### Supprimé
 

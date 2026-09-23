@@ -185,6 +185,13 @@ function enableChartHover(svg, points, bounds) {
     svg.appendChild(overlay);
     let drag = null;
     const svgPosition = event => {
+        const matrix = svg.getScreenCTM();
+        if (matrix) {
+            const pointer = svg.createSVGPoint();
+            pointer.x = event.clientX;
+            pointer.y = event.clientY;
+            return pointer.matrixTransform(matrix.inverse()).x
+        }
         const rect = svg.getBoundingClientRect(),
             box = svg.viewBox.baseVal;
         return box.x + (event.clientX - rect.left) * box.width / rect.width
