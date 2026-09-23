@@ -91,7 +91,7 @@ function applyChartRange(start, end) {
 function syncRangeControls() {
     const label = document.querySelector('#rangeLabel'),
         back = document.querySelector('#rangeBack');
-    if (label) label.textContent = `${visiblePeriodLabel()} · ${S.interval === 'month' ? 'mensuel' : S.interval === 'quarter' ? 'trimestriel' : 'annuel'}`;
+    if (label) label.textContent = visiblePeriodLabel();
     if (back) back.hidden = !S.rangeHistory.length
 }
 
