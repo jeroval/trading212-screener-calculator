@@ -90,6 +90,12 @@ function rebuildDataset(rows, name) {
         dashboardLog('error', 'calculation_dataset_empty', 'Aucun mois exploitable après analyse', `dataset.${S.activeSource}`);
         return
     }
+    const firstImportedDate = rows.map(row => String(row['Time (UTC)'] || '').slice(0, 10)).filter(Boolean).sort()[0];
+    if (firstImportedDate && ['uninitialized', 'automatic'].includes(S.openingBalanceMode)) {
+        S.openingBalance = { date: firstImportedDate, value: 0 };
+        S.openingBalanceMode = 'automatic';
+        S.historyConfirmed = false
+    }
     if (S.a.excludedAmounts) dashboardLog('warning', 'calculation_amounts_excluded', `${S.a.excludedAmounts} montant(s) sans conversion fiable ; les cumuls concernés sont partiels`, `dataset.${S.activeSource}`);
     clientLog('info', 'dataset_rebuilt', {
         message: `${rows.length} opération(s), ${S.a?.months?.length || 0} mois, ${S.a?.lines?.length || 0} instrument(s)`,
@@ -214,9 +220,8 @@ document.querySelectorAll('#taxMode button').forEach(b => b.onclick = () => {
 document.querySelector('#taxRate').oninput = () => S.a && dividendsView();
 document.querySelector('#dividendTicker').onchange = () => S.a && dividendsView();
 document.querySelector('#costMetric').onchange = () => S.a && costsView();
-document.querySelector('#lineMetric').onchange = () => {
-    S.capitalSourceAuto = false;
-    refreshCapitalView()
+document.querySelector('#lineMetrics').onchange = event => {
+    if (event.target.matches('[data-capital-series]')) refreshCapitalView()
 };
 document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceChart', event.target.value);
 document.querySelector('#heatMetric').onchange = () => S.a && heat();
@@ -304,7 +309,10 @@ if (historyCompleteControl) historyCompleteControl.onchange = event => {
     S.historyConfirmed = event.target.checked;
     if (S.historyConfirmed) {
         S.openingBalance = null;
+        S.openingBalanceMode = 'confirmed';
         document.querySelector('#openingValue').value = ''
+    } else if (S.openingBalanceMode === 'confirmed') {
+        S.openingBalanceMode = 'cleared'
     }
     renderDataQuality();
     renderCoverage();
@@ -330,6 +338,7 @@ if (applyOpeningBalanceControl) applyOpeningBalanceControl.onclick = () => {
         return
     }
     S.openingBalance = { date, value };
+    S.openingBalanceMode = 'manual';
     S.historyConfirmed = false;
     renderDataQuality();
     renderCoverage();
@@ -339,6 +348,7 @@ if (applyOpeningBalanceControl) applyOpeningBalanceControl.onclick = () => {
 };
 if (clearOpeningBalanceControl) clearOpeningBalanceControl.onclick = () => {
     S.openingBalance = null;
+    S.openingBalanceMode = 'cleared';
     document.querySelector('#openingValue').value = '';
     renderDataQuality();
     renderCoverage();

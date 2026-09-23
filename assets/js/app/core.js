@@ -26,7 +26,6 @@ const S = {
         privacy: false,
         live: null,
         apiActivity: null,
-        capitalSourceAuto: true,
         rebalanceTargets: {},
         connectorAvailable: false,
         connectorVersion: 0,
@@ -35,12 +34,13 @@ const S = {
         historyTimer: null,
         historyConfirmed: false,
         openingBalance: null,
+        openingBalanceMode: 'uninitialized',
         imports: [],
         duplicateCount: 0,
         duplicateCounts: { csv: 0, api: 0 },
         coverageSettings: {
-            csv: { historyConfirmed: false, openingBalance: null },
-            api: { historyConfirmed: false, openingBalance: null }
+            csv: { historyConfirmed: false, openingBalance: null, openingBalanceMode: 'uninitialized' },
+            api: { historyConfirmed: false, openingBalance: null, openingBalanceMode: 'uninitialized' }
         },
         demoLoaded: false
     },

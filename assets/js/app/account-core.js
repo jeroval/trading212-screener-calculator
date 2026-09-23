@@ -87,23 +87,54 @@ function observedComponents(rows, from = '', baseCurrency = S.baseCurrency) {
     return rows.reduce((totals, row) => {
         const day = String(row['Time (UTC)'] || '').slice(0, 10), action = row.Action || '';
         if (from && day < from) return totals;
-        const relevant = action === 'Market sell' || /Dividend|Interest|cashback/i.test(action) ||
-            action === 'Deposit' || action === 'New card cost' || action === 'Currency conversion';
-        if (!relevant) return totals;
-        let value;
-        if (action === 'Market sell') value = baseAmount(row, 'Result', baseCurrency);
-        else if (/Dividend|Interest|cashback/i.test(action)) value = baseAmount(row, 'Total', baseCurrency);
-        else if (action === 'Deposit') value = baseAmount(row, 'Deposit fee', baseCurrency);
-        else value = baseAmount(row, 'Total', baseCurrency);
-        if (value === null) totals.unavailable++;
-        else if (action === 'Market sell') totals.realized += value;
-        else if (/Dividend|Interest|cashback/i.test(action)) totals.income += value;
-        else if (action === 'Deposit' || action === 'New card cost' || action === 'Currency conversion') totals.costs += value;
+        const withholding = baseAmount(row, 'Withholding tax', baseCurrency),
+            conversionFee = baseAmount(row, 'Currency conversion fee', baseCurrency),
+            frenchTax = baseAmount(row, 'French transaction tax', baseCurrency),
+            stampDuty = baseAmount(row, 'Stamp duty reserve tax', baseCurrency),
+            depositFee = baseAmount(row, 'Deposit fee', baseCurrency);
+        [withholding, conversionFee, frenchTax, stampDuty, depositFee].forEach(value => {
+            if (value === null) totals.unavailable++
+        });
+        if (withholding !== null) totals.foreignWithholding += Math.abs(withholding);
+        if (conversionFee !== null) totals.conversionFees += Math.abs(conversionFee);
+        if (frenchTax !== null) totals.transactionTaxes += Math.abs(frenchTax);
+        if (stampDuty !== null) totals.transactionTaxes += Math.abs(stampDuty);
+        if (depositFee !== null) totals.cardAndDepositFees += Math.abs(depositFee);
+        if (action === 'New card cost') {
+            const cardFee = baseAmount(row, 'Total', baseCurrency);
+            if (cardFee === null) totals.unavailable++;
+            else totals.cardAndDepositFees += Math.abs(cardFee)
+        }
+        if (action === 'Market sell') {
+            const result = baseAmount(row, 'Result', baseCurrency);
+            if (result === null) totals.unavailable++;
+            else totals.realized += result
+        } else if (/cashback/i.test(action)) {
+            const cashback = baseAmount(row, 'Total', baseCurrency);
+            if (cashback === null) totals.unavailable++;
+            else totals.cashback += cashback
+        } else if (/Dividend/i.test(action)) {
+            const dividend = baseAmount(row, 'Total', baseCurrency);
+            if (dividend === null) totals.unavailable++;
+            else if (withholding !== null) totals.dividends += dividend + Math.abs(withholding)
+        } else if (/Interest/i.test(action)) {
+            const interest = baseAmount(row, 'Total', baseCurrency);
+            if (interest === null) totals.unavailable++;
+            else if (withholding !== null) totals.interest += interest + Math.abs(withholding)
+        }
+        totals.distributions = totals.dividends + totals.interest + totals.cashback;
+        totals.costs = totals.conversionFees + totals.foreignWithholding + totals.transactionTaxes + totals.cardAndDepositFees;
+        totals.income = totals.distributions;
+        totals.dividendsAndInterest = totals.dividends + totals.interest;
         return totals
-    }, { realized: 0, income: 0, costs: 0, unavailable: 0 })
+    }, {
+        realized: 0, income: 0, dividends: 0, interest: 0, dividendsAndInterest: 0, cashback: 0,
+        distributions: 0, conversionFees: 0, foreignWithholding: 0, transactionTaxes: 0,
+        cardAndDepositFees: 0, costs: 0, unavailable: 0
+    })
 }
 
-function historicalRealizedLosses(rows, baseCurrency = S.baseCurrency) {
+function historicalRealizedBreakdown(rows, baseCurrency = S.baseCurrency) {
     return rows.reduce((summary, row) => {
         if (row.Action !== 'Market sell') return summary;
         const result = baseAmount(row, 'Result', baseCurrency);
@@ -112,11 +143,14 @@ function historicalRealizedLosses(rows, baseCurrency = S.baseCurrency) {
             return summary
         }
         if (result < 0) {
-            summary.total += result;
-            summary.count++
+            summary.losses += result;
+            summary.lossCount++
+        } else if (result > 0) {
+            summary.gains += result;
+            summary.gainCount++
         }
         return summary
-    }, { total: 0, count: 0, unavailable: 0 })
+    }, { gains: 0, losses: 0, gainCount: 0, lossCount: 0, unavailable: 0 })
 }
 
 function accountTotalValue() {
@@ -164,13 +198,18 @@ function activateDataSource(source, renderDataset = true) {
     if (!['api', 'csv'].includes(source)) return;
     const previous = S.activeSource;
     if (['api', 'csv'].includes(previous)) {
-        S.coverageSettings[previous] = { historyConfirmed: S.historyConfirmed, openingBalance: S.openingBalance }
+        S.coverageSettings[previous] = {
+            historyConfirmed: S.historyConfirmed,
+            openingBalance: S.openingBalance,
+            openingBalanceMode: S.openingBalanceMode
+        }
     }
     S.activeSource = source;
     S.data = [...S.datasets[source]];
     S.duplicateCount = S.duplicateCounts[source] || 0;
     S.historyConfirmed = S.coverageSettings[source].historyConfirmed;
     S.openingBalance = S.coverageSettings[source].openingBalance;
+    S.openingBalanceMode = S.coverageSettings[source].openingBalanceMode || 'uninitialized';
     document.body.classList.toggle('source-without-history', source === 'api' && !S.data.length);
     if (source === 'api' && !S.data.length) {
         const historicalViews = new Set(['performance', 'activity', 'card', 'costs', 'dividends', 'tax', 'positions']),
@@ -190,9 +229,8 @@ function activateDataSource(source, renderDataset = true) {
 
 function renderSourceAwareInterface() {
     const profile = sourceProfile(), summaryCards = document.querySelector('#historicalSummaryCards'),
-        capitalOption = document.querySelector('#capitalHistoryOption'), performanceDescription = document.querySelector('#performanceSourceDescription');
+        performanceDescription = document.querySelector('#performanceSourceDescription');
     if (summaryCards) summaryCards.hidden = profile.apiOnly;
-    if (capitalOption) capitalOption.textContent = (profile.apiOnly ? 'Capital reconstitué (historique API)' : 'Capital reconstitué (CSV)') + (S.a?.excludedAmounts ? ' · partiel' : '');
     if (performanceDescription) performanceDescription.textContent = profile.apiOnly
         ? 'Activité documentée par l’historique API, sans cours historiques de fin de mois'
         : 'Activité documentée par les CSV, sans cours historiques de fin de mois'
@@ -218,7 +256,9 @@ function renderCoverage() {
     document.querySelector('.coverage-unknown').hidden = coverage.mode === 'complete';
     const settings = {
         complete: ['Historique confirmé', 'ok', 'Depuis l’ouverture', 'Les gains globaux peuvent être rapprochés avec la valeur actuelle. La confirmation reste sous votre responsabilité.'],
-        baseline: ['Période calculable', 'ok', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'La performance est calculée depuis la valeur initiale saisie. Les années antérieures restent hors périmètre.'],
+        baseline: S.openingBalanceMode === 'automatic'
+            ? ['Point de départ estimé', 'warn', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'Valeur initiale fixée automatiquement à 0 € à la date de la première opération importée. Modifiez-la si le compte existait déjà auparavant.']
+            : ['Période calculable', 'ok', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'La performance est calculée depuis la valeur initiale saisie. Les années antérieures restent hors périmètre.'],
         partial: ['Historique partiel', 'warn', 'Activité uniquement', coverage.historyGaps ? `${coverage.historyGaps} vente(s) utilisent des quantités absentes de l’historique : la confirmation de complétude ne peut pas être retenue.` : coverage.startsWithDeposit ? 'Le premier événement est un dépôt, mais confirmez que cet export commence bien à l’ouverture du compte avant d’utiliser un gain global.' : 'Le début du compte ou sa valeur initiale manque. Les gains globaux et annualisés sont volontairement masqués.'],
         none: ['Aucune donnée', 'info', 'Activité uniquement', 'Importez les opérations depuis l’ouverture, ou fournissez une valeur initiale datée.']
     }[coverage.mode];
@@ -246,8 +286,14 @@ function renderCoverage() {
 
 function reconciliationRows(values, currency) {
     return values.map(item => {
-        const direction = item.value < 0 ? 'negative' : item.value > 0 ? 'positive' : '';
-        return `<tr${item.secondary ? ' class="secondary"' : ''}><th scope="row"><span class="metric-label">${e(item.label)}${item.help ? ` ${metricInfoButton(item.label, item.help)}` : ''}</span>${item.note ? `<small>${e(item.note)}</small>` : ''}</th><td class="${direction}">${apiCurrency(item.value, currency)}</td></tr>`
+        const direction = item.value < 0 ? 'negative' : item.value > 0 ? 'positive' : '',
+            rowClass = [item.secondary ? 'secondary' : '', item.total ? 'total' : ''].filter(Boolean).join(' ');
+        const label = `<span class="metric-label">${e(item.label)}${item.help ? ` ${metricInfoButton(item.label, item.help)}` : ''}</span>${item.note ? `<small>${e(item.note)}</small>` : ''}`,
+            value = `<strong class="${direction}">${apiCurrency(item.value, currency)}</strong>`;
+        if (item.children?.length) {
+            return `<details class="reconciliation-group"><summary><span>${label}</span>${value}</summary><div class="reconciliation-group-rows">${reconciliationRows(item.children, currency)}</div></details>`
+        }
+        return `<div class="reconciliation-row${rowClass ? ` ${rowClass}` : ''}"><span>${label}</span>${value}</div>`
     }).join('')
 }
 
@@ -261,29 +307,50 @@ function renderAccountReconciliation() {
     panel.hidden = false;
     const account = S.live.account || {}, currency = account.currency || 'EUR', rows = visibleHistoryRows(),
         flows = externalFlowSummary(rows), components = observedComponents(rows, '', currency),
-        historicalLosses = historicalRealizedLosses(rows, currency),
-        documentedResult = components.realized + components.income + components.costs,
-        unavailable = flows.unavailable + components.unavailable;
+        realized = historicalRealizedBreakdown(rows, currency),
+        documentedResult = realized.gains + realized.losses + components.distributions - components.costs,
+        unavailable = flows.unavailable + components.unavailable,
+        portfolio = profilePortfolioState(), lifetime = profilePerformance(portfolio),
+        lifetimeCalculable = lifetime.qualified && lifetime.gain !== null && lifetime.simpleReturn !== null;
+    document.querySelector('#accountLifetimeValue').textContent = apiCurrencyOrDash(portfolio.totalValue, currency);
+    document.querySelector('#accountLifetimeFunding').textContent = lifetime.qualified && !lifetime.flows.unavailable
+        ? apiCurrency(lifetime.fundingBase, currency) : 'Non calculable';
+    const lifetimePerformance = document.querySelector('#accountLifetimePerformance');
+    lifetimePerformance.textContent = lifetimeCalculable ? apiCurrency(lifetime.gain, currency) : 'Non calculable';
+    lifetimePerformance.className = lifetimeCalculable ? lifetime.gain >= 0 ? 'positive' : 'negative' : '';
+    document.querySelector('#accountLifetimePerformancePct').textContent = lifetimeCalculable
+        ? `${P.format(lifetime.simpleReturn)} des apports nets · période MAX`
+        : lifetime.qualified ? 'Valeur actuelle et flux convertibles requis' : 'Historique depuis l’ouverture non confirmé';
     document.querySelector('#accountDeposits').textContent = apiCurrency(flows.deposits, currency);
     document.querySelector('#accountWithdrawals').textContent = apiCurrency(flows.withdrawals, currency);
     document.querySelector('#accountNetFunding').textContent = apiCurrency(flows.net, currency);
-    document.querySelector('#accountGainLabel').textContent = 'Résultat documenté';
+    document.querySelector('#accountGainLabel').textContent = 'Résultat net réalisé';
     document.querySelector('#accountTotalGain').textContent = apiCurrency(documentedResult, currency);
     document.querySelector('#accountTotalGain').className = documentedResult >= 0 ? 'positive' : 'negative';
-    document.querySelector('#accountTotalGainPct').textContent = 'Ventes + revenus − frais';
+    document.querySelector('#accountTotalGainPct').textContent = 'Gains + pertes + distributions − frais';
     document.querySelector('#reconciliationPeriod').textContent = `${visiblePeriodLabel()} · filtre appliqué à tous les montants ci-dessous`;
     document.querySelector('#reconciliationBridge').innerHTML = reconciliationRows([
-        { label: 'Résultat réalisé', value: components.realized, help: 'Somme nette des gains et pertes provenant des ventes clôturées dans la période importée.' },
-        { label: 'Pertes réalisées sur la période', value: historicalLosses.total, secondary: true, note: `Déjà incluses dans le résultat réalisé · ${historicalLosses.count} vente(s) perdante(s)${historicalLosses.unavailable ? ` · ${historicalLosses.unavailable} résultat(s) indisponible(s)` : ''}` },
-        { label: 'Dividendes et intérêts', value: components.income },
-        { label: 'Frais documentés', value: components.costs }
+        { label: 'Plus-values réalisées', value: realized.gains, note: `${realized.gainCount} vente(s) gagnante(s)` },
+        { label: 'Moins-values réalisées', value: realized.losses, note: `${realized.lossCount} vente(s) perdante(s)${realized.unavailable ? ` · ${realized.unavailable} résultat(s) indisponible(s)` : ''}` },
+        { label: 'Distributions', value: components.distributions, note: 'Cliquer pour afficher le détail', children: [
+            { label: 'Dividendes', value: components.dividends, secondary: true },
+            { label: 'Intérêts sur les fonds', value: components.interest, secondary: true },
+            { label: 'Cashback', value: components.cashback, secondary: true }
+        ] },
+        { label: 'Frais', value: -components.costs, note: 'Cliquer pour afficher le détail', children: [
+            { label: 'Frais de conversion', value: -components.conversionFees, secondary: true },
+            { label: 'Retenues étrangères', value: -components.foreignWithholding, secondary: true },
+            { label: 'Taxes de transaction', value: -components.transactionTaxes, secondary: true },
+            { label: 'Carte et frais de dépôt', value: -components.cardAndDepositFees, secondary: true }
+        ] },
+        { label: 'Résultat net réalisé', value: documentedResult, total: true, help: 'Plus-values et moins-values réalisées, augmentées des distributions brutes puis diminuées de tous les frais documentés. Les positions encore ouvertes sont exclues.', note: 'Gains + pertes + distributions − frais' }
     ], currency);
     const status = document.querySelector('#reconciliationStatus');
     status.textContent = !rows.length ? 'Aucune opération' : unavailable ? 'Données partielles' : 'Période appliquée';
     status.className = `quality-status ${!rows.length || unavailable ? 'warn' : 'ok'}`;
     document.querySelector('#reconciliationNotice').textContent = unavailable
-        ? `${unavailable} montant(s) sans conversion fiable sont exclus des totaux de la période.`
-        : 'Tous les montants de cette section utilisent la période sélectionnée. La situation actuelle affichée près du graphique reste une photographie du compte aujourd’hui.'
+        ? `${unavailable} montant(s) sans conversion fiable sont exclus : le résultat net réalisé affiché est donc un sous-total documenté.`
+        : 'Cliquez sur Distributions ou Frais pour afficher leur décomposition. Le résultat exclut la variation encore latente des positions ouvertes.'
 }
 
 function setHistoryDateDefaults() {

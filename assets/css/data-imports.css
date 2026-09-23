@@ -288,6 +288,37 @@
     margin-top: 14px
 }
 
+.reconciliation-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 18px
+}
+
+.reconciliation-section-heading h3 {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .05em
+}
+
+.reconciliation-section-heading small {
+    color: var(--muted);
+    font-size: 11px
+}
+
+.lifetime-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 10px
+}
+
+.lifetime-performance-card {
+    border-color: #6ea2ff66 !important;
+    background: linear-gradient(145deg, #182945, var(--card)) !important
+}
+
 .reconciliation-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(230px, .8fr);
@@ -311,31 +342,79 @@
 
 .reconciliation-table {
     width: 100%;
-    border-collapse: collapse
+    border-bottom: 1px solid var(--line)
 }
 
-.reconciliation-table tr {
+.reconciliation-row,
+.reconciliation-group > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
     border-top: 1px solid var(--line)
 }
 
-.reconciliation-table th,
-.reconciliation-table td {
+.reconciliation-row,
+.reconciliation-group > summary {
     padding: 9px 0;
-    font-size: 12px
+    font-size: 12px;
+    list-style: none
 }
 
-.reconciliation-table th {
+.reconciliation-group > summary {
+    cursor: pointer
+}
+
+.reconciliation-group > summary::-webkit-details-marker {
+    display: none
+}
+
+.reconciliation-group > summary > span:first-child .metric-label::before {
+    content: '›';
+    display: inline-block;
+    width: 14px;
+    color: var(--blue);
+    font-size: 17px;
+    line-height: 0;
+    transform: rotate(0deg);
+    transition: transform .16s ease
+}
+
+.reconciliation-group[open] > summary > span:first-child .metric-label::before {
+    transform: rotate(90deg)
+}
+
+.reconciliation-row > span,
+.reconciliation-group > summary > span {
+    min-width: 0;
     font-weight: 500;
     text-align: left
 }
 
-.reconciliation-table td {
+.reconciliation-row > strong,
+.reconciliation-group > summary > strong {
     font-variant-numeric: tabular-nums;
-    text-align: right
+    text-align: right;
+    white-space: nowrap
 }
 
-.reconciliation-table tr.secondary th {
-    padding-left: 14px
+.reconciliation-group-rows {
+    padding-left: 22px;
+    background: #08122540
+}
+
+.reconciliation-group-rows .reconciliation-row {
+    color: var(--muted)
+}
+
+.reconciliation-row.total {
+    border-top: 2px solid #6ea2ff88;
+    background: #6ea2ff0d
+}
+
+.reconciliation-row.total {
+    padding: 12px 8px;
+    font-weight: 700
 }
 
 .reconciliation-table small {
@@ -355,6 +434,61 @@
     grid-template-columns: minmax(0, 2fr) minmax(250px, .72fr);
     gap: 18px;
     align-items: stretch
+}
+
+.capital-series-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 7px;
+    max-width: 560px;
+    margin: 0;
+    padding: 0;
+    border: 0
+}
+
+.capital-series-controls legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0)
+}
+
+.capital-series-controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #0e1728;
+    color: var(--muted);
+    font-size: 10px;
+    cursor: pointer
+}
+
+.capital-series-controls label:has(input:checked) {
+    color: var(--text);
+    border-color: #6ea2ff66;
+    background: #6ea2ff12
+}
+
+.capital-series-controls label:has(input:disabled) {
+    opacity: .45;
+    cursor: not-allowed
+}
+
+.capital-series-controls input {
+    margin: 0
+}
+
+.capital-series-controls i {
+    width: 13px;
+    height: 3px;
+    border-radius: 4px;
+    background: var(--series-color)
 }
 
 .capital-side-panel {
@@ -389,7 +523,7 @@
 .capital-series-row.selected {
     margin-inline: -8px;
     padding-inline: 8px;
-    border-left: 3px solid #6ea2ff;
+    border-left: 3px solid var(--series-color, #6ea2ff);
     background: #6ea2ff0d
 }
 

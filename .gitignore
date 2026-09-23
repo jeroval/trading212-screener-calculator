@@ -1,7 +1,7 @@
 # Données financières personnelles
 data/*.csv
 !data/sample.csv
-manual_data/*.csv
+manual_data/
 
 # Fichiers système et éditeurs
 .DS_Store

@@ -12,8 +12,10 @@ from server.ecs_logging import ALL_LOGGERS, ECS_VERSION, log_frontend_event
 from server.trading212_connector import (
     ConnectorServer,
     RATE_LIMIT_STATE,
+    SafeReportRedirectHandler,
     Trading212Error,
     configure_logging,
+    download_report,
     fetch_snapshot,
     fetch_recent_activity,
     history_worker,
@@ -23,6 +25,7 @@ from server.trading212_connector import (
     load_snapshots,
     rate_limit_snapshot,
     record_rate_limit,
+    validate_report_url,
 )
 
 
@@ -96,6 +99,15 @@ class ConnectorSecurityTests(unittest.TestCase):
         connection.close()
         return response.status, payload
 
+    def raw_request(self, method, path, headers=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        connection.request(method, path, headers=headers or {})
+        response = connection.getresponse()
+        body = response.read()
+        result = response.status, dict(response.getheaders()), body
+        connection.close()
+        return result
+
     def test_rejects_cross_origin_connection(self):
         status, _ = self.request("POST", "/api/trading212/connect", "{}", trusted=False)
         self.assertEqual(status, 403)
@@ -132,6 +144,7 @@ class ConnectorSecurityTests(unittest.TestCase):
 
     def test_static_files_disable_stale_browser_cache(self):
         paths = (
+            "/",
             "/index.html",
             "/assets/css/base.css",
             "/assets/css/features.css",
@@ -140,6 +153,7 @@ class ConnectorSecurityTests(unittest.TestCase):
             "/assets/css/responsive.css",
             "/assets/css/card.css",
             "/assets/js/shell.js",
+            "/assets/js/shell.js?v=security-test",
             "/assets/js/app/core.js",
             "/assets/js/app/account-core.js",
             "/assets/js/app/trading212-api.js",
@@ -158,6 +172,45 @@ class ConnectorSecurityTests(unittest.TestCase):
                 connection.close()
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.getheader("Cache-Control"), "no-cache")
+
+    def test_static_server_blocks_sensitive_paths_and_traversal(self):
+        paths = (
+            "/.git/config",
+            "/local-data/portfolio-snapshots.json",
+            "/logs/",
+            "/manual_data/private.csv",
+            "/server/trading212_connector.py",
+            "/tests/test_trading212_connector.py",
+            "/.env",
+            "/assets/%2e%2e/local-data/portfolio-snapshots.json",
+            "/assets/..%5Clocal-data%5Cportfolio-snapshots.json",
+            "/assets/%252e%252e/local-data/portfolio-snapshots.json",
+            "/%2e%2e/%2e%2e/Windows/win.ini",
+            "/src/views/%2e%2e/%2e%2e/.git/config",
+        )
+        for method in ("GET", "HEAD"):
+            for path in paths:
+                with self.subTest(method=method, path=path):
+                    status, _, _ = self.raw_request(method, path)
+                    self.assertEqual(status, 404)
+
+    def test_static_server_rejects_dns_rebinding_host(self):
+        for host in ("attacker.example:8000", "localhost.attacker.example:8000"):
+            with self.subTest(host=host):
+                status, _, _ = self.raw_request("GET", "/index.html", {"Host": host})
+                self.assertEqual(status, 403)
+
+    def test_browser_security_headers_are_present_and_banner_is_minimal(self):
+        status, headers, _ = self.raw_request("GET", "/index.html")
+        self.assertEqual(status, 200)
+        self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
+        self.assertIn("script-src 'self'", headers["Content-Security-Policy"])
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        self.assertEqual(headers["Cross-Origin-Opener-Policy"], "same-origin")
+        self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+        self.assertNotIn("Python", headers["Server"])
 
     def test_history_requires_an_authenticated_session(self):
         body = json.dumps({"from": "2025-01-01", "to": "2025-12-31"})
@@ -205,6 +258,61 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertIsNone(self.server.credentials)
 
 class HistoricalReportTests(unittest.TestCase):
+    def test_report_download_rejects_local_private_and_non_https_destinations(self):
+        for url in (
+            "http://reports.example/history.csv",
+            "https://127.0.0.1/history.csv",
+            "https://[::1]/history.csv",
+            "https://10.0.0.1/history.csv",
+            "https://reports.example:8443/history.csv",
+            "https://user:password@reports.example/history.csv",
+        ):
+            with self.subTest(url=url), self.assertRaises(Trading212Error):
+                validate_report_url(url)
+
+    @patch("server.trading212_connector.socket.getaddrinfo")
+    def test_report_download_accepts_only_public_https_resolution(self, getaddrinfo):
+        getaddrinfo.return_value = [(2, 1, 6, "", ("93.184.216.34", 443))]
+        self.assertEqual(
+            validate_report_url("https://reports.example/history.csv"),
+            "https://reports.example/history.csv",
+        )
+
+    def test_report_redirect_revalidates_destination(self):
+        handler = SafeReportRedirectHandler()
+        with self.assertRaises(Trading212Error):
+            handler.redirect_request(None, None, 302, "Found", {}, "https://127.0.0.1/history.csv")
+
+    @patch("server.trading212_connector.urllib.request.build_opener")
+    def test_unsafe_report_url_is_rejected_before_network_access(self, build_opener):
+        with self.assertRaises(Trading212Error):
+            download_report("https://127.0.0.1/history.csv")
+        build_opener.assert_not_called()
+
+    @patch("server.trading212_connector.validate_report_url")
+    @patch("server.trading212_connector.urllib.request.build_opener")
+    def test_successful_report_download_parses_csv(self, build_opener, validate_url):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def geturl(self):
+                return "https://reports.example/history.csv"
+
+            def read(self, _limit):
+                return b"Action,Total\nDeposit,100\n"
+
+        build_opener.return_value.open.return_value = FakeResponse()
+
+        self.assertEqual(
+            download_report("https://reports.example/history.csv"),
+            [{"Action": "Deposit", "Total": "100"}],
+        )
+        self.assertEqual(validate_url.call_count, 2)
+
     def test_long_period_is_split_into_annual_reports_without_gaps(self):
         ranges = report_ranges(date(2023, 6, 14), date(2026, 9, 19))
         self.assertEqual(ranges[0], (date(2023, 6, 14), date(2024, 6, 13)))

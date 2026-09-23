@@ -4,9 +4,35 @@ Ce fichier décrit les changements visibles ou importants de Portfolio Studio.
 
 Les évolutions en cours restent dans **À publier**. Lors d’une publication, elles sont déplacées sous un numéro de version au format `MAJEURE.MINEURE.CORRECTIF`, puis un tag Git correspondant est créé, par exemple `v1.3.1`.
 
-## À publier
+## À publier — cible 1.5.0
 
-Aucune évolution enregistrée après la préparation de la version 1.3.1.
+### Ajouté
+
+- Courbe de capital interpolé combinant la trésorerie reconstruite et une valorisation géométrique des positions entre les prix de transaction, avec ancrage final sur l’instantané API lorsqu’il existe.
+- Détail de la méthode et de la couverture au survol de chaque point estimé.
+- Indicateur « Performance MAX » indépendant de la période sélectionnée, affichant en euros et en pourcentage l’écart entre la valeur actuelle du compte et les apports nets depuis l’ouverture.
+- Séparation visuelle entre la situation globale du compte et les indicateurs ajustés à la période sélectionnée.
+- Sélection simultanée de plusieurs courbes de capital afin de superposer notamment le capital interpolé et les apports nets cumulés depuis l’origine, y compris lorsque l’affichage est limité à une période récente.
+- Décomposition vérifiable du résultat net réalisé en plus-values, moins-values, distributions et frais, avec des groupes repliables détaillant chaque composante au clic.
+- Treemap enrichie avec tickers boursiers simplifiés, échelle relative du rouge foncé au vert clair selon la performance latente et infobulles indiquant le montant investi, le gain ou la perte colorisé et le dernier prix connu.
+
+### Corrigé
+
+- Le libellé « Cashback » n'est plus altéré en « Liquiditésback » par la traduction partielle de « Cash ».
+- Le libellé « Synchroniser l’historique » n’est plus retraduit partiellement par le moteur bilingue.
+- La date la plus ancienne de chaque historique importé est désormais utilisée par défaut comme point de départ à 0 €, tout en restant modifiable ou supprimable dans le panneau de couverture.
+
+### Supprimé
+
+- Courbe et dernière valeur « Capital reconstitué », redondantes avec le capital interpolé conservé comme estimation historique principale.
+
+### Sécurité
+
+- Tous les dossiers nommés `manual_data` et leur contenu sont désormais ignorés par Git.
+- Le serveur HTTP applique une liste blanche de fichiers statiques et bloque les dossiers sensibles, les traversées de chemins, les liens sortant du projet et les noms d’hôte non locaux.
+- Une politique CSP et des en-têtes d’isolation du navigateur réduisent les risques d’injection, de framing et de chargement de ressources externes.
+- Les exports CSV neutralisent les cellules susceptibles d’être exécutées comme formules par Excel ou LibreOffice.
+- Les rapports historiques refusent les URL non HTTPS, les ports inhabituels, les destinations locales ou privées et les redirections vers ces destinations.
 
 ## 1.3.1 — 2026-09-22
 
