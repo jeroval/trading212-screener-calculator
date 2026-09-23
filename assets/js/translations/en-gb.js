@@ -646,6 +646,8 @@ Object.assign(window.PORTFOLIO_TRANSLATIONS['en-GB'], {
     'performance indisponible': 'performance unavailable',
     'Capital interpolé (estimation)': 'Interpolated capital (estimate)',
     'Capital interpolé · estimation': 'Interpolated capital · estimate',
+    'Capital interpolé · historique estimé': 'Interpolated capital · estimated history',
+    'Historique estimé en additionnant la trésorerie reconstruite et les positions valorisées par interpolation géométrique entre les prix d’achat, de vente et les prix API disponibles. Le dernier point est remplacé par la valeur totale observée lors de la dernière synchronisation API — positions plus trésorerie : il ne s’agit donc pas d’une interpolation et cette valeur est fiable à l’heure indiquée.': 'Estimated history combining reconstructed cash with positions valued through geometric interpolation between available purchase, sale and API prices. The final point is replaced with the total value observed during the latest API synchronisation — positions plus cash — so it is not interpolated and is reliable at the stated time.',
     'Courbes affichées': 'Displayed curves',
     'Valeur du portefeuille API': 'API portfolio value',
     'Flux externes nets · cumul depuis l’origine': 'Net external cash flows · since inception',

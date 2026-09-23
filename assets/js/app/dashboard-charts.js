@@ -77,7 +77,7 @@ function periodChartMonths() {
 }
 
 function applyChartRange(start, end) {
-    const current = S.a?.months?.length ? visible() : snapshotChartPoints();
+    const current = S.a?.months?.length ? visible() : rawSnapshotPoints();
     if (!start || !end || !current.length || start === current[0].month && end === current.at(-1).month) return;
     S.rangeHistory.push({ range: S.range, customRange: S.customRange ? { ...S.customRange } : null, zoom: +document.querySelector('#zoom').value });
     S.customRange = { start, end };
@@ -96,7 +96,7 @@ function syncRangeControls() {
 }
 
 function visiblePeriodLabel() {
-    const months = S.a?.months?.length ? visible() : snapshotChartPoints();
+    const months = S.a?.months?.length ? visible() : rawSnapshotPoints();
     return months.length ? `${mn(months[0].month)} → ${mn(months.at(-1).month)}` : 'Aucune période'
 }
 
@@ -451,37 +451,12 @@ function rawSnapshotPoints() {
     return [...byDay.values()]
 }
 
-function snapshotChartPoints() {
-    let points = rawSnapshotPoints();
-    if (S.customRange) points = points.filter(item => item.month >= S.customRange.start && item.month <= S.customRange.end);
-    else if (S.range === 'ytd' && points.length) {
-        const year = points.at(-1).date.slice(0, 4);
-        points = points.filter(item => item.date.startsWith(year))
-    } else if (S.range !== 'max' && Number(S.range) > 0 && points.length) {
-        const months = [...new Set(points.map(item => item.month))], retained = new Set(months.slice(-Number(S.range)));
-        points = points.filter(item => retained.has(item.month))
-    }
-    const grouped = new Map();
-    points.forEach(item => {
-        const key = S.interval === 'year' ? item.month.slice(0, 4) : S.interval === 'quarter' ? `${item.month.slice(0,4)}-Q${Math.floor((+item.month.slice(5,7)-1)/3)+1}` : item.month;
-        const previous = grouped.get(key), rangeStart = previous?.rangeStart || item.month;
-        grouped.set(key, {
-            ...item,
-            key,
-            rangeStart,
-            rangeEnd: item.month,
-            label: S.interval === 'year' ? key : S.interval === 'quarter' ? `T${key.at(-1)} ${key.slice(0,4)}` : mn(item.month)
-        })
-    });
-    return [...grouped.values()]
-}
-
 function capitalSeriesDefinitions() {
     const history = S.a ? periodChartMonths() : [], lifetimeHistory = S.a ? chartMonths() : [];
     return [
         {
-            key: 'interpolated', label: 'Capital interpolé · estimation', color: '#a88bff', dash: '7 5',
-            help: 'Trésorerie reconstruite plus positions valorisées par interpolation géométrique entre les prix de transaction. Le dernier point peut être ancré sur un instantané API observé.',
+            key: 'interpolated', label: 'Capital interpolé · historique estimé', color: '#a88bff', dash: '7 5',
+            help: 'Historique estimé en additionnant la trésorerie reconstruite et les positions valorisées par interpolation géométrique entre les prix d’achat, de vente et les prix API disponibles. Le dernier point est remplacé par la valeur totale observée lors de la dernière synchronisation API — positions plus trésorerie : il ne s’agit donc pas d’une interpolation et cette valeur est fiable à l’heure indiquée.',
             data: S.a ? interpolatedCapitalChartPoints() : [], get: point => point.estimatedValue,
             currency: () => S.baseCurrency
         },
@@ -494,12 +469,6 @@ function capitalSeriesDefinitions() {
             key: 'pnl', label: 'Résultat documenté · cumul période', color: '#35d39e',
             help: 'Cumul des résultats de ventes, dividendes, intérêts et cashback, diminués des frais documentés depuis le début de la période affichée. Le latent est exclu.',
             data: history, get: point => point.pnlCum ?? point.pnlDocumentedCum, currency: () => S.baseCurrency
-        },
-        {
-            key: 'snapshot', label: 'Valeur du portefeuille API', color: '#6ea2ff',
-            help: 'Valeur totale enregistrée par chaque instantané API : positions ouvertes valorisées au marché plus trésorerie.',
-            data: snapshotChartPoints(), get: point => finiteApiNumber(point.totalValue),
-            currency: point => point.currency || S.live?.account?.currency || 'EUR'
         }
     ]
 }
@@ -513,23 +482,17 @@ function renderCapitalChartForAvailableSource() {
     const controls = [...document.querySelectorAll('#lineMetrics [data-capital-series]')], svg = document.querySelector('#capitalChart');
     if (!controls.length || !svg) return;
     renderSourceAwareInterface();
-    const hasHistory = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0,
+    const hasHistory = Boolean(S.a?.months?.length),
         hasInterpolation = hasHistory && interpolatedCapitalPoints().some(point => Number.isFinite(point.estimatedValue)),
-        availability = { interpolated: hasInterpolation, contrib: hasHistory, pnl: hasHistory, snapshot: hasApi };
+        availability = { interpolated: hasInterpolation, contrib: hasHistory, pnl: hasHistory };
     controls.forEach(input => {
         input.disabled = !availability[input.value];
         if (input.disabled) input.checked = false
     });
     if (!controls.some(input => input.checked && !input.disabled)) {
         const fallback = controls.find(input => input.value === 'interpolated' && !input.disabled)
-            || controls.find(input => input.value === 'snapshot' && !input.disabled)
             || controls.find(input => !input.disabled);
         if (fallback) fallback.checked = true
-    }
-    if (!hasHistory && hasApi) {
-        const months = new Set(rawSnapshotPoints().map(item => item.month)).size, zoom = document.querySelector('#zoom');
-        zoom.max = Math.max(3, months);
-        zoom.value = Math.min(Number(S.range) || months, Math.max(3, months))
     }
     line()
 }
@@ -567,10 +530,10 @@ function line() {
         : series.length > 1
             ? 'Comparaison superposée sur une même échelle monétaire'
             : series[0].key === 'interpolated'
-                ? 'Estimation : trésorerie reconstruite + positions interpolées entre les prix de transaction'
-                : series[0].key === 'snapshot'
-                    ? 'Valorisations exactes enregistrées par les instantanés API'
-                    : series[0].help;
+                ? (series[0].data.at(-1)?.observed
+                    ? 'Historique estimé par interpolation · dernière valeur observée lors de la synchronisation API'
+                    : 'Estimation : trésorerie reconstruite + positions interpolées entre les prix de transaction')
+                : series[0].help;
     if (!series.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Cochez au moins une courbe</text>';

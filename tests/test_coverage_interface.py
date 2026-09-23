@@ -336,14 +336,16 @@ class CoverageInterfaceTests(unittest.TestCase):
     def test_capital_chart_supports_multiple_series_without_reconstructed_curve(self):
         summary = view_source("summary")
         application = APPLICATION.read_text(encoding="utf-8")
-        snapshot_function = application.split("function snapshotChartPoints()", 1)[1].split("function renderCapitalChartForAvailableSource()", 1)[0]
         apply_snapshot = application.split("function applyApiSnapshot(snapshot)", 1)[1].split("function mergeApiHistory", 1)[0]
         self.assertNotIn('value="capital"', summary)
         self.assertNotIn("Capital reconstitué · fin de période", application)
         self.assertIn('id="lineMetrics"', summary)
-        self.assertEqual(summary.count("data-capital-series"), 4)
+        self.assertEqual(summary.count("data-capital-series"), 3)
         self.assertIn('value="interpolated" data-capital-series checked', summary)
-        self.assertIn("Valeur du portefeuille API", summary)
+        self.assertNotIn("Valeur du portefeuille API", summary)
+        self.assertNotIn("key: 'snapshot'", application)
+        self.assertNotIn("function snapshotChartPoints", application)
+        self.assertNotIn("snapshotChartPoints()", application)
         self.assertIn("function interpolatedCapitalPoints", application)
         self.assertIn("Math.exp(Math.log(previous.value)", application)
         self.assertIn("cash + positionsValue", application)
@@ -351,10 +353,10 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("series.length > 1", application)
         self.assertIn("lifetimeHistory = S.a ? chartMonths()", application)
         self.assertIn("Flux externes nets · cumul depuis l’origine", application)
-        self.assertNotIn("visible()", snapshot_function)
-        self.assertIn("rawSnapshotPoints()", snapshot_function)
+        self.assertIn("estimatedValue = observedValue", application)
+        self.assertIn("cette valeur est fiable à l’heure indiquée", application)
         self.assertIn("refreshCapitalView();", apply_snapshot)
-        self.assertIn("hasHistory = Boolean(S.a?.months?.length), hasApi = rawSnapshotPoints().length > 0", application)
+        self.assertIn("hasHistory = Boolean(S.a?.months?.length)", application)
         self.assertIn("if (S.a) render();\n    else refreshCapitalView()", application)
 
     def test_personal_manual_data_directory_is_ignored(self):
