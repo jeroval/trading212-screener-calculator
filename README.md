@@ -4,6 +4,8 @@ L’interface peut être basculée à tout moment entre **🇫🇷 Français** e
 
 Application locale d'analyse d'exports Trading 212.
 
+L'architecture est volontairement locale : les calculs et le parsing borné des CSV sont exécutés dans le navigateur, tandis que le connecteur conserve les secrets Trading 212 uniquement en mémoire. Un hébergement public doit distribuer seulement les fichiers statiques ; consultez [`SECURITY.md`](SECURITY.md) avant tout déploiement.
+
 ## Ouvrir l'application
 
 Deux lanceurs clairement identifiés sont disponibles à la racine :

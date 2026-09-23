@@ -7,6 +7,7 @@ async function connectorRequest(path, options = {}) {
         cache: 'no-store',
         headers: {
             'X-Portfolio-Request': '1',
+            ...(S.connectorToken ? { 'X-Portfolio-Token': S.connectorToken } : {}),
             ...(options.body ? { 'Content-Type': 'application/json' } : {}),
             ...(options.headers || {})
         }

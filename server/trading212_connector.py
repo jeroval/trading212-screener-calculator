@@ -41,13 +41,28 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG_DIR = ROOT / "logs"
 LOCAL_DATA_DIR = ROOT / "local-data"
 SNAPSHOT_FILE = LOCAL_DATA_DIR / "portfolio-snapshots.json"
-CONNECTOR_VERSION = 7
+CONNECTOR_VERSION = 8
 REFERENCE_CACHE_SECONDS = 86_400
 ACTIVITY_CACHE_SECONDS = 300
+MAX_UPSTREAM_JSON_BYTES = 25_000_000
+MAX_REPORT_BYTES = 50_000_000
+MAX_HISTORY_ROWS = 250_000
 UPSTREAMS = {
     "demo": "https://demo.trading212.com/api/v0",
     "live": "https://live.trading212.com/api/v0",
 }
+ALLOWED_UPSTREAM_REQUESTS = frozenset({
+    ("GET", "/equity/account/summary"),
+    ("GET", "/equity/positions"),
+    ("GET", "/equity/orders"),
+    ("GET", "/equity/metadata/instruments"),
+    ("GET", "/equity/metadata/exchanges"),
+    ("GET", "/equity/history/orders"),
+    ("GET", "/equity/history/dividends"),
+    ("GET", "/equity/history/transactions"),
+    ("GET", "/equity/history/exports"),
+    ("POST", "/equity/history/exports"),
+})
 
 RATE_LIMIT_LOCK = threading.Lock()
 RATE_LIMIT_STATE: dict[str, dict[str, Any]] = {}
@@ -65,6 +80,10 @@ class ConnectorServer(ThreadingHTTPServer):
     def __init__(self, address: tuple[str, int]) -> None:
         super().__init__(address, ConnectorHandler)
         self.credentials: tuple[str, str] | None = None
+        # Capacité éphémère propre à ce processus. Elle complète les
+        # contrôles Host/Origin/Fetch-Metadata et empêche un autre site de piloter
+        # les routes sensibles du connecteur local.
+        self.request_token = secrets.token_urlsafe(32)
         self.environment = "live"
         self.credentials_lock = threading.Lock()
         self.history_lock = threading.Lock()
@@ -165,7 +184,7 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
             "Content-Security-Policy",
             "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; "
-            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'",
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'",
         )
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
@@ -223,6 +242,7 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
                 "connected": credentials is not None,
                 "environment": environment,
                 "version": CONNECTOR_VERSION,
+                "requestToken": self.server.request_token,
             })
             return
         if self.path == "/api/trading212/snapshot":
@@ -320,6 +340,7 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
 
     def valid_local_request(self) -> bool:
         marker = self.headers.get("X-Portfolio-Request")
+        supplied_token = self.headers.get("X-Portfolio-Token", "")
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin")
         referer = self.headers.get("Referer", "")
@@ -329,6 +350,9 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
         source_parts = urllib.parse.urlsplit(source) if source else None
         loopback_hosts = {"127.0.0.1", "localhost", "::1"}
         marker_valid = marker == "1"
+        token_valid = bool(supplied_token) and secrets.compare_digest(
+            supplied_token, self.server.request_token
+        )
         host_valid = host_parts.hostname in loopback_hosts
         source_valid = not source or (
             source_parts is not None
@@ -338,8 +362,8 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
         )
         fetch_valid = not fetch_site or fetch_site in {"same-origin", "none"}
         ACCESS_LOGGER.debug(
-            "Contrôle local marker=%s host=%s source=%s sec_fetch_site=%s",
-            marker_valid, host_parts.hostname or "absent",
+            "Contrôle local marker=%s token=%s host=%s source=%s sec_fetch_site=%s",
+            marker_valid, token_valid, host_parts.hostname or "absent",
             source_parts.hostname if source_parts else "absente", fetch_site or "absent",
             extra={"ecs_fields": {
                 "event": {"action": "local-request-validation", "category": ["authentication"], "type": ["info"]},
@@ -347,16 +371,18 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
                 "url": {"path": self.path.split("?", 1)[0]},
                 "labels": {
                     "marker_valid": str(marker_valid).lower(),
+                    "token_valid": str(token_valid).lower(),
                     "host_valid": str(host_valid).lower(),
                     "source_valid": str(source_valid).lower(),
                     "fetch_valid": str(fetch_valid).lower(),
                 },
             }},
         )
-        if not (marker_valid and host_valid and source_valid and fetch_valid):
+        if not (marker_valid and token_valid and host_valid and source_valid and fetch_valid):
             ACCESS_LOGGER.warning(
-                "Requête locale refusée method=%s path=%s marker=%s host_ok=%s source_ok=%s fetch_ok=%s",
-                self.command, self.path.split("?", 1)[0], marker_valid, host_valid, source_valid, fetch_valid,
+                "Requête locale refusée method=%s path=%s marker=%s token_ok=%s host_ok=%s source_ok=%s fetch_ok=%s",
+                self.command, self.path.split("?", 1)[0], marker_valid, token_valid,
+                host_valid, source_valid, fetch_valid,
                 extra={"ecs_fields": {
                     "event": {
                         "action": "local-request-validation",
@@ -368,6 +394,7 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
                     "url": {"path": self.path.split("?", 1)[0]},
                     "labels": {
                         "marker_valid": str(marker_valid).lower(),
+                        "token_valid": str(token_valid).lower(),
                         "host_valid": str(host_valid).lower(),
                         "source_valid": str(source_valid).lower(),
                         "fetch_valid": str(fetch_valid).lower(),
@@ -447,6 +474,9 @@ def upstream_json(
     method: str = "GET",
     payload: dict[str, Any] | None = None,
 ) -> Any:
+    endpoint = urllib.parse.urlsplit(path).path
+    if (method, endpoint) not in ALLOWED_UPSTREAM_REQUESTS:
+        raise Trading212Error(HTTPStatus.FORBIDDEN, "Endpoint Trading 212 non autorisé par le connecteur en lecture seule.")
     started = time.monotonic()
     api_key, secret = credentials
     token = base64.b64encode(f"{api_key}:{secret}".encode("utf-8")).decode("ascii")
@@ -458,7 +488,16 @@ def upstream_json(
     request = urllib.request.Request(UPSTREAMS[environment] + path, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
-            result = json.load(response)
+            declared_length = response.headers.get("Content-Length")
+            if declared_length and declared_length.isdigit() and int(declared_length) > MAX_UPSTREAM_JSON_BYTES:
+                raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Réponse Trading 212 anormalement volumineuse.")
+            raw = response.read(MAX_UPSTREAM_JSON_BYTES + 1)
+            if len(raw) > MAX_UPSTREAM_JSON_BYTES:
+                raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Réponse Trading 212 anormalement volumineuse.")
+            try:
+                result = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Réponse Trading 212 invalide.") from None
             record_rate_limit(path, response.headers)
             duration_ms = (time.monotonic() - started) * 1000
             UPSTREAM_LOGGER.info(
@@ -817,10 +856,10 @@ def download_report(url: str) -> list[dict[str, str]]:
     try:
         with opener.open(url, timeout=60) as response:
             validate_report_url(response.geturl())
-            raw = response.read(50_000_001)
+            raw = response.read(MAX_REPORT_BYTES + 1)
     except (urllib.error.URLError, TimeoutError):
         raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Téléchargement du rapport historique impossible.") from None
-    if len(raw) > 50_000_000:
+    if len(raw) > MAX_REPORT_BYTES:
         raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Le rapport historique dépasse 50 Mo.")
     text = raw.decode("utf-8-sig")
     rows = [dict(row) for row in csv.DictReader(io.StringIO(text))]
@@ -898,7 +937,13 @@ def history_worker(
             link = reports[report_id].get("downloadLink")
             if not isinstance(link, str) or not link:
                 raise Trading212Error(HTTPStatus.BAD_GATEWAY, "Lien du rapport historique absent.")
-            rows.extend(download_report(link))
+            report_rows = download_report(link)
+            if len(rows) + len(report_rows) > MAX_HISTORY_ROWS:
+                raise Trading212Error(
+                    HTTPStatus.BAD_GATEWAY,
+                    f"L’historique dépasse la limite de {MAX_HISTORY_ROWS:,} opérations.",
+                )
+            rows.extend(report_rows)
         server.update_history(
             status="complete",
             message=f"Historique prêt : {len(rows)} opération(s).",

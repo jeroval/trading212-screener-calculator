@@ -22,6 +22,12 @@ function validateTrading212Rows(rows) {
 async function importCsvFiles(fileList) {
     const files = [...fileList].filter(file => file.name.toLowerCase().endsWith('.csv'));
     if (!files.length) return;
+    if (files.length > IMPORT_LIMITS.files) {
+        const message = `Import refusé : ${IMPORT_LIMITS.files} fichiers maximum par sélection.`;
+        dashboardLog('warning', 'calculation_csv_import_limited', message, 'csv-import');
+        alert(message);
+        return
+    }
     if (S.demoLoaded) {
         S.datasets.csv = [];
         S.imports = S.imports.filter(item => item.source !== 'demo');
@@ -32,7 +38,10 @@ async function importCsvFiles(fileList) {
     const known = new Set(occurrenceAwareKeys(merged));
     for (const file of files) {
         try {
-            const rows = validateTrading212Rows(csv(await readCsvFile(file)));
+            const rows = validateTrading212Rows(await parseCsvFile(file));
+            if (merged.length + rows.length > IMPORT_LIMITS.rows) {
+                throw new Error(`Historique trop volumineux (${IMPORT_LIMITS.rows.toLocaleString(uiLocale())} opérations maximum)`)
+            }
             let added = 0,
                 duplicates = 0;
             const keys = occurrenceAwareKeys(rows);

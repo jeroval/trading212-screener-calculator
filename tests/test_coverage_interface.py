@@ -87,6 +87,27 @@ class VisibleTextParser(HTMLParser):
 
 
 class CoverageInterfaceTests(unittest.TestCase):
+    def test_browser_imports_have_explicit_resource_limits(self):
+        core = (APPLICATION_DIRECTORY / "core.js").read_text(encoding="utf-8")
+        portfolio = (APPLICATION_DIRECTORY / "portfolio-data.js").read_text(encoding="utf-8")
+        api = (APPLICATION_DIRECTORY / "trading212-api.js").read_text(encoding="utf-8")
+        self.assertIn("const IMPORT_LIMITS = Object.freeze", core)
+        self.assertIn("fileBytes: 25 * 1024 * 1024", core)
+        self.assertIn("rows: 250000", core)
+        self.assertIn("files.length > IMPORT_LIMITS.files", portfolio)
+        self.assertIn("S.datasets.api.length + rows.length > IMPORT_LIMITS.rows", api)
+
+    def test_csv_parsing_uses_a_bounded_web_worker(self):
+        core = (APPLICATION_DIRECTORY / "core.js").read_text(encoding="utf-8")
+        portfolio = (APPLICATION_DIRECTORY / "portfolio-data.js").read_text(encoding="utf-8")
+        worker = (ROOT / "assets" / "js" / "workers" / "csv-worker.js").read_text(encoding="utf-8")
+        self.assertIn("new Worker(`assets/js/workers/csv-worker.js?v=${ASSET_VERSION}`)", core)
+        self.assertIn("worker.postMessage({ buffer }, [buffer])", core)
+        self.assertIn("worker.terminate()", core)
+        self.assertIn("await parseCsvFile(file)", portfolio)
+        self.assertIn("rows: 250000", worker)
+        self.assertIn("if (quoted) throw new Error", worker)
+
     def test_only_the_two_platform_launchers_are_exposed_at_project_root(self):
         launcher_names = {
             path.name
@@ -312,11 +333,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
         application = APPLICATION.read_text(encoding="utf-8")
-        self.assertIn("assets/js/generated/views-bundle.js?v=20260921-structure16", index)
-        self.assertIn("assets/js/translations/en-gb.js?v=20260921-structure16", index)
-        self.assertIn("assets/js/i18n.js?v=20260921-structure16", index)
-        self.assertIn("assets/js/shell.js?v=20260921-structure16", index)
-        self.assertIn("const ASSET_VERSION = '20260921-structure16'", shell)
+        self.assertIn("assets/js/generated/views-bundle.js?v=20260923-security17", index)
+        self.assertIn("assets/js/translations/en-gb.js?v=20260923-security17", index)
+        self.assertIn("assets/js/i18n.js?v=20260923-security17", index)
+        self.assertIn("assets/js/shell.js?v=20260923-security17", index)
+        self.assertIn("const ASSET_VERSION = '20260923-security17'", shell)
         self.assertIn("const VIEW_ROOT = 'src/views'", shell)
         self.assertIn("`${VIEW_ROOT}/${view.path}?v=${ASSET_VERSION}`", shell)
         self.assertIn("'assets/js/app/bootstrap.js'", shell)

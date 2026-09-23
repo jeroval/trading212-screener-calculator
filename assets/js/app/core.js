@@ -10,6 +10,14 @@ const uiLocale = () => window.PortfolioI18n?.locale || 'fr',
         format: value => new Intl.DateTimeFormat(uiLocale(), { month: 'short', year: '2-digit' }).format(value)
     },
     C = ['#6ea2ff', '#35d39e', '#a88bff', '#f5b955', '#ff7892', '#55c9e8', '#a5d568', '#ee8e55'];
+const IMPORT_LIMITS = Object.freeze({
+    files: 25,
+    fileBytes: 25 * 1024 * 1024,
+    textCharacters: 25 * 1024 * 1024,
+    rows: 250000,
+    columns: 128,
+    cellCharacters: 100000
+});
 const S = {
         data: [],
         datasets: { csv: [], api: [] },
@@ -30,6 +38,7 @@ const S = {
         rebalanceTargets: {},
         connectorAvailable: false,
         connectorVersion: 0,
+        connectorToken: '',
         apiSession: false,
         baseCurrency: 'EUR',
         historyTimer: null,
@@ -235,6 +244,7 @@ function setPrivacy(enabled) {
 
 function csv(t) {
     t = String(t).replace(/^\uFEFF/, '');
+    if (t.length > IMPORT_LIMITS.textCharacters) throw new Error('Fichier CSV trop volumineux (25 Mo maximum)');
     let out = [],
         r = [],
         v = '',
@@ -247,19 +257,28 @@ function csv(t) {
                 i++
             } else q = !q
         } else if (c === ',' && !q) {
+            if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
             r.push(v);
+            if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
             v = ''
         } else if (/\r|\n/.test(c) && !q) {
             if (c === '\r' && t[i + 1] === '\n') i++;
+            if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
             r.push(v);
+            if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
             if (r.some(Boolean)) out.push(r);
+            if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)');
             r = [];
             v = ''
         } else v += c
     }
+    if (q) throw new Error('Guillemet CSV non fermé');
     if (v || r.length) {
+        if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
         r.push(v);
+        if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
         out.push(r)
+        if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)')
     }
     let h = out.shift() || [];
     return out.map(r => Object.fromEntries(h.map((x, i) => [x, r[i] || ''])))
@@ -295,10 +314,43 @@ function occurrenceAwareKeys(rows) {
 
 function readCsvFile(file) {
     return new Promise((resolve, reject) => {
+        if (file.size > IMPORT_LIMITS.fileBytes) {
+            reject(new Error(`${file.name} dépasse la limite de 25 Mo`));
+            return
+        }
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(reader.error || new Error(`Lecture impossible : ${file.name}`));
         reader.readAsText(file)
+    })
+}
+
+function parseCsvFile(file) {
+    if (file.size > IMPORT_LIMITS.fileBytes) {
+        return Promise.reject(new Error(`${file.name} dépasse la limite de 25 Mo`))
+    }
+    if (location.protocol === 'file:' || typeof Worker === 'undefined' || typeof file.arrayBuffer !== 'function') {
+        return readCsvFile(file).then(csv)
+    }
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(`assets/js/workers/csv-worker.js?v=${ASSET_VERSION}`);
+        const timeout = setTimeout(() => {
+            worker.terminate();
+            reject(new Error(`Analyse trop longue interrompue : ${file.name}`))
+        }, 30000);
+        const finish = callback => value => {
+            clearTimeout(timeout);
+            worker.terminate();
+            callback(value)
+        };
+        worker.onmessage = finish(event => {
+            if (event.data?.error) reject(new Error(event.data.error));
+            else resolve(Array.isArray(event.data?.rows) ? event.data.rows : [])
+        });
+        worker.onerror = finish(() => reject(new Error(`Analyse CSV impossible : ${file.name}`)));
+        file.arrayBuffer()
+            .then(buffer => worker.postMessage({ buffer }, [buffer]))
+            .catch(finish(error => reject(error)))
     })
 }
 
@@ -314,7 +366,11 @@ function clientLog(level, event, details = {}) {
     fetch('/api/debug/client-log', {
         method: 'POST',
         cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Portfolio-Request': '1' },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Portfolio-Request': '1',
+            ...(S.connectorToken ? { 'X-Portfolio-Token': S.connectorToken } : {})
+        },
         body: JSON.stringify(payload)
     }).catch(() => {})
 }
