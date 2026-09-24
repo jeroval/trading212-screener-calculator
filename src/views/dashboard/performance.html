@@ -2,34 +2,49 @@
  <div class="performance-intro">
   <div>
    <span class="performance-eyebrow">Lecture de l’investissement</span>
-   <h2>Votre performance, sans confondre versements et gains</h2>
+   <h2>Votre performance estimée, sans confondre versements et gains</h2>
    <p>La courbe neutralise les dépôts, retraits et paiements par carte pour isoler l’évolution estimée des investissements.</p>
   </div>
  </div>
 
- <div class="calculation-warning" id="performanceCoverage">La fiabilité dépend de la couverture importée.</div>
+ <aside class="performance-estimation-warning" role="note" aria-label="Avertissement sur la performance estimée">
+  <span class="performance-estimation-warning-icon" aria-hidden="true">!</span>
+  <div>
+   <strong>Attention — performance historique estimée</strong>
+   <p>Les performances historiques ne sont pas des valeurs de marché observées. Elles sont calculées avec la méthode Modified Dietz à partir d’un capital reconstitué par interpolation et des dépôts, retraits et paiements par carte. Des écarts avec le courtier sont possibles, notamment entre deux prix connus ou si l’historique est incomplet. La dernière valeur est observée directement via l’API lorsqu’un instantané est disponible.</p>
+  </div>
+ </aside>
+
+ <div class="performance-quality-bar warn" id="performanceCoverage" role="status" aria-live="polite">
+  <strong id="performanceCoverageStatus">Historique à vérifier</strong>
+  <span id="performanceCoverageDetail">La fiabilité dépend de la couverture importée.</span>
+ </div>
 
  <section class="performance-kpis">
   <article class="performance-kpi primary">
-   <small><span class="metric-label">Performance cumulée estimée <button type="button" class="metric-info-trigger" aria-label="Explication : performance cumulée estimée" aria-expanded="false" data-info="Rendement composé de la période, calculé avec la méthode Modified Dietz sur le capital interpolé. Les dépôts, retraits et paiements par carte sont neutralisés afin qu’ils ne soient pas interprétés comme une performance.">🛈</button></span></small>
+   <small><span class="metric-label">Performance de la période <button type="button" class="metric-info-trigger" aria-label="Explication : performance de la période" aria-expanded="false" data-info="Rendement composé de la période, calculé avec la méthode Modified Dietz sur le capital interpolé. Les dépôts, retraits et paiements par carte sont neutralisés afin qu’ils ne soient pas interprétés comme une performance.">🛈</button></span></small>
    <strong id="performanceCumulative">—</strong>
    <span id="performanceCumulativeDetail">Flux externes neutralisés</span>
   </article>
-  <article class="performance-kpi">
-   <small><span class="metric-label">Performance annualisée estimée <button type="button" class="metric-info-trigger" aria-label="Explication : performance annualisée estimée" aria-expanded="false" data-info="Rendement composé de la période ramené à une année. Il neutralise les flux externes, contrairement au XIRR qui tient compte du calendrier et du montant de vos versements.">🛈</button></span></small>
-   <strong id="performanceAnnualized">—</strong>
-   <span id="performanceAnnualizedDetail">Comparable entre différentes durées</span>
+  <article class="performance-kpi risk">
+   <small><span class="metric-label">Baisse maximale <button type="button" class="metric-info-trigger" aria-label="Explication : baisse maximale" aria-expanded="false" data-info="Plus forte baisse mensuelle observée entre un sommet précédent et le point bas suivant sur la période affichée. L’interpolation peut sous-estimer les variations intervenues entre deux prix connus.">🛈</button></span></small>
+   <strong id="performanceMaxDrawdown">—</strong>
+   <span id="performanceMaxDrawdownDetail">Sommet jusqu’au point bas</span>
   </article>
   <article class="performance-kpi">
-   <small><span class="metric-label">Rendement annualisé sur flux <button type="button" class="metric-info-trigger" aria-label="Explication : rendement annualisé sur flux" aria-expanded="false" data-info="Taux de rendement interne annualisé de la période. Il tient compte du montant et de la date de chaque apport ou retrait ; il décrit donc votre expérience personnelle d’investisseur.">🛈</button></span></small>
-   <strong id="performanceXirr">—</strong>
-   <span id="performanceXirrDetail">Tient compte des dates des apports et retraits</span>
+   <small><span class="metric-label">Écart actuel au sommet <button type="button" class="metric-info-trigger" aria-label="Explication : écart actuel au sommet" aria-expanded="false" data-info="Écart entre la valeur estimée actuelle et le plus haut niveau atteint pendant la période. Une valeur de 0 % signifie que le portefeuille se situe à son sommet estimé.">🛈</button></span></small>
+   <strong id="performanceCurrentDrawdown">—</strong>
+   <span id="performanceCurrentDrawdownDetail">Écart au dernier sommet</span>
   </article>
  </section>
 
  <article class="panel performance-main-panel">
   <div class="head performance-chart-head">
-   <div><h2>Trajectoire de performance</h2><p id="performanceChartSubtitle">Performance composée estimée · flux externes neutralisés</p></div>
+   <div><h2>Trajectoire de l’investissement</h2><p id="performanceChartSubtitle">Performance composée estimée · flux externes neutralisés</p></div>
+   <div class="performance-chart-mode" id="performanceChartMode" role="group" aria-label="Mesure affichée sur le graphique">
+    <button type="button" class="active" data-performance-mode="performance" aria-pressed="true">Performance</button>
+    <button type="button" data-performance-mode="drawdown" aria-pressed="false">Baisse depuis le sommet</button>
+   </div>
   </div>
  <svg class="large performance-index-chart" id="performanceChart" aria-label="Graphique de performance cumulée"></svg>
  <div class="performance-chart-legend" id="performanceChartLegend"></div>
@@ -37,7 +52,7 @@
 
  <article class="panel performance-heatmap-panel">
   <div class="head">
-   <div><h2>Heatmap des performances mensuelles</h2><p id="performanceHeatmapSummary">Années en lignes · mois en colonnes · rendements estimés</p></div>
+   <div><h2>Performances mensuelles</h2><p id="performanceHeatmapSummary">Années en lignes · mois en colonnes · rendements estimés</p></div>
    <div class="performance-heatmap-scale" aria-label="Légende des performances"><span class="gain">▲ Gain</span><span class="loss">▼ Perte</span><span class="best">★ Meilleur</span><span class="worst">◆ Pire</span></div>
   </div>
   <div class="scroll performance-heatmap-scroll">
@@ -48,24 +63,13 @@
   </div>
  </article>
 
- <section class="performance-risk-section">
-  <div class="performance-section-heading">
-   <div><span class="performance-eyebrow">Risque et régularité</span><h2>Ce que la performance a demandé de supporter</h2><p>Calculs mensuels estimés à partir de la même trajectoire, avec les flux externes neutralisés.</p></div>
-  </div>
-  <div class="performance-risk-cards">
-   <article><small><span class="metric-label">Drawdown maximal <button type="button" class="metric-info-trigger" aria-label="Explication : drawdown maximal" aria-expanded="false" data-info="Plus forte baisse mensuelle observée entre un sommet précédent et le point bas suivant sur la période affichée. L’interpolation peut sous-estimer les variations intervenues entre deux prix connus.">🛈</button></span></small><strong id="performanceMaxDrawdown">—</strong><span id="performanceMaxDrawdownDetail">Sommet jusqu’au point bas</span></article>
-   <article><small>Drawdown actuel</small><strong id="performanceCurrentDrawdown">—</strong><span id="performanceCurrentDrawdownDetail">Écart au dernier sommet</span></article>
-   <article><small><span class="metric-label">Volatilité annualisée <button type="button" class="metric-info-trigger" aria-label="Explication : volatilité annualisée" aria-expanded="false" data-info="Écart-type des rendements mensuels multiplié par la racine carrée de 12. Cette estimation mesure l’amplitude des variations, pas le risque de perte définitive.">🛈</button></span></small><strong id="performanceVolatility">—</strong><span>Variabilité des rendements mensuels</span></article>
-   <article><small>Mois profitables</small><strong id="performanceProfitableMonths">—</strong><span id="performanceProfitableMonthsDetail">Mois positifs sur mois calculables</span></article>
-   <article><small>Meilleur mois</small><strong id="performanceBestMonth">—</strong><span id="performanceBestMonthDetail">Rendement du portefeuille</span></article>
-   <article><small>Pire mois</small><strong id="performanceWorstMonth">—</strong><span id="performanceWorstMonthDetail">Rendement du portefeuille</span></article>
-  </div>
- </section>
-
- <div class="grid performance-diagnostics-grid">
-  <article class="panel performance-drawdown-panel">
-   <div class="head"><div><h2>Épisode de drawdown maximal</h2><p>Du dernier sommet au creux, puis jusqu’à la récupération</p></div><span class="quality-status info" id="performanceDrawdownStatus">—</span></div>
-   <div class="performance-drawdown-track"><i id="performanceDrawdownBar"></i></div>
+ <article class="panel performance-drawdown-panel">
+   <div class="head"><div><h2>Plus forte période de baisse</h2><p>Du dernier sommet au point bas, puis jusqu’au retour au sommet</p></div><span class="quality-status info" id="performanceDrawdownStatus">—</span></div>
+   <div class="performance-drawdown-summary">
+    <div><small>Baisse du sommet au point bas</small><strong id="performanceDrawdownLoss">—</strong></div>
+    <span aria-hidden="true">→</span>
+    <div><small>Hausse nécessaire pour retrouver le sommet</small><strong id="performanceRecoveryRequired">—</strong></div>
+   </div>
    <div class="performance-drawdown-steps">
     <div><small>Sommet</small><strong id="performanceDrawdownPeak">—</strong></div>
     <span aria-hidden="true">→</span>
@@ -73,17 +77,21 @@
     <span aria-hidden="true">→</span>
     <div><small>Récupération</small><strong id="performanceDrawdownRecovery">—</strong></div>
    </div>
-  </article>
-  <article class="panel performance-regularity-panel">
-   <div class="head"><div><h2>Régularité mensuelle</h2><p>Distribution et enchaînement des rendements calculables</p></div></div>
-   <div class="stats performance-regularity-stats">
-    <div><small>Mois médian</small><strong id="performanceMedianMonth">—</strong></div>
-    <div><small>Plus longue série positive</small><strong id="performancePositiveStreak">—</strong></div>
-    <div><small>Plus longue série négative</small><strong id="performanceNegativeStreak">—</strong></div>
-    <div><small>Couverture calculable</small><strong id="performanceCoverageRatio">—</strong></div>
-   </div>
-  </article>
- </div>
+ </article>
 
- <aside class="performance-method-note">La performance cumulée est une estimation Modified Dietz fondée sur le capital interpolé. Elle neutralise les flux externes, mais ne reconstitue pas les variations de marché entre deux prix connus. La dernière valeur est observée lorsqu’un instantané API est disponible.</aside>
+ <details class="panel performance-advanced">
+  <summary><span>Indicateurs complémentaires</span><small>Mesures annualisées et statistiques de régularité</small></summary>
+  <div class="performance-advanced-grid">
+   <article><small><span class="metric-label">Performance annualisée <button type="button" class="metric-info-trigger" aria-label="Explication : performance annualisée" aria-expanded="false" data-info="Performance composée de la période ramenée à une année. Cette mesure sert surtout à comparer des périodes de durées différentes.">🛈</button></span></small><strong id="performanceAnnualized">—</strong><span id="performanceAnnualizedDetail">Comparable entre différentes durées</span></article>
+   <article><small><span class="metric-label">Rendement lié aux versements <button type="button" class="metric-info-trigger" aria-label="Explication : rendement lié aux versements" aria-expanded="false" data-info="Taux annualisé tenant compte du montant et de la date de chaque apport ou retrait. Cette mesure technique correspond au XIRR.">🛈</button></span></small><strong id="performanceXirr">—</strong><span id="performanceXirrDetail">Tient compte des dates des apports et retraits</span></article>
+   <article><small><span class="metric-label">Amplitude des variations <button type="button" class="metric-info-trigger" aria-label="Explication : amplitude des variations" aria-expanded="false" data-info="Volatilité annualisée calculée à partir des rendements mensuels. Elle mesure la variabilité, pas le risque de perte définitive.">🛈</button></span></small><strong id="performanceVolatility">—</strong><span>Variabilité des rendements mensuels</span></article>
+   <article><small><span class="metric-label">Rendement par unité de risque <button type="button" class="metric-info-trigger" aria-label="Explication : ratio de Sharpe" aria-expanded="false" data-info="Ratio de Sharpe annualisé : rendement mensuel moyen divisé par sa volatilité, avec un taux sans risque supposé de 0 %. Plus il est élevé, plus le rendement observé a été important par rapport aux variations supportées. Il pénalise aussi les variations positives.">🛈</button></span></small><strong id="performanceSharpe">—</strong><span>Ratio de Sharpe · taux sans risque 0 %</span></article>
+   <article><small>Mois en gain</small><strong id="performanceProfitableMonths">—</strong><span id="performanceProfitableMonthsDetail">Mois positifs sur mois calculables</span></article>
+   <article><small>Performance mensuelle médiane</small><strong id="performanceMedianMonth">—</strong><span>Milieu des performances mensuelles</span></article>
+   <article><small>Plus longue série de gains</small><strong id="performancePositiveStreak">—</strong><span>Mois positifs consécutifs</span></article>
+   <article><small>Plus longue série de pertes</small><strong id="performanceNegativeStreak">—</strong><span>Mois négatifs consécutifs</span></article>
+   <article><small>Mois calculables</small><strong id="performanceCoverageRatio">—</strong><span>Couverture de la période sélectionnée</span></article>
+  </div>
+ </details>
+
 </section>

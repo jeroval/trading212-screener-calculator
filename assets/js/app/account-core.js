@@ -77,11 +77,15 @@ function externalFlowSummary(rows, from = '') {
             return summary
         }
         if (flow > 0) summary.deposits += flow;
-        if (flow < 0) summary.withdrawals += Math.abs(flow);
+        if (flow < 0) {
+            summary.withdrawals += Math.abs(flow);
+            if ((row.Action || '') === 'Card debit') summary.cardPayments += Math.abs(flow);
+            else summary.cashWithdrawals += Math.abs(flow)
+        }
         summary.net += flow;
         if (flow) summary.flows.push({ date: day, value: flow });
         return summary
-    }, { deposits: 0, withdrawals: 0, net: 0, flows: [], unavailable: 0 })
+    }, { deposits: 0, withdrawals: 0, cashWithdrawals: 0, cardPayments: 0, net: 0, flows: [], unavailable: 0 })
 }
 
 function observedComponents(rows, from = '', baseCurrency = S.baseCurrency) {
@@ -159,6 +163,16 @@ function historicalRealizedBreakdown(rows, baseCurrency = S.baseCurrency) {
         }
         return summary
     }, { gains: 0, losses: 0, gainCount: 0, lossCount: 0, unavailable: 0 })
+}
+
+function documentedNetResultBreakdown(rows, baseCurrency = S.baseCurrency) {
+    const components = observedComponents(rows, '', baseCurrency),
+        realized = historicalRealizedBreakdown(rows, baseCurrency);
+    return {
+        components,
+        realized,
+        result: realized.gains + realized.losses + components.distributions - components.costs
+    }
 }
 
 function accountTotalValue() {
@@ -265,13 +279,21 @@ function renderCoverage() {
     status.className = `quality-status ${settings[1]}`;
     document.querySelector('#coverageMode').textContent = settings[2];
     document.querySelector('#coverageMessage').textContent = settings[3];
-    const performanceWarning = document.querySelector('#performanceCoverage');
-    if (performanceWarning) performanceWarning.textContent = (coverage.mode === 'complete'
-        ? 'Historique confirmé complet. Les barres restent une mesure des résultats réalisés et revenus, pas une TWR de marché.'
-        : coverage.mode === 'baseline'
-            ? `Période calculable depuis le ${formatDay(S.openingBalance.date)}, mais les barres mensuelles restent limitées aux résultats documentés.`
-            : 'Historique partiel : les mois sans opération ne signifient pas une performance de marché de 0 %. Les gains globaux restent masqués.')
-        + (S.a?.excludedAmounts ? ` ${S.a.excludedAmounts} montant(s) non convertible(s) sont exclus et affichés comme inconnus, jamais comme 0.` : '');
+    const performanceWarning = document.querySelector('#performanceCoverage'),
+        performanceStatus = document.querySelector('#performanceCoverageStatus'),
+        performanceDetail = document.querySelector('#performanceCoverageDetail');
+    if (performanceWarning && performanceStatus && performanceDetail) {
+        const performanceMessages = {
+            complete: 'Historique confirmé depuis l’ouverture du compte.',
+            baseline: `Performance calculable depuis le ${formatDay(S.openingBalance?.date)} avec une valeur initiale connue.`,
+            partial: 'Historique partiel : certaines performances globales restent volontairement indisponibles.',
+            none: 'Importez un historique pour calculer la performance et le risque.'
+        };
+        performanceWarning.className = `performance-quality-bar ${settings[1]}`;
+        performanceStatus.textContent = settings[0];
+        performanceDetail.textContent = performanceMessages[coverage.mode]
+            + (S.a?.excludedAmounts ? ` ${S.a.excludedAmounts} montant(s) sans conversion fiable sont exclus.` : '')
+    }
     if (coverage.historyGaps) S.historyConfirmed = false;
     document.querySelector('#historyComplete').checked = S.historyConfirmed;
     document.querySelector('#historyComplete').disabled = !S.data.length;
@@ -305,9 +327,9 @@ function renderAccountReconciliation() {
     }
     panel.hidden = false;
     const account = S.live.account || {}, currency = account.currency || 'EUR', rows = visibleHistoryRows(),
-        flows = externalFlowSummary(rows), components = observedComponents(rows, '', currency),
-        realized = historicalRealizedBreakdown(rows, currency),
-        documentedResult = realized.gains + realized.losses + components.distributions - components.costs,
+        flows = externalFlowSummary(rows), documented = documentedNetResultBreakdown(rows, currency),
+        components = documented.components, realized = documented.realized,
+        documentedResult = documented.result,
         unavailable = flows.unavailable + components.unavailable,
         portfolio = profilePortfolioState(), lifetime = profilePerformance(portfolio),
         lifetimeCalculable = lifetime.qualified && lifetime.gain !== null && lifetime.simpleReturn !== null,
@@ -316,22 +338,29 @@ function renderAccountReconciliation() {
             `prêt de titres ${apiCurrency(components.lendingInterest, currency)}`,
             ...(components.otherInterest ? [`autres ${apiCurrency(components.otherInterest, currency)}`] : [])
         ].join(' + ');
+    const historicalStart = S.openingBalance?.date || lifetime.coverage.first;
+    document.querySelector('#historicalSince').textContent = historicalStart ? `Depuis le ${formatDay(historicalStart)}` : 'Début non déterminé';
     document.querySelector('#accountLifetimeValue').textContent = apiCurrencyOrDash(portfolio.totalValue, currency);
     document.querySelector('#accountLifetimeFunding').textContent = lifetime.qualified && !lifetime.flows.unavailable
         ? apiCurrency(lifetime.fundingBase, currency) : 'Non calculable';
+    const lifetimeOpening = lifetime.fundingBase - lifetime.flows.net;
+    document.querySelector('#accountLifetimeOpening').textContent = apiCurrency(lifetimeOpening, currency);
+    document.querySelector('#accountLifetimeOpeningRow').hidden = Math.abs(lifetimeOpening) < .005;
+    document.querySelector('#accountLifetimeDeposits').textContent = apiCurrency(lifetime.flows.deposits, currency);
+    document.querySelector('#accountLifetimeWithdrawals').textContent = apiCurrency(-lifetime.flows.cashWithdrawals, currency);
+    document.querySelector('#accountLifetimeCardPayments').textContent = apiCurrency(-lifetime.flows.cardPayments, currency);
     const lifetimePerformance = document.querySelector('#accountLifetimePerformance');
     lifetimePerformance.textContent = lifetimeCalculable ? apiCurrency(lifetime.gain, currency) : 'Non calculable';
     lifetimePerformance.className = lifetimeCalculable ? lifetime.gain >= 0 ? 'positive' : 'negative' : '';
-    document.querySelector('#accountLifetimePerformancePct').textContent = lifetimeCalculable
-        ? `${P.format(lifetime.simpleReturn)} des apports nets · période MAX`
+    const lifetimePerformancePct = document.querySelector('#accountLifetimePerformancePct');
+    lifetimePerformancePct.textContent = lifetimeCalculable
+        ? `${P.format(lifetime.simpleReturn)} des apports nets · calcul observé, période MAX`
         : lifetime.qualified ? 'Valeur actuelle et flux convertibles requis' : 'Historique depuis l’ouverture non confirmé';
+    lifetimePerformancePct.className = lifetimeCalculable ? lifetime.gain >= 0 ? 'positive' : 'negative' : '';
     document.querySelector('#accountDeposits').textContent = apiCurrency(flows.deposits, currency);
-    document.querySelector('#accountWithdrawals').textContent = apiCurrency(flows.withdrawals, currency);
+    document.querySelector('#accountWithdrawals').textContent = apiCurrency(-flows.cashWithdrawals, currency);
+    document.querySelector('#accountCardPayments').textContent = apiCurrency(-flows.cardPayments, currency);
     document.querySelector('#accountNetFunding').textContent = apiCurrency(flows.net, currency);
-    document.querySelector('#accountGainLabel').textContent = 'Résultat net réalisé';
-    document.querySelector('#accountTotalGain').textContent = apiCurrency(documentedResult, currency);
-    document.querySelector('#accountTotalGain').className = documentedResult >= 0 ? 'positive' : 'negative';
-    document.querySelector('#accountTotalGainPct').textContent = 'Gains + pertes + distributions − frais';
     document.querySelector('#reconciliationPeriod').textContent = visiblePeriodLabel();
     document.querySelector('#reconciliationBridge').innerHTML = reconciliationRows([
         { label: 'Plus-values réalisées', value: realized.gains, note: `${realized.gainCount} vente(s) gagnante(s)` },
@@ -349,12 +378,20 @@ function renderAccountReconciliation() {
         ] },
         { label: 'Résultat net réalisé', value: documentedResult, total: true, help: 'Plus-values et moins-values réalisées, augmentées des distributions brutes puis diminuées de tous les frais documentés. Les positions encore ouvertes sont exclues.', note: 'Gains + pertes + distributions − frais' }
     ], currency);
-    const status = document.querySelector('#reconciliationStatus');
-    status.textContent = !rows.length ? 'Aucune opération' : unavailable ? 'Données partielles' : 'Période appliquée';
+    const status = document.querySelector('#reconciliationStatus'),
+        statusLabel = document.querySelector('#reconciliationStatusLabel'),
+        statusInfo = document.querySelector('#reconciliationStatusInfo'),
+        statusText = !rows.length ? 'Aucune opération' : unavailable ? 'Données partielles' : 'Données observées',
+        syncLabel = S.live?.syncedAt ? new Date(S.live.syncedAt).toLocaleString(uiLocale()) : 'date indisponible',
+        exclusionDetail = unavailable
+            ? `${unavailable} montant(s) sans conversion fiable sont exclus : le résultat net réalisé affiché est donc un sous-total documenté.`
+            : 'Aucun montant n’est exclu faute de conversion.',
+        qualityExplanation = `${rows.length} opération(s) analysée(s) pour la période sélectionnée. Historique synchronisé via l’API Trading 212. Instantané actuel du ${syncLabel}. ${exclusionDetail} Aucune interpolation du capital ni méthode Modified Dietz n’est utilisée dans ce tableau.`;
+    statusLabel.textContent = window.PortfolioI18n?.translate(statusText) || statusText;
     status.className = `quality-status ${!rows.length || unavailable ? 'warn' : 'ok'}`;
-    document.querySelector('#reconciliationNotice').textContent = unavailable
-        ? `${unavailable} montant(s) sans conversion fiable sont exclus : le résultat net réalisé affiché est donc un sous-total documenté.`
-        : 'Cliquez sur Distributions ou Frais pour afficher leur décomposition. Le résultat exclut la variation encore latente des positions ouvertes.'
+    status.classList.add('reconciliation-status');
+    statusInfo.hidden = !rows.length;
+    statusInfo.dataset.info = rows.length ? window.PortfolioI18n?.translate(qualityExplanation) || qualityExplanation : ''
 }
 
 function setHistoryDateDefaults() {

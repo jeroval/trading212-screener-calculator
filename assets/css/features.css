@@ -744,7 +744,7 @@ nav {
 /* Performance ---------------------------------------------------------- */
 .performance-view {
     --performance-accent: #35d39e;
-    --performance-blue: #6ea2ff
+    --performance-blue: #8fa6ce
 }
 
 .performance-intro {
@@ -766,8 +766,86 @@ nav {
     line-height: 1.5
 }
 
+.performance-estimation-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    border: 1px solid #f5b95599;
+    border-left: 5px solid #f5b955;
+    border-radius: 10px;
+    background: #f5b9551a;
+    color: #f2d89f;
+    line-height: 1.5
+}
+
+.performance-estimation-warning-icon {
+    display: grid;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+    background: #f5b955;
+    color: #152035;
+    font-weight: 900
+}
+
+.performance-estimation-warning strong {
+    display: block;
+    margin-bottom: 3px;
+    color: #ffd986;
+    font-size: 14px
+}
+
+.performance-estimation-warning p {
+    margin: 0;
+    max-width: 1100px;
+    font-size: 12px
+}
+
+.performance-quality-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px 14px;
+    margin-bottom: 12px;
+    padding: 10px 13px;
+    border: 1px solid #f5b95555;
+    border-radius: 9px;
+    background: #f5b9550d;
+    color: #d9b86d;
+    font-size: 11px;
+    line-height: 1.45
+}
+
+.performance-quality-bar strong {
+    flex: 0 0 auto;
+    color: #f5b955
+}
+
+.performance-quality-bar.ok {
+    border-color: #35d39e55;
+    background: #35d39e0d;
+    color: #9ccfbd
+}
+
+.performance-quality-bar.ok strong {
+    color: #65dca9
+}
+
+.performance-quality-bar.info {
+    border-color: #6ea2ff55;
+    background: #6ea2ff0d;
+    color: #a9bde2
+}
+
+.performance-quality-bar.info strong {
+    color: #8fb6ff
+}
+
 .performance-eyebrow {
-    color: var(--performance-accent);
+    color: var(--performance-blue);
     font-size: 10px;
     font-weight: 800;
     letter-spacing: .12em;
@@ -788,24 +866,21 @@ nav {
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 13px;
-    background: linear-gradient(145deg, #18243a, #111a2b);
+    background: #141f33;
     box-shadow: 0 12px 30px #0004
 }
 
 .performance-kpi::after {
-    position: absolute;
-    right: -36px;
-    bottom: -50px;
-    width: 115px;
-    height: 115px;
-    border-radius: 50%;
-    background: #6ea2ff0a;
-    content: ''
+    content: none
 }
 
 .performance-kpi.primary {
-    border-color: #35d39e66;
-    background: linear-gradient(145deg, #17352f, #111d2c)
+    border-color: var(--line);
+    background: #141f33
+}
+
+.performance-kpi.risk {
+    border-color: var(--line)
 }
 
 .performance-kpi small,
@@ -840,17 +915,83 @@ nav {
     line-height: 1.4
 }
 
+.performance-kpi-secondary {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: baseline;
+    gap: 5px 9px;
+    margin-top: 11px;
+    padding-top: 9px;
+    border-top: 1px solid #ffffff12
+}
+
+.performance-kpi-secondary small {
+    min-height: 0;
+    color: #91a2c0;
+    font-size: 9px
+}
+
+.performance-kpi-secondary b {
+    color: #dbe7ff;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums
+}
+
+.performance-kpi-secondary>span {
+    font-size: 9px
+}
+
 .performance-main-panel {
-    border-color: #6ea2ff44;
-    background: radial-gradient(circle at 75% -30%, #253b6844 0, transparent 42%), linear-gradient(145deg, var(--card2), var(--card))
+    border-color: var(--line);
+    background: var(--card)
+}
+
+.performance-main-panel.panel-expanded {
+    display: flex;
+    flex-direction: column
+}
+
+.performance-main-panel.panel-expanded .performance-index-chart {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 390px
+}
+
+.performance-main-panel.panel-expanded .performance-chart-head,
+.performance-main-panel.panel-expanded .performance-chart-legend {
+    flex: 0 0 auto
 }
 
 .performance-chart-head {
     align-items: center
 }
 
+.performance-chart-mode {
+    display: inline-flex;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #0d1728
+}
+
+.performance-chart-mode button {
+    min-height: 31px;
+    padding: 6px 11px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.performance-chart-mode button.active {
+    background: #ffffff12;
+    color: #eef5ff
+}
+
 .performance-index-chart {
-    height: clamp(300px, 34vw, 410px)
+    height: clamp(240px, 30vw, 350px)
 }
 
 .performance-chart-legend {
@@ -891,8 +1032,8 @@ nav {
 
 .performance-heatmap-panel {
     margin-top: 14px;
-    border-color: #52688766;
-    background: linear-gradient(145deg, #17243aee, #111b2dee)
+    border-color: var(--line);
+    background: var(--card)
 }
 
 .performance-heatmap-scale {
@@ -1049,7 +1190,7 @@ nav {
 
 .performance-risk-cards {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px
 }
 
@@ -1087,27 +1228,45 @@ nav {
 }
 
 .performance-drawdown-panel {
-    border-color: #ff697e33
+    margin-top: 14px;
+    border-color: var(--line)
 }
 
-.performance-drawdown-track {
-    height: 7px;
-    margin: 22px 0 17px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: #273650
+.performance-drawdown-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px
 }
 
-.performance-drawdown-track i {
+.performance-drawdown-summary>div {
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #0d1728
+}
+
+.performance-drawdown-summary>span {
+    color: var(--muted)
+}
+
+.performance-drawdown-summary small {
     display: block;
-    width: 0;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #f5b955, #ff697e);
-    transition: width .25s ease
+    color: var(--muted);
+    font-size: 9px;
+    text-transform: uppercase
+}
+
+.performance-drawdown-summary strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums
 }
 
 .performance-drawdown-steps {
+    margin-top: 16px;
     display: grid;
     grid-template-columns: repeat(2, minmax(100px, 1fr) auto) minmax(100px, 1fr);
     align-items: center;
@@ -1147,6 +1306,65 @@ nav {
 
 .performance-regularity-stats div {
     min-height: 78px
+}
+
+.performance-advanced {
+    margin-top: 14px;
+    padding: 0;
+    overflow: hidden
+}
+
+.performance-advanced>summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 17px;
+    cursor: pointer;
+    color: #dbe7ff;
+    font-weight: 750;
+    list-style-position: inside
+}
+
+.performance-advanced>summary small {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 500
+}
+
+.performance-advanced-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    border-top: 1px solid var(--line);
+    background: var(--line)
+}
+
+.performance-advanced-grid article {
+    min-height: 108px;
+    padding: 14px;
+    background: #121d30
+}
+
+.performance-advanced-grid small,
+.performance-advanced-grid span {
+    display: block;
+    color: var(--muted);
+    font-size: 9px;
+    line-height: 1.4
+}
+
+.performance-advanced-grid small {
+    min-height: 27px;
+    letter-spacing: .04em;
+    text-transform: uppercase
+}
+
+.performance-advanced-grid strong {
+    display: block;
+    margin: 7px 0 5px;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums
 }
 
 .performance-secondary {
@@ -1191,12 +1409,6 @@ nav {
     margin-bottom: 0
 }
 
-.performance-method-note {
-    margin-top: 14px;
-    border-left-color: #a88bff;
-    line-height: 1.55
-}
-
 @media(max-width:1180px) {
     .performance-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr))
@@ -1208,6 +1420,10 @@ nav {
 
     .performance-diagnostics-grid {
         grid-template-columns: 1fr
+    }
+
+    .performance-advanced-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
     }
 }
 
@@ -1222,8 +1438,27 @@ nav {
         grid-template-columns: repeat(2, minmax(0, 1fr))
     }
 
+    .performance-quality-bar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 3px
+    }
+
+    .performance-estimation-warning {
+        padding: 12px 13px
+    }
+
     .performance-drawdown-steps {
         grid-template-columns: 1fr
+    }
+
+    .performance-drawdown-summary {
+        grid-template-columns: 1fr
+    }
+
+    .performance-drawdown-summary>span {
+        justify-self: center;
+        transform: rotate(90deg)
     }
 
     .performance-drawdown-steps>span {
@@ -1239,6 +1474,93 @@ nav {
 
     .performance-risk-cards {
         grid-template-columns: 1fr
+    }
+
+    .performance-kpi-secondary {
+        grid-template-columns: auto auto
+    }
+
+    .performance-kpi-secondary>span {
+        grid-column: 1 / -1
+    }
+
+    .performance-advanced>summary {
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .performance-advanced-grid {
+        grid-template-columns: 1fr
+    }
+}
+
+/* Performance ajustée à la hauteur réellement disponible du navigateur. */
+@media(min-width:1200px) and (min-height:650px) {
+    main.workspace:has(#performance.active) {
+        padding-bottom: 18px
+    }
+
+    #performance.active .performance-intro {
+        margin-bottom: 8px;
+        padding: 2px
+    }
+
+    #performance.active .performance-intro h2 {
+        margin: 2px 0 3px;
+        font-size: clamp(18px, 1.5vw, 22px)
+    }
+
+    #performance.active .performance-quality-bar {
+        margin-bottom: 8px;
+        padding: 7px 11px
+    }
+
+    #performance.active .performance-kpis {
+        gap: 9px;
+        margin: 8px 0
+    }
+
+    #performance.active .performance-kpi {
+        min-height: 92px;
+        padding: 11px 13px;
+        border-radius: 10px
+    }
+
+    #performance.active .performance-kpi small {
+        min-height: 22px
+    }
+
+    #performance.active .performance-kpi strong {
+        margin: 3px 0;
+        font-size: clamp(20px, 1.7vw, 25px)
+    }
+
+    #performance.active .panel {
+        padding: 13px
+    }
+
+    #performance.active .performance-index-chart {
+        height: clamp(210px, calc(100dvh - 510px), 320px)
+    }
+
+    #performance.active .performance-month-heatmap th,
+    #performance.active .performance-month-heatmap td {
+        height: 35px;
+        padding: 5px 4px
+    }
+
+    #performance.active .performance-drawdown-summary>div,
+    #performance.active .performance-drawdown-steps>div {
+        min-height: 54px;
+        padding: 8px 10px
+    }
+
+    #performance.active .performance-drawdown-summary strong {
+        font-size: 18px
+    }
+
+    #performance.active .performance-drawdown-steps strong {
+        margin-top: 4px
     }
 }
 

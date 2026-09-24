@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = '20260924-route27';
+  const ASSET_VERSION = '20260925-privacy-tooltip53';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -17,7 +17,7 @@ const APPLICATION_SCRIPTS = [
 
 const VIEW_DEFINITIONS = [
   { id: 'summary', path: 'dashboard/summary.html', title: 'Tableau de bord', usesPeriodControls: true },
-  { id: 'performance', path: 'dashboard/performance.html', title: 'Performance', usesPeriodControls: true },
+  { id: 'performance', path: 'dashboard/performance.html', title: 'Performance estimée', usesPeriodControls: true },
   { id: 'positions', path: 'dashboard/positions.html', title: 'Détails par lignes', usesPeriodControls: true },
   { id: 'activity', path: 'analytics/activity.html', title: 'Plus / Moins-values', usesPeriodControls: true },
   { id: 'profile', path: 'dashboard/profile.html', title: 'Profil investisseur' },

@@ -224,6 +224,17 @@ document.querySelector('#costMetric').onchange = () => S.a && costsView();
 document.querySelector('#lineMetrics').onchange = event => {
     if (event.target.matches('[data-capital-series]')) refreshCapitalView()
 };
+document.querySelector('#performanceChartMode').onclick = event => {
+    const button = event.target.closest('[data-performance-mode]');
+    if (!button) return;
+    document.querySelectorAll('[data-performance-mode]').forEach(item => {
+        const active = item === button;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-pressed', String(active))
+    });
+    renderPerformanceDashboard();
+    maskPrivateValues()
+};
 document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceActivityChart', event.target.value);
 document.querySelector('#heatMetric').onchange = () => S.a && heat();
 document.querySelector('#heatStatus').onchange = () => S.a && heat();
@@ -366,6 +377,7 @@ if (clearOpeningBalanceControl) clearOpeningBalanceControl.onclick = () => {
     maskPrivateValues()
 };
 initializeMetricInfo();
+initializePanelExpansion();
 projectionView();
 taxView();
 renderDataManager();

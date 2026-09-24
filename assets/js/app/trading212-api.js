@@ -37,10 +37,17 @@ function renderLivePortfolio() {
     document.querySelector('#livePositionCount').textContent = `${positions.length} position(s) ouverte(s)`;
     document.querySelector('#liveTotalCost').textContent = apiCurrency(totalCost, currency);
     val('#liveUnrealized', unrealized);
-    document.querySelector('#liveUnrealized').textContent = apiCurrency(unrealized, currency);
+    const signedUnrealized = `${unrealized > 0 ? '+' : ''}${apiCurrency(unrealized, currency)}`;
+    document.querySelector('#liveUnrealized').textContent = signedUnrealized;
     const latentPct = totalCost ? unrealized / totalCost : 0;
-    document.querySelector('#liveUnrealizedPct').textContent = P.format(latentPct);
+    const signedLatentPct = `${latentPct > 0 ? '+' : ''}${P.format(latentPct)}`,
+        latentLabel = unrealized < 0 ? 'Perte latente' : 'Gain latent',
+        latentClass = unrealized < 0 ? 'negative' : 'positive';
+    document.querySelector('#liveUnrealizedLabelText').textContent = latentLabel;
+    document.querySelector('#liveUnrealizedPct').textContent = signedLatentPct;
     document.querySelector('#liveUnrealizedPct').className = latentPct >= 0 ? 'positive' : 'negative';
+    document.querySelector('#liveUnrealizedSummary').textContent = `${latentLabel} ${signedUnrealized} · ${signedLatentPct}`;
+    document.querySelector('#liveUnrealizedSummary').className = latentClass;
     document.querySelector('#liveCash').textContent = apiCurrency(cash.availableToTrade, currency);
     document.querySelector('#liveCurrency').textContent = `Devise principale : ${currency}`;
     maskPrivateValues()

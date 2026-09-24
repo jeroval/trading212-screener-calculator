@@ -158,13 +158,32 @@
         padding: 14px
     }
 
-    .capital-series-controls {
-        justify-content: flex-start;
-        max-width: none
+    .panel.panel-expanded {
+        width: 96vw;
+        height: min(calc(92vh - var(--panel-controls-space, 0px)), 1000px);
+        height: min(calc(92dvh - var(--panel-controls-space, 0px)), 1000px);
+        padding: 14px
     }
 
-    .capital-series-controls label {
-        flex: 1 1 145px
+    .panel-focus-controls {
+        align-items: stretch;
+        justify-content: flex-start;
+        overflow-x: auto;
+        border-radius: 14px;
+        scrollbar-width: thin
+    }
+
+    .panel-focus-controls #periods {
+        display: flex;
+        width: max-content
+    }
+
+    .panel-focus-controls #periods button {
+        min-width: 44px
+    }
+
+    .panel-focus-controls .chart-controls {
+        width: max-content
     }
 
     .cards strong,
