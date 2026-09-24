@@ -59,11 +59,7 @@ function render() {
         renderAccountReconciliation()
     });
     runPanelRender('performance', () => {
-        document.querySelector('#performancePeriod').textContent = visiblePeriodLabel();
-        bars('#performanceChart', document.querySelector('#perfMetric').value);
-        stats();
-        realizedInsights();
-        renderPerformanceXirr()
+        renderPerformanceDashboard()
     });
     runPanelRender('profile', renderProfile);
     runPanelRender('card', renderCardDashboard);
@@ -71,7 +67,12 @@ function render() {
         positions();
         heat()
     });
-    runPanelRender('activity', activity);
+    runPanelRender('activity', () => {
+        activity();
+        bars('#performanceActivityChart', document.querySelector('#perfMetric').value);
+        stats();
+        realizedInsights()
+    });
     runPanelRender('costs', costsView);
     runPanelRender('dividends', dividendsView);
     runPanelRender('tax', taxView);
@@ -223,7 +224,7 @@ document.querySelector('#costMetric').onchange = () => S.a && costsView();
 document.querySelector('#lineMetrics').onchange = event => {
     if (event.target.matches('[data-capital-series]')) refreshCapitalView()
 };
-document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceChart', event.target.value);
+document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceActivityChart', event.target.value);
 document.querySelector('#heatMetric').onchange = () => S.a && heat();
 document.querySelector('#heatStatus').onchange = () => S.a && heat();
 document.querySelector('#heatMinCapital').oninput = () => S.a && heat();

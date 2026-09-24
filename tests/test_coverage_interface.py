@@ -238,10 +238,12 @@ class CoverageInterfaceTests(unittest.TestCase):
     def test_partial_history_language_does_not_claim_total_performance(self):
         summary = view_source("summary")
         performance = view_source("performance")
+        activity = view_source("activity")
         self.assertNotIn("Performance totale", summary)
         self.assertNotIn("Performance réalisée mensuelle", summary)
-        self.assertIn("Performance réalisée mois par mois", performance)
-        self.assertIn("Activité documentée", performance)
+        self.assertNotIn("Résultats réalisés mois par mois", performance)
+        self.assertIn("Résultats réalisés mois par mois", activity)
+        self.assertIn("Ventes, revenus et frais documentés", activity)
 
     def test_navigation_and_views_do_not_repeat_detailed_analyses(self):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -333,11 +335,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
         application = APPLICATION.read_text(encoding="utf-8")
-        self.assertIn("assets/js/generated/views-bundle.js?v=20260923-security17", index)
-        self.assertIn("assets/js/translations/en-gb.js?v=20260923-security17", index)
-        self.assertIn("assets/js/i18n.js?v=20260923-security17", index)
-        self.assertIn("assets/js/shell.js?v=20260923-security17", index)
-        self.assertIn("const ASSET_VERSION = '20260923-security17'", shell)
+        version = re.search(r"const ASSET_VERSION = '([^']+)'", shell).group(1)
+        self.assertIn(f"assets/js/generated/views-bundle.js?v={version}", index)
+        self.assertIn(f"assets/js/translations/en-gb.js?v={version}", index)
+        self.assertIn(f"assets/js/i18n.js?v={version}", index)
+        self.assertIn(f"assets/js/shell.js?v={version}", index)
         self.assertIn("const VIEW_ROOT = 'src/views'", shell)
         self.assertIn("`${VIEW_ROOT}/${view.path}?v=${ASSET_VERSION}`", shell)
         self.assertIn("'assets/js/app/bootstrap.js'", shell)
@@ -454,6 +456,7 @@ class CoverageInterfaceTests(unittest.TestCase):
     def test_missing_metrics_explain_their_state_without_inventing_values(self):
         summary = view_source("summary")
         performance = view_source("performance")
+        activity = view_source("activity")
         report = view_source("api-report")
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertNotIn('id="accountXirr"', summary)
@@ -461,7 +464,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn("document.querySelector('#accountXirr')", application)
         self.assertNotIn("document.querySelector('#accountResidual')", application)
         self.assertIn('id="capitalMetricLabel"', summary)
-        self.assertIn('id="factorDetail"', performance)
+        self.assertIn('id="factorDetail"', activity)
         self.assertNotIn("factor').textContent = l ? (g / l).toFixed(2) : '∞'", application)
         self.assertIn("factor.textContent = 'Non borné'", application)
         self.assertIn("Valeur totale API", application)
@@ -498,7 +501,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Moins-values réalisées", application)
         self.assertIn("label: 'Distributions'", application)
         self.assertIn("label: 'Dividendes'", application)
-        self.assertIn("label: 'Intérêts sur les fonds'", application)
+        self.assertIn("label: 'Intérêts'", application)
+        self.assertIn("/^Interest on cash$/i.test(action)", application)
+        self.assertIn("/^Lending interest$/i.test(action)", application)
+        self.assertIn("components.cashInterest", application)
+        self.assertIn("components.lendingInterest", application)
         self.assertIn("components.cashback", application)
         self.assertIn("label: 'Frais'", application)
         self.assertIn("components.conversionFees", application)
@@ -546,6 +553,71 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Estimation FIFO", profile)
         self.assertIn("Aucun score global", profile)
         self.assertNotRegex(profile, r'id="profileRiskScore"')
+
+    def test_performance_page_focuses_on_capital_performance_and_risk(self):
+        performance = view_source("performance")
+        application = APPLICATION.read_text(encoding="utf-8")
+        required = {
+            "performanceCumulative", "performanceAnnualized",
+            "performanceXirr", "performanceChart",
+            "performanceHeatmapHead", "performanceHeatmapRows", "performanceHeatmapSummary",
+            "performanceMaxDrawdown", "performanceCurrentDrawdown", "performanceVolatility",
+            "performanceProfitableMonths", "performanceBestMonth", "performanceWorstMonth",
+            "performanceDrawdownPeak", "performanceDrawdownTrough", "performanceDrawdownRecovery",
+            "performanceMedianMonth", "performancePositiveStreak", "performanceNegativeStreak",
+            "performanceCoverageRatio",
+        }
+        identifiers = set(re.findall(r'id="([^"]+)"', performance))
+        self.assertTrue(required.issubset(identifiers))
+        self.assertNotIn("performancePeriodGain", identifiers)
+        self.assertNotIn("performanceActivityChart", identifiers)
+        self.assertNotIn("realizedAttribution", identifiers)
+        self.assertNotIn('data-performance-chart', performance)
+        self.assertIn("function performanceIndexData", application)
+        self.assertIn("function performanceRiskMetrics", application)
+        self.assertIn("function renderPerformanceHeatmap", application)
+        self.assertIn("point.monthlyReturn > result.monthlyReturn", application)
+        self.assertIn("point.monthlyReturn < result.monthlyReturn", application)
+        self.assertIn("maximumFractionDigits: 1", application)
+        self.assertIn("right.localeCompare(left)", application)
+        self.assertIn("factor * (1 + point.monthlyReturn)", application)
+        self.assertIn("heatmap-year-return", application)
+        self.assertIn("symbol = isBest ? '★'", application)
+        self.assertIn("return `${formattedValue} %`", application)
+        self.assertIn("annualSymbol = annualReturn > 0 ? '▲'", application)
+        self.assertNotIn("value > 0 ? `+${P.format(value)}`", application)
+        self.assertIn("▼ Perte", performance)
+        self.assertIn("▲ Gain", performance)
+        self.assertIn("★ Meilleur", performance)
+        self.assertIn("◆ Pire", performance)
+        self.assertIn("weightedFlows += flow * weight", application)
+        self.assertIn("(point.estimatedValue - priorCapital - netFlow) / denominator", application)
+        self.assertIn("10_000 * cumulativeFactor", application)
+        self.assertIn("liveTotal !== null && S.live?.syncedAt", application)
+        self.assertIn("profileXirr(cashflows)", application)
+        self.assertIn("Math.sqrt(12)", application)
+        self.assertIn("point.baseValue / runningPeak.baseValue - 1", application)
+        self.assertIn("function renderPerformanceDashboard", application)
+        self.assertIn("renderPerformanceChart(data)", application)
+
+    def test_gains_losses_page_contains_realized_results_and_flows(self):
+        activity = view_source("activity")
+        identifiers = set(re.findall(r'id="([^"]+)"', activity))
+        required = {
+            "flowChart", "flowMetric", "performanceActivityChart", "perfMetric",
+            "realizedPct", "tradeWinRate", "avgWin", "avgLoss", "payoff",
+            "expectancy", "realizedAttribution", "bestTrade", "worstTrade",
+        }
+        self.assertTrue(required.issubset(identifiers))
+
+    def test_dividends_page_separates_cash_and_lending_interest(self):
+        dividends = view_source("dividends")
+        application = APPLICATION.read_text(encoding="utf-8")
+        for identifier in ("interestTotal", "cashInterestTotal", "lendingInterestTotal", "interestChart", "interestRows"):
+            self.assertIn(f'id="{identifier}"', dividends)
+        self.assertIn("/^Interest on cash$/i.test(action)", application)
+        self.assertIn("/^Lending interest$/i.test(action)", application)
+        self.assertIn("interestEvents", application)
 
     def test_summary_current_value_is_not_duplicated_and_allocation_uses_names(self):
         summary = view_source("summary")
@@ -601,11 +673,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn('id="capitalHistoryOption"', summary)
         self.assertIn('id="capitalEvolutionPanel"', summary)
         self.assertIn('id="allocationPanel"', summary)
-        self.assertIn('id="performanceSourceDescription"', performance)
+        self.assertNotIn('id="performanceSourceDescription"', performance)
         self.assertIn("apiOnly: S.activeSource === 'api'", application)
         self.assertIn("summaryCards.hidden = profile.apiOnly", application)
+        self.assertNotIn("activateView('summary')", application)
         self.assertNotIn("Capital reconstitué (historique API)", application)
-        self.assertIn("Activité documentée par l’historique API", application)
 
     def test_csv_and_api_datasets_are_never_silently_merged(self):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -635,6 +707,15 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("item.dash || '4 4'", application)
         self.assertIn("Math.ceil(domain.length / 12)", application)
         self.assertIn('log_directory / "dashboard.ndjson"', ecs_logging)
+
+    def test_chart_tooltip_wraps_long_values_without_overlapping_labels(self):
+        charts = (APPLICATION_DIRECTORY / "dashboard-charts.js").read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
+        self.assertIn("value.length > 26", charts)
+        self.assertIn("class=\"long-value\"", charts)
+        self.assertIn(".chart-tooltip span.long-value", styles)
+        self.assertIn("white-space: normal", styles)
+        self.assertIn("overflow-wrap: anywhere", styles)
 
     def test_rebalance_tool_is_complete_and_never_places_orders(self):
         view = view_source("rebalance")

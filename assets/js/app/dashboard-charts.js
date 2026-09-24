@@ -206,7 +206,10 @@ function enableChartHover(svg, points, bounds) {
         marker.setAttribute('cy', point.y);
         marker.setAttribute('stroke', point.color || '#6ea2ff');
         overlay.style.display = '';
-        tooltip.innerHTML = `<b>${e(point.title)}</b>${point.rows.map(row => `<span><i style="background:${row.color || point.color || '#6ea2ff'}"></i>${e(row.label)}<strong>${e(row.value)}</strong></span>`).join('')}`;
+        tooltip.innerHTML = `<b>${e(point.title)}</b>${point.rows.map(row => {
+            const value = String(row.value ?? ''), longValue = value.length > 26;
+            return `<span${longValue ? ' class="long-value"' : ''}><i style="background:${row.color || point.color || '#6ea2ff'}"></i><em>${e(row.label)}</em><strong>${e(value)}</strong></span>`
+        }).join('')}`;
         tooltip.classList.add('visible');
         if (S.privacy) maskPrivateValues();
         const tip = tooltip.getBoundingClientRect(),
@@ -345,7 +348,18 @@ function interpolatedUnitPrice(anchors, regime, timestamp) {
 function interpolatedCapitalPoints() {
     if (!S.data.length || !S.a?.months?.length) return [];
     const ordered = [...S.data].filter(row => row['Time (UTC)']).sort((left, right) => new Date(left['Time (UTC)']) - new Date(right['Time (UTC)'])),
-        splitDays = new Map(), anchors = new Map(), quantities = new Map(), snapshots = Array.isArray(S.live?.snapshots) ? [...S.live.snapshots] : [];
+        splitDays = new Map(), anchors = new Map(), quantities = new Map(), snapshots = Array.isArray(S.live?.snapshots) ? [...S.live.snapshots] : [],
+        liveAccount = S.live?.account || {}, liveInvestments = liveAccount.investments || {}, liveCash = liveAccount.cash || {},
+        liveTotal = S.activeSource === 'api' && S.live?.connected ? finiteApiNumber(accountTotalValue()) : null;
+    if (liveTotal !== null && S.live?.syncedAt) snapshots.push({
+        date: String(S.live.syncedAt).slice(0, 10),
+        syncedAt: S.live.syncedAt,
+        currency: liveAccount.currency || S.baseCurrency,
+        totalValue: liveTotal,
+        cashAvailable: finiteApiNumber(liveCash.availableToTrade ?? liveCash.total),
+        investments: liveInvestments,
+        positions: Array.isArray(S.live.positions) ? S.live.positions : []
+    });
     ordered.forEach(row => {
         if (!/Stock distribution|Stock split open|Stock split close/.test(row.Action || '')) return;
         const key = interpolationInstrumentKey(row), day = String(row['Time (UTC)']).slice(0, 10);
@@ -419,6 +433,7 @@ function interpolatedCapitalPoints() {
         }
         return {
             month: month.month,
+            cutoff,
             estimatedValue,
             cash: displayedCash,
             positionsValue: displayedPositionsValue,
@@ -431,6 +446,341 @@ function interpolatedCapitalPoints() {
             observedDate
         }
     })
+}
+
+function performanceIndexData() {
+    const capitalPoints = interpolatedCapitalPoints(), visibleMonths = visible().map(item => item.month);
+    if (!capitalPoints.length || !visibleMonths.length) return null;
+    const firstMonth = visibleMonths[0], lastMonth = visibleMonths.at(-1), firstIndex = capitalPoints.findIndex(point => point.month === firstMonth),
+        selected = capitalPoints.filter(point => point.month >= firstMonth && point.month <= lastMonth),
+        previous = firstIndex > 0 ? capitalPoints[firstIndex - 1] : null,
+        startCapital = previous?.estimatedValue ?? 0,
+        startTimestamp = Date.UTC(Number(firstMonth.slice(0, 4)), Number(firstMonth.slice(5, 7)) - 1, 1),
+        rows = [...S.data].filter(row => row['Time (UTC)']).sort((left, right) => Date.parse(left['Time (UTC)']) - Date.parse(right['Time (UTC)']));
+    let priorCapital = startCapital, cumulativeFactor = 1, cumulativeReliable = Number.isFinite(startCapital), cumulativeFlows = 0;
+    const points = [{
+        key: `${firstMonth}-start`, month: firstMonth, label: 'Début', timestamp: startTimestamp,
+        capital: startCapital, funding: startCapital, monthlyReturn: 0, cumulativeReturn: 0, baseValue: 10_000,
+        observed: Boolean(previous?.observed), reliable: cumulativeReliable
+    }];
+    selected.forEach(point => {
+        const year = Number(point.month.slice(0, 4)), monthNumber = Number(point.month.slice(5, 7)),
+            periodStart = Date.UTC(year, monthNumber - 1, 1), periodEnd = point.cutoff || Date.UTC(year, monthNumber, 0, 23, 59, 59, 999),
+            duration = Math.max(1, periodEnd - periodStart), monthRows = rows.filter(row => {
+                const timestamp = Date.parse(row['Time (UTC)']);
+                return timestamp >= periodStart && timestamp <= periodEnd
+            });
+        let netFlow = 0, weightedFlows = 0, unavailableFlows = 0;
+        monthRows.forEach(row => {
+            const flow = signedExternalFlow(row);
+            if (flow === null) unavailableFlows++;
+            else if (flow) {
+                const timestamp = Math.max(periodStart, Math.min(periodEnd, Date.parse(row['Time (UTC)']))),
+                    weight = (periodEnd - timestamp) / duration;
+                netFlow += flow;
+                weightedFlows += flow * weight
+            }
+        });
+        cumulativeFlows += netFlow;
+        const denominator = priorCapital + weightedFlows,
+            monthlyReturn = !unavailableFlows && Number.isFinite(priorCapital) && Number.isFinite(point.estimatedValue) && denominator > .01
+                ? (point.estimatedValue - priorCapital - netFlow) / denominator
+                : null;
+        if (!Number.isFinite(monthlyReturn) || monthlyReturn <= -1) cumulativeReliable = false;
+        else if (cumulativeReliable) cumulativeFactor *= 1 + monthlyReturn;
+        points.push({
+            key: point.month, month: point.month, label: mn(point.month), timestamp: periodEnd,
+            capital: point.estimatedValue, funding: startCapital + cumulativeFlows, netFlow,
+            monthlyReturn, cumulativeReturn: cumulativeReliable ? cumulativeFactor - 1 : null,
+            baseValue: cumulativeReliable ? 10_000 * cumulativeFactor : null,
+            observed: point.observed, reliable: cumulativeReliable,
+            interpolatedPositions: point.interpolatedPositions,
+            carriedPositions: point.carriedPositions,
+            backfilledPositions: point.backfilledPositions,
+            unavailablePositions: point.unavailablePositions
+        });
+        priorCapital = point.estimatedValue
+    });
+    const last = points.at(-1), external = externalFlowSummary(visibleHistoryRows()),
+        endCapital = last?.capital ?? null,
+        gain = Number.isFinite(startCapital) && Number.isFinite(endCapital) && !external.unavailable
+            ? endCapital - startCapital - external.net : null,
+        cashflows = [];
+    if (startCapital > 0) cashflows.push({ date: new Date(startTimestamp), value: -startCapital });
+    visibleHistoryRows().forEach(row => {
+        const flow = signedExternalFlow(row), timestamp = Date.parse(row['Time (UTC)']);
+        if (flow && flow !== null && Number.isFinite(timestamp)) cashflows.push({ date: new Date(timestamp), value: -flow })
+    });
+    if (Number.isFinite(endCapital) && last?.timestamp) cashflows.push({ date: new Date(last.timestamp), value: endCapital });
+    return {
+        points,
+        startCapital,
+        endCapital,
+        netFlow: external.unavailable ? null : external.net,
+        unavailableFlows: external.unavailable,
+        gain,
+        cumulativeReturn: last?.cumulativeReturn ?? null,
+        baseValue: last?.baseValue ?? null,
+        xirr: external.unavailable ? null : profileXirr(cashflows),
+        cashflowCount: cashflows.length,
+        finalObserved: Boolean(selected.at(-1)?.observed)
+    }
+}
+
+function performanceDisplayPoints(rawPoints) {
+    if (S.interval === 'month' || rawPoints.length < 3) return rawPoints;
+    const start = rawPoints[0], grouped = [];
+    rawPoints.slice(1).forEach(point => {
+        const key = intervalKey(point.month), previous = grouped.at(-1);
+        if (previous?.intervalKey === key) grouped[grouped.length - 1] = { ...point, intervalKey: key };
+        else grouped.push({ ...point, intervalKey: key })
+    });
+    let previousCumulative = start.cumulativeReturn;
+    return [start, ...grouped.map(point => {
+        const previousFactor = Number.isFinite(previousCumulative) ? 1 + previousCumulative : null,
+            currentFactor = Number.isFinite(point.cumulativeReturn) ? 1 + point.cumulativeReturn : null,
+            periodReturn = previousFactor && currentFactor ? currentFactor / previousFactor - 1 : null;
+        previousCumulative = point.cumulativeReturn;
+        return {
+            ...point,
+            label: S.interval === 'year' ? point.intervalKey : `T${point.intervalKey.at(-1)} ${point.intervalKey.slice(0, 4)}`,
+            monthlyReturn: periodReturn
+        }
+    })]
+}
+
+function performanceRiskMetrics(data) {
+    const points = data?.points || [], monthlyPoints = points.slice(1),
+        calculable = monthlyPoints.filter(point => Number.isFinite(point.monthlyReturn)),
+        returns = calculable.map(point => point.monthlyReturn), orderedReturns = [...returns].sort((left, right) => left - right),
+        mean = returns.length ? returns.reduce((sum, value) => sum + value, 0) / returns.length : null,
+        volatility = returns.length > 1
+            ? Math.sqrt(returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (returns.length - 1)) * Math.sqrt(12)
+            : null,
+        medianReturn = orderedReturns.length
+            ? orderedReturns.length % 2 ? orderedReturns[Math.floor(orderedReturns.length / 2)] : (orderedReturns[orderedReturns.length / 2 - 1] + orderedReturns[orderedReturns.length / 2]) / 2
+            : null,
+        profitable = returns.filter(value => value > 0).length,
+        best = calculable.length ? [...calculable].sort((left, right) => right.monthlyReturn - left.monthlyReturn)[0] : null,
+        worst = calculable.length ? [...calculable].sort((left, right) => left.monthlyReturn - right.monthlyReturn)[0] : null,
+        elapsedDays = points.length > 1 ? (points.at(-1).timestamp - points[0].timestamp) / 86_400_000 : 0,
+        cumulativeFactor = Number.isFinite(data?.cumulativeReturn) ? 1 + data.cumulativeReturn : null,
+        annualizedReturn = elapsedDays >= 28 && cumulativeFactor > 0 ? cumulativeFactor ** (365.2425 / elapsedDays) - 1 : null;
+    let positiveStreak = 0, negativeStreak = 0, currentPositive = 0, currentNegative = 0;
+    monthlyPoints.forEach(point => {
+        if (!Number.isFinite(point.monthlyReturn)) {
+            currentPositive = 0;
+            currentNegative = 0;
+        } else if (point.monthlyReturn > 0) {
+            currentPositive++;
+            currentNegative = 0;
+            positiveStreak = Math.max(positiveStreak, currentPositive)
+        } else if (point.monthlyReturn < 0) {
+            currentNegative++;
+            currentPositive = 0;
+            negativeStreak = Math.max(negativeStreak, currentNegative)
+        } else {
+            currentPositive = 0;
+            currentNegative = 0
+        }
+    });
+    const valued = points.filter(point => Number.isFinite(point.baseValue));
+    let runningPeak = valued[0] || null, maximumDrawdown = 0, maximumPeak = runningPeak, maximumTrough = runningPeak;
+    valued.forEach(point => {
+        if (!runningPeak || point.baseValue >= runningPeak.baseValue) runningPeak = point;
+        const drawdown = runningPeak?.baseValue > 0 ? point.baseValue / runningPeak.baseValue - 1 : null;
+        if (Number.isFinite(drawdown) && drawdown < maximumDrawdown) {
+            maximumDrawdown = drawdown;
+            maximumPeak = runningPeak;
+            maximumTrough = point
+        }
+    });
+    const recovery = maximumDrawdown < 0
+            ? valued.find(point => point.timestamp > maximumTrough.timestamp && point.baseValue >= maximumPeak.baseValue) || null
+            : null,
+        currentPeak = valued.reduce((peak, point) => !peak || point.baseValue >= peak.baseValue ? point : peak, null),
+        currentValue = valued.at(-1),
+        currentDrawdown = currentPeak?.baseValue > 0 && currentValue ? currentValue.baseValue / currentPeak.baseValue - 1 : null;
+    return {
+        annualizedReturn,
+        volatility,
+        medianReturn,
+        profitable,
+        calculableCount: calculable.length,
+        totalCount: monthlyPoints.length,
+        profitableRate: calculable.length ? profitable / calculable.length : null,
+        best,
+        worst,
+        positiveStreak,
+        negativeStreak,
+        maximumDrawdown: valued.length ? maximumDrawdown : null,
+        maximumPeak,
+        maximumTrough,
+        recovery,
+        currentDrawdown,
+        currentPeak
+    }
+}
+
+function renderPerformanceHeatmap(data = performanceIndexData()) {
+    const head = document.querySelector('#performanceHeatmapHead'),
+        body = document.querySelector('#performanceHeatmapRows'),
+        summary = document.querySelector('#performanceHeatmapSummary');
+    if (!head || !body || !summary) return;
+    const monthLabels = Array.from({ length: 12 }, (_, month) => new Intl.DateTimeFormat(uiLocale(), { month: 'short' })
+            .format(new Date(Date.UTC(2024, month, 1))).replace('.', '')),
+        points = (data?.points || []).slice(1).filter(point => /^\d{4}-\d{2}$/u.test(point.month || '')),
+        calculable = points.filter(point => Number.isFinite(point.monthlyReturn)),
+        byMonth = new Map(points.map(point => [point.month, point])),
+        years = [...new Set(points.map(point => point.month.slice(0, 4)))].sort((left, right) => right.localeCompare(left)),
+        best = calculable.reduce((result, point) => !result || point.monthlyReturn > result.monthlyReturn ? point : result, null),
+        worst = calculable.reduce((result, point) => !result || point.monthlyReturn < result.monthlyReturn ? point : result, null),
+        formatReturn = value => {
+            const formattedValue = (Math.abs(value) * 100).toLocaleString(uiLocale(), {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1
+            });
+            return `${formattedValue} %`
+        };
+    head.innerHTML = `<tr><th scope="col">Année · performance</th>${monthLabels.map(label => `<th scope="col">${e(label)}</th>`).join('')}</tr>`;
+    body.innerHTML = years.length ? years.map(year => {
+        const yearPoints = calculable.filter(point => point.month.startsWith(`${year}-`)),
+            annualReturn = yearPoints.length ? yearPoints.reduce((factor, point) => factor * (1 + point.monthlyReturn), 1) - 1 : null,
+            annualDirection = annualReturn > 0 ? 'positive' : annualReturn < 0 ? 'negative' : 'neutral',
+            annualSymbol = annualReturn > 0 ? '▲' : annualReturn < 0 ? '▼' : '•',
+            annualLabel = Number.isFinite(annualReturn) ? formatReturn(annualReturn) : '—';
+        const cells = Array.from({ length: 12 }, (_, index) => {
+            const key = `${year}-${String(index + 1).padStart(2, '0')}`, point = byMonth.get(key);
+            if (!point || !Number.isFinite(point.monthlyReturn)) return '<td class="unavailable" title="Mois non calculable">—</td>';
+            const value = point.monthlyReturn, isBest = point === best, isWorst = point === worst,
+                direction = isBest ? 'best' : isWorst ? 'worst' : value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral',
+                symbol = isBest ? '★' : isWorst ? '◆' : value > 0 ? '▲' : value < 0 ? '▼' : '•',
+                formatted = formatReturn(value);
+            const meaning = isBest ? 'meilleur mois' : isWorst ? 'pire mois' : value > 0 ? 'gain' : value < 0 ? 'perte' : 'stable';
+            return `<td class="${direction}" title="${e(`${monthLabels[index]} ${year} · ${meaning} · ${formatted}`)}"><span aria-hidden="true">${symbol}</span>${e(formatted)}</td>`
+        }).join('');
+        const annualTitle = `${year} · performance composée sur ${yearPoints.length} mois calculable(s) · ${annualDirection === 'positive' ? 'gain' : annualDirection === 'negative' ? 'perte' : 'stable'} : ${annualLabel}`;
+        return `<tr><th scope="row" title="${e(annualTitle)}"><span class="heatmap-year">${e(year)}</span><span class="heatmap-year-return ${annualDirection}">${annualSymbol} ${e(annualLabel)}</span></th>${cells}</tr>`
+    }).join('') : '<tr><td colspan="13" class="empty">Aucun rendement mensuel calculable sur la période.</td></tr>';
+    summary.textContent = calculable.length
+        ? `${calculable.length} mois calculable(s) · meilleur et pire mois mis en évidence`
+        : 'Historique mensuel insuffisant pour calculer les rendements'
+}
+
+function renderPerformanceChart(data = performanceIndexData()) {
+    const svg = document.querySelector('#performanceChart'), legend = document.querySelector('#performanceChartLegend');
+    if (!svg || !legend) return;
+    const W = 980, H = 390, p = { l: 64, r: 20, t: 24, b: 42 },
+        points = performanceDisplayPoints(data?.points || []), definitions = [
+            { key: 'percent', label: 'Performance cumulée estimée', color: '#35d39e', get: point => point.cumulativeReturn }
+        ];
+    const values = definitions.flatMap(series => points.map(series.get).filter(Number.isFinite));
+    if (points.length < 2 || !values.length) {
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.innerHTML = '<text x="490" y="195" text-anchor="middle" fill="#8e9dbb" font-size="13">Capital historique insuffisant pour calculer la performance</text>';
+        legend.innerHTML = '';
+        disableChartHover(svg);
+        return
+    }
+    let min = Math.min(...values), max = Math.max(...values);
+    min = Math.min(0, min);
+    max = Math.max(0, max);
+    const padding = Math.max((max - min) * .12, .01);
+    min -= padding;
+    max += padding;
+    const span = max - min || 1, X = index => p.l + index * (W - p.l - p.r) / Math.max(1, points.length - 1),
+        Y = value => p.t + (max - value) / span * (H - p.t - p.b),
+        formatAxis = value => `${(value * 100).toFixed(1)}%`;
+    let markup = axes(W, H, p, min, max, formatAxis);
+    if (min <= 0 && max >= 0) markup += `<line class="performance-zero-line" x1="${p.l}" y1="${Y(0)}" x2="${W - p.r}" y2="${Y(0)}"/>`;
+    definitions.forEach(series => {
+        const chartPoints = points.map(point => ({ point, value: series.get(point) }));
+        chartPoints.forEach((item, index) => {
+            const previous = chartPoints[index - 1];
+            if (!previous || !Number.isFinite(previous.value) || !Number.isFinite(item.value)) return;
+            const color = item.value >= 0 ? '#35d39e' : '#ff697e';
+            markup += `<line x1="${X(index - 1)}" y1="${Y(previous.value)}" x2="${X(index)}" y2="${Y(item.value)}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`
+        });
+        chartPoints.forEach((item, index) => {
+            if (!Number.isFinite(item.value)) return;
+            const color = item.value >= 0 ? '#35d39e' : '#ff697e';
+            markup += `<circle cx="${X(index)}" cy="${Y(item.value)}" r="${item.point.observed ? 5 : 3.5}" fill="#101a2c" stroke="${color}" stroke-width="2"/>`
+        })
+    });
+    const labelStep = Math.max(1, Math.ceil(points.length / 9));
+    points.forEach((point, index) => {
+        if (index % labelStep && index !== points.length - 1) return;
+        markup += `<text x="${X(index)}" y="${H - 14}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(point.label)}</text>`
+    });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = markup;
+    legend.innerHTML = '<span><i style="--legend-color:#35d39e"></i>Performance positive</span><span><i style="--legend-color:#ff697e"></i>Performance négative</span><small>Point agrandi : valorisation API observée</small>';
+    const hover = points.map((point, index) => {
+        const primaryValue = definitions[0].get(point), rows = definitions.map(series => ({
+            label: series.label,
+            value: percentOrDash(series.get(point)),
+            color: series.color
+        }));
+        if (index) {
+            rows.push({ label: 'Rendement de la période', value: percentOrDash(point.monthlyReturn), color: point.monthlyReturn >= 0 ? '#35d39e' : '#ff697e' });
+            rows.push({ label: 'Capital interpolé', value: moneyOrDash(point.capital), color: '#a88bff' });
+            rows.push({ label: 'Flux externe net', value: moneyOrDash(point.netFlow), color: '#f5b955' });
+            rows.push({ label: 'Qualité du point', value: point.observed ? 'Valorisation API observée' : 'Valorisation historique estimée', color: point.observed ? '#35d39e' : '#f5b955' })
+        }
+        return {
+            x: X(index), y: Number.isFinite(primaryValue) ? Y(primaryValue) : p.t + (H - p.t - p.b) / 2,
+            color: definitions[0].color, title: point.label, rows,
+            rangeStart: index ? point.month : null, rangeEnd: index ? point.month : null
+        }
+    });
+    enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
+}
+
+function renderPerformanceDashboard() {
+    const data = performanceIndexData(), risk = performanceRiskMetrics(data);
+    const setMetric = (selector, value, formatter, direction = value) => {
+        const element = document.querySelector(selector);
+        element.textContent = Number.isFinite(value) ? formatter(value) : 'Non calculable';
+        element.classList.toggle('positive', Number.isFinite(direction) && direction > 0);
+        element.classList.toggle('negative', Number.isFinite(direction) && direction < 0)
+    };
+    setMetric('#performanceCumulative', data?.cumulativeReturn, P.format);
+    setMetric('#performanceAnnualized', risk.annualizedReturn, P.format);
+    setMetric('#performanceXirr', data?.xirr, value => `${P.format(value)} / an`);
+    document.querySelector('#performanceCumulativeDetail').textContent = data?.cumulativeReturn === null || data?.cumulativeReturn === undefined
+        ? 'Capital interpolé et flux convertibles requis' : `${Math.max(0, (data.points?.length || 1) - 1)} période(s) composée(s)`;
+    document.querySelector('#performanceAnnualizedDetail').textContent = risk.annualizedReturn === null
+        ? 'Au moins 28 jours de performance calculable requis' : `Composée sur ${risk.calculableCount} mois calculable(s)`;
+    document.querySelector('#performanceXirrDetail').textContent = data?.xirr === null || data?.xirr === undefined
+        ? 'Flux datés et deux valorisations requis' : `${Math.max(0, data.cashflowCount - 2)} flux externe(s) dans la période`;
+    setMetric('#performanceMaxDrawdown', risk.maximumDrawdown, P.format);
+    setMetric('#performanceCurrentDrawdown', risk.currentDrawdown, P.format);
+    setMetric('#performanceVolatility', risk.volatility, P.format, null);
+    setMetric('#performanceProfitableMonths', risk.profitableRate, P.format);
+    setMetric('#performanceBestMonth', risk.best?.monthlyReturn, P.format);
+    setMetric('#performanceWorstMonth', risk.worst?.monthlyReturn, P.format);
+    document.querySelector('#performanceMaxDrawdownDetail').textContent = risk.maximumPeak && risk.maximumTrough && risk.maximumDrawdown < 0
+        ? `${risk.maximumPeak.label} → ${risk.maximumTrough.label}` : 'Aucun recul mensuel calculé';
+    document.querySelector('#performanceCurrentDrawdownDetail').textContent = risk.currentPeak
+        ? `Depuis le sommet de ${risk.currentPeak.label}` : 'Sommet calculable requis';
+    document.querySelector('#performanceProfitableMonthsDetail').textContent = risk.calculableCount
+        ? `${risk.profitable}/${risk.calculableCount} mois calculables` : 'Rendements mensuels requis';
+    document.querySelector('#performanceBestMonthDetail').textContent = risk.best?.label || 'Rendements mensuels requis';
+    document.querySelector('#performanceWorstMonthDetail').textContent = risk.worst?.label || 'Rendements mensuels requis';
+    const drawdownStatus = document.querySelector('#performanceDrawdownStatus');
+    drawdownStatus.textContent = risk.maximumDrawdown === null ? 'Non calculable' : risk.maximumDrawdown === 0 ? 'Aucun recul' : risk.recovery ? 'Sommet récupéré' : 'Non récupéré';
+    drawdownStatus.className = `quality-status ${risk.maximumDrawdown === null ? 'warn' : risk.maximumDrawdown === 0 || risk.recovery ? 'ok' : 'info'}`;
+    document.querySelector('#performanceDrawdownPeak').textContent = risk.maximumDrawdown < 0 ? risk.maximumPeak?.label || '—' : '—';
+    document.querySelector('#performanceDrawdownTrough').textContent = risk.maximumDrawdown < 0 ? risk.maximumTrough?.label || '—' : '—';
+    document.querySelector('#performanceDrawdownRecovery').textContent = risk.maximumDrawdown < 0 ? risk.recovery?.label || 'Pas encore' : '—';
+    document.querySelector('#performanceDrawdownBar').style.width = `${Number.isFinite(risk.maximumDrawdown) ? Math.min(100, Math.abs(risk.maximumDrawdown) * 200) : 0}%`;
+    setMetric('#performanceMedianMonth', risk.medianReturn, P.format);
+    document.querySelector('#performancePositiveStreak').textContent = risk.calculableCount ? `${risk.positiveStreak} mois` : '—';
+    document.querySelector('#performanceNegativeStreak').textContent = risk.calculableCount ? `${risk.negativeStreak} mois` : '—';
+    document.querySelector('#performanceCoverageRatio').textContent = risk.totalCount ? `${risk.calculableCount}/${risk.totalCount}` : '—';
+    document.querySelector('#performanceChartSubtitle').textContent = 'Rendement composé estimé · dépôts, retraits et paiements par carte neutralisés';
+    renderPerformanceChart(data);
+    renderPerformanceHeatmap(data)
 }
 
 function interpolatedCapitalChartPoints() {

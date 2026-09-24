@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = '20260923-security17';
+  const ASSET_VERSION = '20260924-route27';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -17,11 +17,11 @@ const APPLICATION_SCRIPTS = [
 
 const VIEW_DEFINITIONS = [
   { id: 'summary', path: 'dashboard/summary.html', title: 'Tableau de bord', usesPeriodControls: true },
-  { id: 'performance', path: 'dashboard/performance.html', title: 'Analyse de performance', usesPeriodControls: true },
-  { id: 'positions', path: 'dashboard/positions.html', title: 'Portefeuille', usesPeriodControls: true },
-  { id: 'activity', path: 'analytics/activity.html', title: 'Transactions et flux', usesPeriodControls: true },
+  { id: 'performance', path: 'dashboard/performance.html', title: 'Performance', usesPeriodControls: true },
+  { id: 'positions', path: 'dashboard/positions.html', title: 'Détails par lignes', usesPeriodControls: true },
+  { id: 'activity', path: 'analytics/activity.html', title: 'Plus / Moins-values', usesPeriodControls: true },
   { id: 'profile', path: 'dashboard/profile.html', title: 'Profil investisseur' },
-  { id: 'dividends', path: 'analytics/dividends.html', title: 'Dividendes et revenus', usesPeriodControls: true },
+  { id: 'dividends', path: 'analytics/dividends.html', title: 'Dividendes et intérêts', usesPeriodControls: true },
   { id: 'costs', path: 'analytics/costs.html', title: 'Frais et taux de change', usesPeriodControls: true },
   { id: 'card', path: 'analytics/card.html', title: 'Carte Trading 212', usesPeriodControls: true },
   { id: 'projections', path: 'planning/projections.html', title: 'Projections patrimoniales' },

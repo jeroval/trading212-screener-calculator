@@ -121,7 +121,13 @@ function observedComponents(rows, from = '', baseCurrency = S.baseCurrency) {
         } else if (/Interest/i.test(action)) {
             const interest = baseAmount(row, 'Total', baseCurrency);
             if (interest === null) totals.unavailable++;
-            else if (withholding !== null) totals.interest += interest + Math.abs(withholding)
+            else if (withholding !== null) {
+                const grossInterest = interest + Math.abs(withholding);
+                totals.interest += grossInterest;
+                if (/^Interest on cash$/i.test(action)) totals.cashInterest += grossInterest;
+                else if (/^Lending interest$/i.test(action)) totals.lendingInterest += grossInterest;
+                else totals.otherInterest += grossInterest
+            }
         }
         totals.distributions = totals.dividends + totals.interest + totals.cashback;
         totals.costs = totals.conversionFees + totals.foreignWithholding + totals.transactionTaxes + totals.cardAndDepositFees;
@@ -129,7 +135,8 @@ function observedComponents(rows, from = '', baseCurrency = S.baseCurrency) {
         totals.dividendsAndInterest = totals.dividends + totals.interest;
         return totals
     }, {
-        realized: 0, income: 0, dividends: 0, interest: 0, dividendsAndInterest: 0, cashback: 0,
+        realized: 0, income: 0, dividends: 0, interest: 0, cashInterest: 0, lendingInterest: 0,
+        otherInterest: 0, dividendsAndInterest: 0, cashback: 0,
         distributions: 0, conversionFees: 0, foreignWithholding: 0, transactionTaxes: 0,
         cardAndDepositFees: 0, costs: 0, unavailable: 0
     })
@@ -212,11 +219,6 @@ function activateDataSource(source, renderDataset = true) {
     S.openingBalance = S.coverageSettings[source].openingBalance;
     S.openingBalanceMode = S.coverageSettings[source].openingBalanceMode || 'uninitialized';
     document.body.classList.toggle('source-without-history', source === 'api' && !S.data.length);
-    if (source === 'api' && !S.data.length) {
-        const historicalViews = new Set(['performance', 'activity', 'card', 'costs', 'dividends', 'tax', 'positions']),
-            currentView = document.querySelector('.view.active')?.id;
-        if (historicalViews.has(currentView) && typeof activateView === 'function') activateView('summary')
-    }
     renderSourceAwareInterface();
     if (renderDataset && S.data.length) rebuildDataset(S.data, sourceTitle(source));
     else if (renderDataset) {
@@ -229,12 +231,8 @@ function activateDataSource(source, renderDataset = true) {
 }
 
 function renderSourceAwareInterface() {
-    const profile = sourceProfile(), summaryCards = document.querySelector('#historicalSummaryCards'),
-        performanceDescription = document.querySelector('#performanceSourceDescription');
+    const profile = sourceProfile(), summaryCards = document.querySelector('#historicalSummaryCards');
     if (summaryCards) summaryCards.hidden = profile.apiOnly;
-    if (performanceDescription) performanceDescription.textContent = profile.apiOnly
-        ? 'Activité documentée par l’historique API, sans cours historiques de fin de mois'
-        : 'Activité documentée par les CSV, sans cours historiques de fin de mois'
     const picker = document.querySelector('#sourcePicker'), selector = document.querySelector('#activeDataSource');
     if (picker && selector) {
         const available = Number(profile.hasApi || profile.hasApiHistory) + Number(profile.hasCsv);
@@ -312,7 +310,12 @@ function renderAccountReconciliation() {
         documentedResult = realized.gains + realized.losses + components.distributions - components.costs,
         unavailable = flows.unavailable + components.unavailable,
         portfolio = profilePortfolioState(), lifetime = profilePerformance(portfolio),
-        lifetimeCalculable = lifetime.qualified && lifetime.gain !== null && lifetime.simpleReturn !== null;
+        lifetimeCalculable = lifetime.qualified && lifetime.gain !== null && lifetime.simpleReturn !== null,
+        interestBreakdown = [
+            `Liquidités ${apiCurrency(components.cashInterest, currency)}`,
+            `prêt de titres ${apiCurrency(components.lendingInterest, currency)}`,
+            ...(components.otherInterest ? [`autres ${apiCurrency(components.otherInterest, currency)}`] : [])
+        ].join(' + ');
     document.querySelector('#accountLifetimeValue').textContent = apiCurrencyOrDash(portfolio.totalValue, currency);
     document.querySelector('#accountLifetimeFunding').textContent = lifetime.qualified && !lifetime.flows.unavailable
         ? apiCurrency(lifetime.fundingBase, currency) : 'Non calculable';
@@ -335,7 +338,7 @@ function renderAccountReconciliation() {
         { label: 'Moins-values réalisées', value: realized.losses, note: `${realized.lossCount} vente(s) perdante(s)${realized.unavailable ? ` · ${realized.unavailable} résultat(s) indisponible(s)` : ''}` },
         { label: 'Distributions', value: components.distributions, note: 'Cliquer pour afficher le détail', children: [
             { label: 'Dividendes', value: components.dividends, secondary: true },
-            { label: 'Intérêts sur les fonds', value: components.interest, secondary: true },
+            { label: 'Intérêts', value: components.interest, note: interestBreakdown, secondary: true },
             { label: 'Cashback', value: components.cashback, secondary: true }
         ] },
         { label: 'Frais', value: -components.costs, note: 'Cliquer pour afficher le détail', children: [

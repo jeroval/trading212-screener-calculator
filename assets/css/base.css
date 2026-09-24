@@ -422,6 +422,8 @@ svg {
     background: #0b1322f2;
     box-shadow: 0 14px 35px #0009;
     color: var(--text);
+    max-height: calc(100vh - 20px);
+    overflow: hidden auto;
     pointer-events: none;
     backdrop-filter: blur(10px)
 }
@@ -445,7 +447,14 @@ svg {
     gap: 7px;
     margin-top: 5px;
     color: var(--muted);
-    font-size: 11px
+    font-size: 11px;
+    line-height: 1.35
+}
+
+.chart-tooltip span em {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-style: normal
 }
 
 .chart-tooltip span i {
@@ -455,9 +464,24 @@ svg {
 }
 
 .chart-tooltip span strong {
+    min-width: 0;
     margin-left: 8px;
     color: var(--text);
-    font-variant-numeric: tabular-nums
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap
+}
+
+.chart-tooltip span.long-value {
+    grid-template-columns: 7px minmax(0, 1fr)
+}
+
+.chart-tooltip span.long-value strong {
+    grid-column: 2;
+    margin: 1px 0 2px;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal
 }
 
 .large {

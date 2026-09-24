@@ -171,7 +171,7 @@ La description des responsabilités, de l’ordre de chargement et des conventio
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
 
-La page **Performance** (`#performance`) regroupe le rendement annualisé pondéré par les flux (XIRR) et les résultats réalisés issus de l’historique importé.
+La page **Performance** (`#performance`) distingue désormais la performance cumulée estimée avec flux externes neutralisés (Modified Dietz), sa performance annualisée composée et le rendement pondéré par les flux (XIRR). Elle complète cette lecture par la volatilité annualisée, les drawdowns, les mois profitables, les meilleurs et pires mois ainsi que les séries positives et négatives. Les statistiques de ventes et les flux documentés sont regroupés dans **Plus / Moins-values** (`#activity`). La page **Dividendes et intérêts** (`#dividends`) distingue les intérêts sur liquidités de ceux issus du prêt de titres.
 
 La page **Profil investisseur** (`#profile`) synthétise le comportement réellement observé : performance simple, fréquence d’activité, durée de détention FIFO, régularité des ventes, concentration et allocation par classe d’actifs. L’évaluation du profil indique séparément les dimensions disponibles et manquantes ; elle ne transforme pas les seules transactions en profil réglementaire ou en recommandation d’investissement.
 
