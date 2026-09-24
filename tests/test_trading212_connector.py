@@ -11,6 +11,7 @@ from unittest.mock import patch
 from server.ecs_logging import ALL_LOGGERS, ECS_VERSION, log_frontend_event
 from server.trading212_connector import (
     ConnectorServer,
+    MAX_UPSTREAM_JSON_BYTES,
     RATE_LIMIT_STATE,
     SafeReportRedirectHandler,
     Trading212Error,
@@ -26,6 +27,7 @@ from server.trading212_connector import (
     rate_limit_snapshot,
     record_rate_limit,
     validate_report_url,
+    upstream_json,
 )
 
 
@@ -92,6 +94,7 @@ class ConnectorSecurityTests(unittest.TestCase):
             headers.update({
                 "Origin": f"http://127.0.0.1:{self.port}",
                 "X-Portfolio-Request": "1",
+                "X-Portfolio-Token": self.server.request_token,
             })
         connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
@@ -117,6 +120,7 @@ class ConnectorSecurityTests(unittest.TestCase):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
         connection.request("GET", "/api/trading212/history/status", headers={
             "X-Portfolio-Request": "1",
+            "X-Portfolio-Token": self.server.request_token,
             "Sec-Fetch-Site": "same-origin",
         })
         response = connection.getresponse()
@@ -130,6 +134,7 @@ class ConnectorSecurityTests(unittest.TestCase):
         connection.request("GET", "/api/trading212/history/status", headers={
             "Origin": "https://example.invalid",
             "X-Portfolio-Request": "1",
+            "X-Portfolio-Token": self.server.request_token,
             "Sec-Fetch-Site": "cross-site",
         })
         response = connection.getresponse()
@@ -141,6 +146,20 @@ class ConnectorSecurityTests(unittest.TestCase):
         status, payload = self.request("GET", "/api/trading212/status")
         self.assertEqual(status, 200)
         self.assertGreaterEqual(payload["version"], 2)
+        self.assertEqual(payload["requestToken"], self.server.request_token)
+
+    def test_sensitive_routes_require_the_ephemeral_connector_token(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        connection.request("GET", "/api/trading212/history/status", headers={
+            "Origin": f"http://127.0.0.1:{self.port}",
+            "X-Portfolio-Request": "1",
+            "X-Portfolio-Token": "invalid-token",
+            "Sec-Fetch-Site": "same-origin",
+        })
+        response = connection.getresponse()
+        response.read()
+        connection.close()
+        self.assertEqual(response.status, 403)
 
     def test_static_files_disable_stale_browser_cache(self):
         paths = (
@@ -158,10 +177,13 @@ class ConnectorSecurityTests(unittest.TestCase):
             "/assets/js/app/account-core.js",
             "/assets/js/app/trading212-api.js",
             "/assets/js/app/bootstrap.js",
+            "/assets/js/workers/csv-worker.js",
             "/assets/js/generated/views-bundle.js",
             "/assets/js/translations/en-gb.js",
             "/assets/js/i18n.js",
             "/src/views/dashboard/summary.html",
+            "/src/views/legal/legal.html",
+            "/.well-known/security.txt",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -187,6 +209,7 @@ class ConnectorSecurityTests(unittest.TestCase):
             "/assets/%252e%252e/local-data/portfolio-snapshots.json",
             "/%2e%2e/%2e%2e/Windows/win.ini",
             "/src/views/%2e%2e/%2e%2e/.git/config",
+            "/.well-known/%2e%2e/.git/config",
         )
         for method in ("GET", "HEAD"):
             for path in paths:
@@ -206,6 +229,7 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
         self.assertIn("script-src 'self'", headers["Content-Security-Policy"])
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertIn("worker-src 'self'", headers["Content-Security-Policy"])
         self.assertEqual(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
         self.assertEqual(headers["Cross-Origin-Opener-Policy"], "same-origin")
         self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
@@ -258,6 +282,38 @@ class ConnectorSecurityTests(unittest.TestCase):
         self.assertIsNone(self.server.credentials)
 
 class HistoricalReportTests(unittest.TestCase):
+    @patch("server.trading212_connector.urllib.request.urlopen")
+    def test_upstream_rejects_declared_oversized_json_before_reading(self, urlopen):
+        class OversizedResponse:
+            status = 200
+            headers = {"Content-Length": str(MAX_UPSTREAM_JSON_BYTES + 1)}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, _limit):
+                raise AssertionError("Une réponse déclarée trop grande ne doit pas être lue")
+
+        urlopen.return_value = OversizedResponse()
+        with self.assertRaises(Trading212Error) as raised:
+            upstream_json("/equity/positions", ("KEY", "SECRET"), "demo")
+        self.assertEqual(raised.exception.status, 502)
+
+    @patch("server.trading212_connector.urllib.request.urlopen")
+    def test_upstream_rejects_every_non_allowlisted_endpoint(self, urlopen):
+        for method, path in (
+            ("POST", "/equity/orders/market"),
+            ("DELETE", "/equity/orders/123"),
+            ("GET", "/arbitrary/proxy-target"),
+        ):
+            with self.subTest(method=method, path=path), self.assertRaises(Trading212Error) as raised:
+                upstream_json(path, ("KEY", "SECRET"), "demo", method=method)
+            self.assertEqual(raised.exception.status, 403)
+        urlopen.assert_not_called()
+
     def test_report_download_rejects_local_private_and_non_https_destinations(self):
         for url in (
             "http://reports.example/history.csv",

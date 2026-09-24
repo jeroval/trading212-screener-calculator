@@ -56,30 +56,17 @@
       Apports et résultats documentés dans la couverture importée
      </p>
     </div>
-    <fieldset class="capital-series-controls" id="lineMetrics">
-     <legend>Courbes affichées</legend>
-     <label><input type="checkbox" value="interpolated" data-capital-series checked><i style="--series-color:#a88bff"></i>Capital interpolé</label>
-     <label><input type="checkbox" value="contrib" data-capital-series><i style="--series-color:#f5b955"></i>Flux externes nets</label>
-     <label><input type="checkbox" value="pnl" data-capital-series><i style="--series-color:#35d39e"></i>Résultat documenté</label>
-     <label><input type="checkbox" value="snapshot" data-capital-series><i style="--series-color:#6ea2ff"></i>Valeur du portefeuille API</label>
-    </fieldset>
    </div>
    <div class="capital-chart-layout">
     <svg id="capitalChart"></svg>
     <aside class="capital-side-panel">
      <section>
       <h3>Dernières valeurs du graphique</h3>
-      <div class="capital-series-legend" id="capitalSeriesLegend"></div>
-     </section>
-     <section class="live-portfolio" id="livePortfolio" hidden>
-      <div class="capital-side-heading"><h3>Situation actuelle</h3><span class="badge">API</span></div>
-      <small id="liveSyncDate">Instantané connecté</small>
-      <dl class="capital-current-values">
-       <div><dt>Valeur des positions <small id="livePositionCount">—</small></dt><dd id="liveCurrentValue">—</dd></div>
-       <div><dt>Capital investi <small>Prix de revient API</small></dt><dd id="liveTotalCost">—</dd></div>
-       <div><dt><span class="metric-label">Résultat latent <button type="button" class="metric-info-trigger" aria-label="Explication : résultat latent" aria-expanded="false" data-info="Différence entre la valeur de marché actuelle des positions ouvertes et leur prix de revient API. Les ventes déjà clôturées sont exclues.">🛈</button></span><small id="liveUnrealizedPct">—</small></dt><dd id="liveUnrealized">—</dd></div>
-       <div><dt>Trésorerie disponible <small id="liveCurrency">—</small></dt><dd id="liveCash">—</dd></div>
-      </dl>
+      <div class="capital-series-legend" id="lineMetrics">
+       <label class="capital-series-row selected" data-series-row="interpolated" style="--series-color:#a88bff"><input type="checkbox" value="interpolated" data-capital-series checked aria-label="Afficher le capital interpolé"><span><span class="metric-label" data-series-label>Capital interpolé</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
+       <label class="capital-series-row" data-series-row="contrib" style="--series-color:#f5b955"><input type="checkbox" value="contrib" data-capital-series aria-label="Afficher les flux externes nets"><span><span class="metric-label" data-series-label>Flux externes nets</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
+       <label class="capital-series-row" data-series-row="pnl" style="--series-color:#35d39e"><input type="checkbox" value="pnl" data-capital-series aria-label="Afficher le résultat net réalisé"><span><span class="metric-label" data-series-label>Résultat net réalisé</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
+      </div>
      </section>
     </aside>
    </div>
@@ -87,26 +74,52 @@
 
  <div class="grid summary-details-grid">
  <article class="panel wide reconciliation-panel" id="accountReconciliation" hidden>
-   <div class="head"><div><h2>Flux et résultats observés</h2><p id="reconciliationPeriod">Mouvements identifiés dans l’historique importé</p></div><span class="quality-status info" id="reconciliationStatus">À calculer</span></div>
-   <div class="reconciliation-section-heading"><h3>Situation globale</h3><span class="badge">MAX</span></div>
-   <section class="realized-cards lifetime-cards">
-    <article><small>Valeur actuelle</small><strong id="accountLifetimeValue">—</strong><span>Positions + liquidités</span></article>
-    <article><small>Apports nets MAX</small><strong id="accountLifetimeFunding">—</strong><span>Dépôts − retraits et paiements carte</span></article>
-    <article class="lifetime-performance-card"><small><span class="metric-label">Performance MAX <button type="button" class="metric-info-trigger" aria-label="Explication : performance MAX" aria-expanded="false" data-info="Performance depuis la création du compte : valeur actuelle des positions et liquidités moins tous les apports nets depuis l’ouverture (dépôts moins retraits et paiements par carte). Le pourcentage rapporte cette différence aux apports nets. C’est un rendement simple, non annualisé et non pondéré selon la date des versements. Cet indicateur utilise toujours la période MAX et ne change pas avec la période sélectionnée.">🛈</button></span></small><strong id="accountLifetimePerformance">—</strong><span id="accountLifetimePerformancePct">Valeur actuelle − apports nets</span></article>
-   </section>
-   <div class="reconciliation-section-heading"><h3>Période sélectionnée</h3><small>Indicateurs ajustés au filtre</small></div>
-   <section class="realized-cards reconciliation-cards">
-    <article><small>Dépôts observés</small><strong id="accountDeposits">—</strong><span>Somme des versements importés</span></article>
-    <article><small>Retraits observés</small><strong id="accountWithdrawals">—</strong><span>Retraits et paiements carte</span></article>
-    <article><small>Apports nets</small><strong id="accountNetFunding">—</strong><span>Dépôts − retraits</span></article>
-    <article><small id="accountGainLabel">Résultat net réalisé</small><strong id="accountTotalGain">—</strong><span id="accountTotalGainPct">Plus-values − pertes + revenus − frais</span></article>
-   </section>
-   <div class="reconciliation-layout">
-    <div class="reconciliation-components">
-     <h3>Calcul du résultat net réalisé</h3>
+   <div class="head"><div><h2>Flux et résultats observés</h2><p>Situation actuelle, historique MAX et période sélectionnée</p></div><span class="quality-status info reconciliation-status" id="reconciliationStatus"><span id="reconciliationStatusLabel">À calculer</span><button type="button" class="metric-info-trigger" id="reconciliationStatusInfo" aria-label="Explication : données partielles" aria-expanded="false" data-info="" hidden>🛈</button></span></div>
+   <div class="account-summary-columns">
+   <div class="account-summary-table">
+    <section class="account-summary-section" id="livePortfolio" hidden>
+     <div class="reconciliation-section-heading">
+      <div><h3>Situation actuelle</h3><small id="liveSyncDate">Instantané connecté</small></div>
+     <span class="badge">API</span>
+     </div>
+     <div class="reconciliation-table">
+      <details class="reconciliation-group"><summary><span><span class="metric-label">Valeur totale du compte</span><small id="liveUnrealizedSummary">Gain ou perte des positions ouvertes</small></span><strong id="accountLifetimeValue">—</strong></summary><div class="reconciliation-group-rows">
+       <div class="reconciliation-row"><span>Valeur de marché des positions <small id="livePositionCount">—</small></span><strong id="liveCurrentValue">—</strong></div>
+       <div class="reconciliation-row"><span>Prix de revient des positions <small>Montant investi dans les positions encore ouvertes</small></span><strong id="liveTotalCost">—</strong></div>
+       <div class="reconciliation-row"><span><span class="metric-label"><span id="liveUnrealizedLabelText">Gain latent</span> <button type="button" class="metric-info-trigger" aria-label="Explication : résultat latent" aria-expanded="false" data-info="Différence entre la valeur de marché actuelle des positions ouvertes et leur prix de revient API. Les ventes déjà clôturées sont exclues.">🛈</button></span><small id="liveUnrealizedPct">—</small></span><strong id="liveUnrealized">—</strong></div>
+       <div class="reconciliation-row"><span>Trésorerie disponible <small id="liveCurrency">—</small></span><strong id="liveCash">—</strong></div>
+      </div></details>
+     </div>
+    </section>
+    <section class="account-summary-section">
+     <div class="reconciliation-section-heading"><div><h3>Depuis l’ouverture</h3><small id="historicalSince">—</small></div><span class="badge">MAX</span></div>
+     <div class="reconciliation-table">
+      <details class="reconciliation-group"><summary><span><span class="metric-label">Apports nets depuis l’ouverture</span><small>Dépôts − retraits et paiements carte · flux documentés</small></span><strong id="accountLifetimeFunding">—</strong></summary><div class="reconciliation-group-rows">
+       <div class="reconciliation-row" id="accountLifetimeOpeningRow" hidden><span>Valeur initiale renseignée</span><strong id="accountLifetimeOpening">—</strong></div>
+       <div class="reconciliation-row"><span>Dépôts cumulés</span><strong id="accountLifetimeDeposits">—</strong></div>
+       <div class="reconciliation-row"><span>Retraits cumulés</span><strong id="accountLifetimeWithdrawals">—</strong></div>
+       <div class="reconciliation-row"><span>Paiements par carte</span><strong id="accountLifetimeCardPayments">—</strong></div>
+      </div></details>
+      <div class="reconciliation-row lifetime-performance-row"><span><span class="metric-label">Gain total depuis l’ouverture <button type="button" class="metric-info-trigger" aria-label="Explication : gain total depuis l’ouverture" aria-expanded="false" data-info="Gain depuis la création du compte : valeur actuelle des positions et liquidités moins tous les apports nets depuis l’ouverture (dépôts moins retraits et paiements par carte). Le pourcentage rapporte cette différence aux apports nets. C’est un rendement simple, non annualisé et non pondéré selon la date des versements. Ce calcul utilise toujours la période MAX, ne change pas avec la période sélectionnée et n’utilise aucune interpolation.">🛈</button></span><small id="accountLifetimePerformancePct">Valeur actuelle − apports nets</small></span><strong id="accountLifetimePerformance">—</strong></div>
+     </div>
+    </section>
+   </div>
+   <div class="account-summary-table">
+    <section class="account-summary-section">
+     <div class="reconciliation-section-heading"><div><h3>Période sélectionnée <span class="badge reconciliation-period-badge" id="reconciliationPeriod">—</span></h3><small>Filtre appliqué uniquement aux indicateurs ci-dessous</small></div></div>
+     <div class="reconciliation-table">
+      <details class="reconciliation-group"><summary><span><span class="metric-label">Apports nets sur la période</span><small>Dépôts − retraits et paiements carte</small></span><strong id="accountNetFunding">—</strong></summary><div class="reconciliation-group-rows">
+       <div class="reconciliation-row"><span>Dépôts observés</span><strong id="accountDeposits">—</strong></div>
+       <div class="reconciliation-row"><span>Retraits observés</span><strong id="accountWithdrawals">—</strong></div>
+       <div class="reconciliation-row"><span>Paiements par carte</span><strong id="accountCardPayments">—</strong></div>
+      </div></details>
+     </div>
+    </section>
+    <section class="account-summary-section reconciliation-components">
+     <div class="reconciliation-section-heading"><h3>Calcul du résultat net réalisé</h3></div>
      <div class="reconciliation-table" id="reconciliationBridge"></div>
-    </div>
-    <aside id="reconciliationNotice">Chaque composante documentée est affichée séparément afin de rendre le calcul vérifiable.</aside>
+    </section>
+   </div>
    </div>
   </article>
   <article class="panel" id="allocationPanel">

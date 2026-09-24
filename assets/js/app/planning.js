@@ -90,19 +90,6 @@ function projectionChart(series) {
     })), { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
 }
 
-const strategicTargets = {
-    'IE00BYVQ9F29': 15,
-    'NL0011683594': 20,
-    'IE00BM67HM91': 5,
-    'IE00BDFBTQ78': 5,
-    'IE00BGYWFS63': 20,
-    'LU0290357176': 5,
-    'IE000JXFRNI0': 9,
-    'LU1645380442': 6,
-    'IE00B4ND3602': 10,
-    'IE00BZ1NCS44': 5
-};
-
 function rebalancePositions() {
     const currency = S.live?.account?.currency || S.baseCurrency || 'EUR';
     if (S.activeSource === 'api' && S.live?.connected && Array.isArray(S.live.positions)) {
@@ -213,7 +200,7 @@ function rebalanceView() {
     source.textContent = portfolio.source === 'api' ? `Source : valeurs de marché API · ${portfolio.lines.length} position(s) ouverte(s) · liquidités disponibles ${apiCurrency(portfolio.cash, currency)}` : `Source : coûts restants CSV · ${portfolio.lines.length} position(s) ouverte(s) · pondérations de marché indisponibles`;
     status.textContent = !portfolio.lines.length ? 'Aucune position ouverte' : plan.valid ? portfolio.source === 'api' ? 'Calcul de marché disponible' : 'Approximation au coût' : `Cibles à corriger : ${plan.targetTotal.toLocaleString(uiLocale(),{maximumFractionDigits:2})} %`;
     status.className = `quality-status ${!portfolio.lines.length ? 'info' : plan.valid && portfolio.source === 'api' ? 'ok' : 'warn'}`;
-    notice.textContent = portfolio.excluded ? `${portfolio.excluded} position(s) API sans valeur exploitable sont exclues et signalées ; aucun montant nul n’a été substitué.` : portfolio.source === 'api' ? 'Les recommandations utilisent les valeurs actuelles de Trading 212. Elles restent indicatives et aucun ordre n’est envoyé.' : 'Sans API, les coûts restants servent uniquement d’approximation. Connectez Trading 212 pour obtenir les poids de marché actuels.';
+    notice.textContent = portfolio.excluded ? `${portfolio.excluded} position(s) API sans valeur exploitable sont exclues et signalées ; aucun montant nul n’a été substitué.` : portfolio.source === 'api' ? 'La simulation utilise les valeurs actuelles de Trading 212 et uniquement les cibles saisies par l’utilisateur. Aucun ordre n’est envoyé.' : 'Sans API, les coûts restants servent uniquement d’approximation. Connectez Trading 212 pour obtenir les poids de marché actuels.';
     document.querySelector('#rebalanceCurrentValue').textContent = portfolio.lines.length ? apiCurrency(plan.currentTotal, currency) : '—';
     document.querySelector('#rebalanceBudget').textContent = portfolio.lines.length ? apiCurrency(budget, currency) : '—';
     document.querySelector('#rebalanceBuys').textContent = plan.valid ? apiCurrency(plan.buys, currency) : '—';
@@ -221,9 +208,9 @@ function rebalanceView() {
     document.querySelector('#rebalanceDriftBefore').textContent = plan.driftBefore === null ? '—' : P.format(plan.driftBefore);
     document.querySelector('#rebalanceDriftAfter').textContent = plan.driftAfter === null ? '—' : P.format(plan.driftAfter);
     document.querySelector('#rebalanceTargetTotal').textContent = `Cibles : ${plan.targetTotal.toLocaleString(uiLocale(),{maximumFractionDigits:2})} %`;
-    document.querySelector('#rebalancePlanDetail').textContent = !plan.valid ? 'La somme des pondérations doit être égale à 100 %.' : `${mode === 'buy' ? 'Achats uniquement' : 'Achats et ventes'} · trésorerie non utilisée projetée : ${apiCurrency(plan.residualCash, currency)}`;
+    document.querySelector('#rebalancePlanDetail').textContent = !plan.valid ? 'La somme des pondérations doit être égale à 100 %.' : `${mode === 'buy' ? 'Ajustements positifs seulement' : 'Ajustements positifs et négatifs'} · trésorerie non utilisée simulée : ${apiCurrency(plan.residualCash, currency)}`;
     body.innerHTML = plan.rows.map(line => {
-        const action = !plan.valid || Math.abs(line.trade) < .005 ? 'hold' : line.trade > 0 ? 'buy' : 'sell', label = action === 'buy' ? 'Acheter' : action === 'sell' ? 'Vendre' : 'Conserver',
+        const action = !plan.valid || Math.abs(line.trade) < .005 ? 'hold' : line.trade > 0 ? 'buy' : 'sell', label = action === 'buy' ? 'Positif' : action === 'sell' ? 'Négatif' : 'Nul',
             impliedUnitValue = portfolio.source === 'api' && line.quantity && line.quantity > 0 && line.value > 0 ? line.value / line.quantity : null,
             units = plan.valid && impliedUnitValue ? line.trade / impliedUnitValue : null;
         return `<tr><td><b>${e(line.ticker)}</b><br><small>${e(line.name || line.isin)}</small></td><td>${apiCurrency(line.value,currency)}</td><td>${line.currentWeight === null ? '—' : P.format(line.currentWeight)}</td><td><span class="input-suffix"><input class="rebalance-target" data-rebalance-key="${e(line.key)}" type="number" min="0" max="100" step="0.1" value="${Number(line.target).toFixed(2)}"><i>%</i></span></td><td class="${line.drift === null ? '' : line.drift >= 0 ? 'positive' : 'negative'}">${line.drift === null ? '—' : P.format(line.drift)}</td><td><span class="rebalance-action ${action}">${label}</span></td><td class="${line.trade > 0 ? 'positive' : line.trade < 0 ? 'negative' : ''}">${plan.valid ? apiCurrency(Math.abs(line.trade),currency) : '—'}</td><td>${units === null ? '—' : `${units > 0 ? '+' : '−'}${Math.abs(units).toLocaleString(uiLocale(),{maximumFractionDigits:6})}`}</td><td>${line.projectedWeight === null ? '—' : P.format(line.projectedWeight)}</td></tr>`

@@ -123,9 +123,19 @@ function dividendsView() {
     let wanted = new Set(visible().map(x => x.month)),
         rate = Math.max(0, Math.min(100, n(document.querySelector('#taxRate').value))) / 100,
         mode = S.taxMode || 'net',
-        events = [];
+        events = [],
+        interestEvents = [];
     S.data.forEach(r => {
-        if (!/Dividend/i.test(r.Action) || !wanted.has((r['Time (UTC)'] || '').slice(0, 7))) return;
+        const action = String(r.Action || ''), date = String(r['Time (UTC)'] || ''), month = date.slice(0, 7);
+        if (!wanted.has(month)) return;
+        if (/Interest/i.test(action)) {
+            const amount = baseAmount(r, 'Total');
+            if (amount === null) return;
+            const type = /^Interest on cash$/i.test(action) ? 'Liquidités' : /^Lending interest$/i.test(action) ? 'Prêt de titres' : 'Autres intérêts';
+            interestEvents.push({ date, month, type, amount, instrument: r.Ticker || r.ISIN || r.Name || '—' });
+            return
+        }
+        if (!/Dividend/i.test(action)) return;
         let net = baseAmount(r, 'Total'),
             tax = toEur(r, 'Withholding tax');
         if (net === null || tax === null) return;
@@ -188,7 +198,19 @@ function dividendsView() {
     if (ps.some(x => x.ticker === selected)) select.value = selected;
     let filter = select.value;
     document.querySelector('#dividendRows').innerHTML = [...events].filter(x => filter === 'all' || x.ticker === filter).sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString(uiLocale())}</td><td><b>${e(x.ticker)}</b></td><td>${e(x.name)}</td><td>${money.format(x.gross)}</td><td>${money.format(x.tax)}</td><td>${money.format(x.net)}</td><td>${money.format(x.flat)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun dividende</td></tr>';
-    seriesBars('#dividendChart', Object.values(months), 'value', '#35d39e')
+    const interestMonths = Object.fromEntries(visible().map(x => [x.month, { month: x.month, value: 0 }]));
+    interestEvents.forEach(event => interestMonths[event.month].value += event.amount);
+    const cashInterest = interestEvents.filter(event => event.type === 'Liquidités').reduce((sum, event) => sum + event.amount, 0),
+        lendingInterest = interestEvents.filter(event => event.type === 'Prêt de titres').reduce((sum, event) => sum + event.amount, 0),
+        otherInterest = interestEvents.filter(event => event.type === 'Autres intérêts').reduce((sum, event) => sum + event.amount, 0),
+        interestTotal = cashInterest + lendingInterest + otherInterest;
+    document.querySelector('#interestTotal').textContent = money.format(interestTotal);
+    document.querySelector('#cashInterestTotal').textContent = money.format(cashInterest);
+    document.querySelector('#lendingInterestTotal').textContent = money.format(lendingInterest);
+    document.querySelector('#interestCount').textContent = `${interestEvents.length} versement(s) · liquidités + prêt de titres${otherInterest ? ' + autres' : ''}`;
+    document.querySelector('#interestRows').innerHTML = [...interestEvents].sort((left, right) => right.date.localeCompare(left.date)).map(event => `<tr><td>${new Date(event.date).toLocaleDateString(uiLocale())}</td><td>${e(event.type)}</td><td>${e(event.instrument)}</td><td>${money.format(event.amount)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucun intérêt sur la période</td></tr>';
+    seriesBars('#dividendChart', Object.values(months), 'value', '#35d39e');
+    seriesBars('#interestChart', Object.values(interestMonths), 'value', '#6ea2ff')
 }
 
 function taxData() {

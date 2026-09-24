@@ -29,6 +29,7 @@
     [/^⚠ (\d+) point\(s\) à vérifier$/u, '⚠ $1 item(s) to check', /^⚠ (\d+) item\(s\) to check$/u, '⚠ $1 point(s) à vérifier'],
     [/^Déclaration (\d{4}) [·—] revenus (\d{4})$/u, 'Tax return $1 · income $2', /^Tax return (\d{4}) [·—] income (\d{4})$/u, 'Déclaration $1 · revenus $2'],
     [/^Actualisé le (.+)$/u, 'Updated on $1', /^Updated on (.+)$/u, 'Actualisé le $1'],
+    [/^Depuis le (.+)$/u, 'Since $1', /^Since (.+)$/u, 'Depuis le $1'],
     [/^Du (.+) à aujourd’hui$/u, 'From $1 to today', /^From (.+) to today$/u, 'Du $1 à aujourd’hui']
   ];
 
@@ -69,7 +70,7 @@
 
   function translateElement(element) {
     if (!(element instanceof Element) || element.matches('script, style')) return;
-    ['title', 'placeholder', 'aria-label'].forEach(attribute => {
+    ['title', 'placeholder', 'aria-label', 'data-info'].forEach(attribute => {
       if (element.hasAttribute(attribute)) {
         const current = element.getAttribute(attribute);
         const translated = translate(current);

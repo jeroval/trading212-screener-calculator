@@ -37,10 +37,17 @@ function renderLivePortfolio() {
     document.querySelector('#livePositionCount').textContent = `${positions.length} position(s) ouverte(s)`;
     document.querySelector('#liveTotalCost').textContent = apiCurrency(totalCost, currency);
     val('#liveUnrealized', unrealized);
-    document.querySelector('#liveUnrealized').textContent = apiCurrency(unrealized, currency);
+    const signedUnrealized = `${unrealized > 0 ? '+' : ''}${apiCurrency(unrealized, currency)}`;
+    document.querySelector('#liveUnrealized').textContent = signedUnrealized;
     const latentPct = totalCost ? unrealized / totalCost : 0;
-    document.querySelector('#liveUnrealizedPct').textContent = P.format(latentPct);
+    const signedLatentPct = `${latentPct > 0 ? '+' : ''}${P.format(latentPct)}`,
+        latentLabel = unrealized < 0 ? 'Perte latente' : 'Gain latent',
+        latentClass = unrealized < 0 ? 'negative' : 'positive';
+    document.querySelector('#liveUnrealizedLabelText').textContent = latentLabel;
+    document.querySelector('#liveUnrealizedPct').textContent = signedLatentPct;
     document.querySelector('#liveUnrealizedPct').className = latentPct >= 0 ? 'positive' : 'negative';
+    document.querySelector('#liveUnrealizedSummary').textContent = `${latentLabel} ${signedUnrealized} · ${signedLatentPct}`;
+    document.querySelector('#liveUnrealizedSummary').className = latentClass;
     document.querySelector('#liveCash').textContent = apiCurrency(cash.availableToTrade, currency);
     document.querySelector('#liveCurrency').textContent = `Devise principale : ${currency}`;
     maskPrivateValues()
@@ -236,6 +243,9 @@ function applyApiSnapshot(snapshot) {
 
 function mergeApiHistory(rows) {
     rows = validateTrading212Rows(rows);
+    if (rows.length > IMPORT_LIMITS.rows || S.datasets.api.length + rows.length > IMPORT_LIMITS.rows) {
+        throw new Error(`Historique API trop volumineux (${IMPORT_LIMITS.rows.toLocaleString(uiLocale())} opérations maximum)`)
+    }
     const merged = [...S.datasets.api],
         known = new Set(occurrenceAwareKeys(merged)),
         keys = occurrenceAwareKeys(rows);
@@ -337,6 +347,8 @@ async function checkConnector() {
     }
     try {
         const status = await connectorRequest('status');
+        S.connectorToken = String(status.requestToken || '');
+        if (!S.connectorToken) throw new Error('Jeton de session locale absent. Relancez le connecteur.');
         S.connectorAvailable = Boolean(status.available);
         S.connectorVersion = Number(status.version || 1);
         S.apiSession = Boolean(status.connected);
@@ -354,6 +366,7 @@ async function checkConnector() {
         else setApiMessage('Connecteur local prêt. Saisissez une nouvelle clé API en lecture seule.')
     } catch (_) {
         S.connectorAvailable = false;
+        S.connectorToken = '';
         renderApiConnection();
         setApiMessage('Ce serveur ne fournit pas le connecteur sécurisé. Utilisez le lanceur correspondant à votre système.', true)
     }

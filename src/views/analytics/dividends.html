@@ -89,6 +89,21 @@
     Instruments distincts
    </span>
   </article>
+  <article>
+   <small>Intérêts perçus</small>
+   <strong id="interestTotal">—</strong>
+   <span id="interestCount">Liquidités + prêt de titres</span>
+  </article>
+  <article>
+   <small>Intérêts sur liquidités</small>
+   <strong id="cashInterestTotal">—</strong>
+   <span>Opérations « Interest on cash »</span>
+  </article>
+  <article>
+   <small>Intérêts de prêt de titres</small>
+   <strong id="lendingInterestTotal">—</strong>
+   <span>Opérations « Lending interest »</span>
+  </article>
  </section>
  <div class="grid">
   <article class="panel wide">
@@ -113,6 +128,22 @@
     Contribution aux dividendes perçus
    </p>
    <div id="dividendPayers">
+   </div>
+  </article>
+ </div>
+ <div class="grid">
+  <article class="panel wide">
+   <div class="head"><div><h2>Intérêts perçus mois par mois</h2><p>Liquidités rémunérées et prêt de titres</p></div></div>
+   <svg id="interestChart"></svg>
+  </article>
+  <article class="panel">
+   <h2>Historique des intérêts</h2>
+   <p>Montants nets encaissés sur la période</p>
+   <div class="scroll">
+    <table class="data">
+     <thead><tr><th>Date</th><th>Type</th><th>Instrument</th><th>Montant</th></tr></thead>
+     <tbody id="interestRows"></tbody>
+    </table>
    </div>
   </article>
  </div>

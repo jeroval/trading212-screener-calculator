@@ -86,4 +86,37 @@
    </div>
   </article>
  </div>
+
+ <section class="panel performance-secondary realized-analysis-section">
+  <div class="performance-secondary-heading"><strong>Plus-values et moins-values</strong><small>Ventes clôturées et résultats documentés dans l’historique</small></div>
+  <div class="performance-secondary-content">
+   <div class="grid">
+    <article class="performance-inner-panel wide">
+     <div class="head"><div><h2>Résultats réalisés mois par mois</h2><p>Ventes, revenus et frais documentés sur la période</p></div>
+      <select id="perfMetric"><option value="pct">Performance réalisée (%)</option><option value="eur">Résultat (€)</option><option value="income">Revenus (€)</option><option value="realized">Plus / moins-values (€)</option></select>
+     </div>
+     <svg id="performanceActivityChart"></svg>
+    </article>
+    <article class="performance-inner-panel">
+     <h2>Statistiques documentées</h2>
+     <div class="stats">
+      <div><small>Meilleur mois</small><strong id="best">—</strong></div><div><small>Pire mois</small><strong id="worst">—</strong></div>
+      <div><small>Mois positifs</small><strong id="wins">—</strong></div><div><small>Profit factor</small><strong id="factor">—</strong><span id="factorDetail" class="stat-detail">Gains ÷ pertes</span></div>
+     </div>
+    </article>
+   </div>
+   <section class="realized-cards performance-trading-cards">
+    <article><small>Gain réalisé pondéré</small><strong id="realizedPct">—</strong><span>Résultat ÷ coût des titres vendus</span></article>
+    <article><small>Ventes gagnantes</small><strong id="tradeWinRate">—</strong><span id="tradeCount">—</span></article>
+    <article><small>Gain moyen</small><strong id="avgWin">—</strong><span>Par vente gagnante</span></article>
+    <article><small>Perte moyenne</small><strong id="avgLoss">—</strong><span>Par vente perdante</span></article>
+    <article><small>Ratio gain / perte</small><strong id="payoff">—</strong><span>Gain moyen ÷ perte moyenne</span></article>
+    <article><small>Espérance par vente</small><strong id="expectancy">—</strong><span>Résultat moyen observé</span></article>
+   </section>
+   <div class="grid">
+    <article class="performance-inner-panel wide"><h2>Attribution des résultats réalisés</h2><p>Contribution de chaque instrument aux plus-values et moins-values</p><div id="realizedAttribution"></div></article>
+    <article class="performance-inner-panel"><h2>Extrêmes</h2><p>Meilleure et moins bonne vente individuelle</p><div class="stats"><div><small>Meilleure vente</small><strong id="bestTrade">—</strong></div><div><small>Pire vente</small><strong id="worstTrade">—</strong></div></div></article>
+   </div>
+  </div>
+ </section>
 </section>

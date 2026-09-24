@@ -22,6 +22,12 @@ function validateTrading212Rows(rows) {
 async function importCsvFiles(fileList) {
     const files = [...fileList].filter(file => file.name.toLowerCase().endsWith('.csv'));
     if (!files.length) return;
+    if (files.length > IMPORT_LIMITS.files) {
+        const message = `Import refusé : ${IMPORT_LIMITS.files} fichiers maximum par sélection.`;
+        dashboardLog('warning', 'calculation_csv_import_limited', message, 'csv-import');
+        alert(message);
+        return
+    }
     if (S.demoLoaded) {
         S.datasets.csv = [];
         S.imports = S.imports.filter(item => item.source !== 'demo');
@@ -32,7 +38,10 @@ async function importCsvFiles(fileList) {
     const known = new Set(occurrenceAwareKeys(merged));
     for (const file of files) {
         try {
-            const rows = validateTrading212Rows(csv(await readCsvFile(file)));
+            const rows = validateTrading212Rows(await parseCsvFile(file));
+            if (merged.length + rows.length > IMPORT_LIMITS.rows) {
+                throw new Error(`Historique trop volumineux (${IMPORT_LIMITS.rows.toLocaleString(uiLocale())} opérations maximum)`)
+            }
             let added = 0,
                 duplicates = 0;
             const keys = occurrenceAwareKeys(rows);
@@ -362,6 +371,17 @@ function analyse(rows) {
     });
     let keys = Object.keys(months).sort();
     if (!keys.length) return null;
+    const rowsByMonth = new Map();
+    rows.forEach(row => {
+        const month = String(row['Time (UTC)'] || '').slice(0, 7);
+        if (!month) return;
+        if (!rowsByMonth.has(month)) rowsByMonth.set(month, []);
+        rowsByMonth.get(month).push(row)
+    });
+    const documentedByMonth = new Map([...rowsByMonth].map(([month, monthRows]) => [
+        month,
+        documentedNetResultBreakdown(monthRows, S.baseCurrency).result
+    ]));
     let list = monthRange(keys[0], keys.at(-1)),
         lastBook = 0,
         cum = 0,
@@ -380,6 +400,7 @@ function analyse(rows) {
             startBook: lastBook,
             endBook: lastBook
         };
+        o.pnl = documentedByMonth.get(m) || 0;
         lastBook = o.endBook;
         contrib += o.flow;
         cum += o.pnl;
@@ -416,7 +437,7 @@ function analyse(rows) {
         monetaryComplete = list.every(x => !x.unknownAmounts),
         mean = returns.length ? returns.reduce((a, b) => a + b, 0) / returns.length : 0,
         vol = monetaryComplete && returns.length > 1 ? Math.sqrt(returns.reduce((a, b) => a + (b - mean) ** 2, 0) / (returns.length - 1)) * Math.sqrt(12) : null,
-        pnl = lines.reduce((s, x) => s + x.pnl, 0) + otherPnl,
+        pnl = list.at(-1)?.pnlDocumentedCum || 0,
         base = Math.max(contrib, lines.reduce((s, x) => s + x.cost, 0));
     return {
         months: list,

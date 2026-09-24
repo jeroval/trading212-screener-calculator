@@ -172,14 +172,16 @@ body.source-without-history .tab[data-view="positions"] {
 }
 
 body.privacy-mode .privacy-value {
-    color: transparent !important;
-    text-shadow: 0 0 7px #a9bbd9;
+    color: var(--muted) !important;
+    text-shadow: none;
     user-select: none
 }
 
-body.privacy-mode :is(#projectionInitial, #projectionMonthly, #projectionTarget, #heatMinCapital, #rebalanceContribution, #rebalanceMinimum) {
+body.privacy-mode :is(#openingValue, #projectionInitial, #projectionMonthly, #projectionTarget, #heatMinCapital, #rebalanceContribution, #rebalanceMinimum) {
     color: transparent;
-    text-shadow: 0 0 7px #a9bbd9;
+    text-shadow: none;
+    caret-color: transparent;
+    -webkit-text-security: disc;
     user-select: none
 }
 
@@ -346,8 +348,157 @@ nav {
 }
 
 .panel {
+    position: relative;
     padding: 18px;
     min-width: 0
+}
+
+.panel[data-expandable-panel="true"] > .head:first-child,
+.panel[data-expandable-panel="true"] > h2:first-child,
+.panel[data-expandable-panel="true"] > summary:first-child {
+    padding-right: 38px
+}
+
+.panel-expand-toggle {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    z-index: 4;
+    display: grid;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    place-items: center;
+    border: 1px solid #6e83aa66;
+    border-radius: 8px;
+    background: #111b2dcc;
+    color: #9db1d4;
+    cursor: pointer;
+    opacity: .72;
+    transition: color .16s ease, background .16s ease, border-color .16s ease, opacity .16s ease
+}
+
+.panel-expand-toggle:hover,
+.panel-expand-toggle:focus-visible,
+.panel-expand-toggle[aria-expanded="true"] {
+    border-color: #6ea2ffaa;
+    background: #1a2b47;
+    color: var(--text);
+    opacity: 1;
+    outline: none
+}
+
+.panel-expand-toggle:focus-visible {
+    box-shadow: 0 0 0 2px #6ea2ff88
+}
+
+.panel-expand-icon {
+    width: 18px;
+    height: 18px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none
+}
+
+.panel-expand-icon-close,
+.panel-expand-toggle[aria-expanded="true"] .panel-expand-icon-open {
+    display: none
+}
+
+.panel-expand-toggle[aria-expanded="true"] .panel-expand-icon-close {
+    display: block
+}
+
+.panel-focus-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    background: #020713cc;
+    backdrop-filter: blur(3px)
+}
+
+.panel-focus-backdrop[hidden] {
+    display: none
+}
+
+.panel-focus-controls {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: 1120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 8px 11px;
+    border: 1px solid #6e83aa88;
+    border-radius: 16px;
+    background: #101a2bed;
+    box-shadow: 0 18px 48px #000a, 0 0 0 1px #6ea2ff18;
+    backdrop-filter: blur(16px);
+    transform: translateX(-50%)
+}
+
+.panel-focus-controls[hidden] {
+    display: none
+}
+
+.panel-focus-controls #periods,
+.panel-focus-controls .chart-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: auto
+}
+
+.panel-focus-controls .drag-hint {
+    display: none
+}
+
+.panel-focus-controls .range-label {
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.panel-focus-controls :is(button, select) {
+    padding: 6px 8px
+}
+
+.panel-focus-controls .privacy-toggle {
+    flex: 0 0 40px;
+    margin-left: 2px;
+    border-color: #6e83aa88
+}
+
+body.panel-focus-open {
+    overflow: hidden
+}
+
+.panel.panel-expanded {
+    position: fixed;
+    top: calc(50% + var(--panel-controls-offset, 0px));
+    left: 50%;
+    z-index: 1100;
+    width: min(94vw, 1600px);
+    height: min(calc(90vh - var(--panel-controls-space, 0px)), 1000px);
+    height: min(calc(90dvh - var(--panel-controls-space, 0px)), 1000px);
+    max-width: none;
+    max-height: none;
+    margin: 0 !important;
+    overflow: auto;
+    overscroll-behavior: contain;
+    transform: translate(-50%, -50%);
+    border-color: #6ea2ff88;
+    box-shadow: 0 28px 90px #000c
 }
 
 .head {
@@ -411,7 +562,7 @@ svg {
 
 .chart-tooltip {
     position: fixed;
-    z-index: 1000;
+    z-index: 1250;
     display: none;
     width: max-content;
     min-width: 190px;
@@ -422,6 +573,8 @@ svg {
     background: #0b1322f2;
     box-shadow: 0 14px 35px #0009;
     color: var(--text);
+    max-height: calc(100vh - 20px);
+    overflow: hidden auto;
     pointer-events: none;
     backdrop-filter: blur(10px)
 }
@@ -445,7 +598,14 @@ svg {
     gap: 7px;
     margin-top: 5px;
     color: var(--muted);
-    font-size: 11px
+    font-size: 11px;
+    line-height: 1.35
+}
+
+.chart-tooltip span em {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-style: normal
 }
 
 .chart-tooltip span i {
@@ -455,9 +615,24 @@ svg {
 }
 
 .chart-tooltip span strong {
+    min-width: 0;
     margin-left: 8px;
     color: var(--text);
-    font-variant-numeric: tabular-nums
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap
+}
+
+.chart-tooltip span.long-value {
+    grid-template-columns: 7px minmax(0, 1fr)
+}
+
+.chart-tooltip span.long-value strong {
+    grid-column: 2;
+    margin: 1px 0 2px;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal
 }
 
 .large {
@@ -559,7 +734,7 @@ svg {
 
 .allocation-tooltip {
     position: fixed;
-    z-index: 1000;
+    z-index: 1250;
     display: grid;
     width: min(280px, calc(100vw - 24px));
     gap: 7px;
@@ -634,6 +809,7 @@ svg {
 }
 
 .metric-info-trigger {
+    position: relative;
     width: 18px;
     height: 18px;
     flex: 0 0 18px;
@@ -647,6 +823,13 @@ svg {
     line-height: 18px;
     text-align: center;
     cursor: help
+}
+
+.metric-info-trigger::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%
 }
 
 .metric-info-trigger:hover,
@@ -663,7 +846,7 @@ svg {
 
 .metric-info-popover {
     position: fixed;
-    z-index: 1000;
+    z-index: 1300;
     box-sizing: border-box;
     padding: 11px 12px;
     border: 1px solid #6ea2ff66;
@@ -882,7 +1065,30 @@ aside {
 }
 
 footer {
-    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 18px;
     color: var(--muted);
-    margin-top: 18px
+    font-size: 11px
+}
+
+.footer-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 14px
+}
+
+.footer-links a {
+    color: #8fa6ce;
+    text-decoration: none
+}
+
+.footer-links a:hover,
+.footer-links a:focus-visible {
+    color: #dbe7ff;
+    text-decoration: underline
 }

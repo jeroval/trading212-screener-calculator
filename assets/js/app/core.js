@@ -10,6 +10,14 @@ const uiLocale = () => window.PortfolioI18n?.locale || 'fr',
         format: value => new Intl.DateTimeFormat(uiLocale(), { month: 'short', year: '2-digit' }).format(value)
     },
     C = ['#6ea2ff', '#35d39e', '#a88bff', '#f5b955', '#ff7892', '#55c9e8', '#a5d568', '#ee8e55'];
+const IMPORT_LIMITS = Object.freeze({
+    files: 25,
+    fileBytes: 25 * 1024 * 1024,
+    textCharacters: 25 * 1024 * 1024,
+    rows: 250000,
+    columns: 128,
+    cellCharacters: 100000
+});
 const S = {
         data: [],
         datasets: { csv: [], api: [] },
@@ -20,6 +28,7 @@ const S = {
         dir: -1,
         filter: 'all',
         search: '',
+        expandedPositions: new Set(),
         interval: 'month',
         customRange: null,
         rangeHistory: [],
@@ -29,6 +38,7 @@ const S = {
         rebalanceTargets: {},
         connectorAvailable: false,
         connectorVersion: 0,
+        connectorToken: '',
         apiSession: false,
         baseCurrency: 'EUR',
         historyTimer: null,
@@ -129,6 +139,122 @@ function initializeMetricInfo() {
     window.addEventListener('scroll', close, true)
 }
 
+function initializePanelExpansion() {
+    if (document.body.dataset.panelExpansionReady === '1') return;
+    document.body.dataset.panelExpansionReady = '1';
+    const backdrop = document.createElement('div');
+    backdrop.className = 'panel-focus-backdrop';
+    backdrop.hidden = true;
+    document.body.appendChild(backdrop);
+    const floatingControls = document.createElement('nav');
+    floatingControls.className = 'panel-focus-controls';
+    floatingControls.setAttribute('aria-label', 'Contrôles de période du panneau agrandi');
+    floatingControls.hidden = true;
+    document.body.appendChild(floatingControls);
+    let activePanel = null, previousFocus = null, controlMoves = [];
+    const localized = text => window.PortfolioI18n?.translate(text) || text;
+    const updateButton = (button, expanded) => {
+        const label = localized(expanded ? 'Rétrécir le panneau' : 'Agrandir le panneau');
+        button.setAttribute('aria-expanded', String(expanded));
+        button.setAttribute('aria-label', label);
+        button.title = label
+    };
+    const notifyResize = panel => requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+        document.dispatchEvent(new CustomEvent('portfolio:panelresize', { detail: { panel } }))
+    });
+    const restoreControls = () => {
+        controlMoves.forEach(({ element, placeholder }) => {
+            if (placeholder.parentNode) placeholder.parentNode.insertBefore(element, placeholder);
+            placeholder.remove()
+        });
+        controlMoves = [];
+        floatingControls.hidden = true
+    };
+    const showControls = panel => {
+        const toolbar = document.querySelector('.toolbar'), controls = [];
+        panel.style.removeProperty('--panel-controls-space');
+        panel.style.removeProperty('--panel-controls-offset');
+        if (toolbar && !toolbar.hidden) controls.push(document.querySelector('#periods'), document.querySelector('.chart-controls'));
+        controls.push(document.querySelector('#privacyToggle'));
+        controls.filter(Boolean).forEach(element => {
+            const placeholder = document.createComment('panel-control-position');
+            element.parentNode.insertBefore(placeholder, element);
+            controlMoves.push({ element, placeholder });
+            floatingControls.appendChild(element)
+        });
+        if (!controlMoves.length) return;
+        floatingControls.hidden = false;
+        requestAnimationFrame(() => {
+            if (activePanel === panel) {
+                const controlsSpace = Math.ceil(floatingControls.getBoundingClientRect().height + 22);
+                panel.style.setProperty('--panel-controls-space', `${controlsSpace}px`);
+                panel.style.setProperty('--panel-controls-offset', `${Math.ceil(controlsSpace / 2)}px`)
+            }
+        })
+    };
+    const close = () => {
+        if (!activePanel) return;
+        const panel = activePanel, button = panel.querySelector(':scope > .panel-expand-toggle');
+        panel.classList.remove('panel-expanded');
+        panel.style.removeProperty('--panel-controls-space');
+        panel.style.removeProperty('--panel-controls-offset');
+        updateButton(button, false);
+        restoreControls();
+        activePanel = null;
+        backdrop.hidden = true;
+        document.body.classList.remove('panel-focus-open');
+        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+        previousFocus = null;
+        notifyResize(panel)
+    };
+    const open = panel => {
+        if (activePanel === panel) {
+            close();
+            return
+        }
+        if (activePanel) close();
+        activePanel = panel;
+        previousFocus = document.activeElement;
+        panel.classList.add('panel-expanded');
+        backdrop.hidden = false;
+        document.body.classList.add('panel-focus-open');
+        updateButton(panel.querySelector(':scope > .panel-expand-toggle'), true);
+        showControls(panel);
+        notifyResize(panel)
+    };
+    const enhance = root => {
+        const panels = [root?.matches?.('.panel') ? root : null, ...(root?.querySelectorAll?.('.panel') || [])].filter(Boolean);
+        panels.forEach(panel => {
+            if (panel.dataset.expandablePanel === 'true') return;
+            panel.dataset.expandablePanel = 'true';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'panel-expand-toggle';
+            button.innerHTML = '<svg class="panel-expand-icon panel-expand-icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg><svg class="panel-expand-icon panel-expand-icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3M21 9h-6V3M21 15h-6v6M3 15h6v6"/></svg>';
+            updateButton(button, false);
+            button.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                open(panel)
+            });
+            panel.appendChild(button)
+        })
+    };
+    enhance(document.querySelector('#viewHost'));
+    const observer = new MutationObserver(mutations => mutations.forEach(mutation => mutation.addedNodes.forEach(node => {
+        if (node.nodeType === Node.ELEMENT_NODE) enhance(node)
+    })));
+    observer.observe(document.querySelector('#viewHost'), { childList: true, subtree: true });
+    backdrop.addEventListener('click', close);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && activePanel) close()
+    });
+    document.addEventListener('portfolio:languagechange', () => {
+        document.querySelectorAll('.panel-expand-toggle').forEach(button => updateButton(button, button.getAttribute('aria-expanded') === 'true'))
+    })
+}
+
 const currencyColumns = {
     'Total': 'Currency (Total)',
     'Result': 'Currency (Result)',
@@ -166,18 +292,37 @@ function baseAmount(row, field, baseCurrency = S.baseCurrency) {
     return rate > 0 && Math.abs(rate - 1) > 1e-8 ? value / rate : null
 }
 
-const currencyPattern = /[+\-−]?\s*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})*|\d+)(?:[,.]\d+)?\s*(?:[kM]\s*)?(?:€|£|¥|\$US|\$|EUR|USD|GBP|CHF)/gi;
+const currencyNumberPattern = String.raw`(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)(?:[,.]\d+)?`,
+    currencyTokenPattern = String.raw`(?:\u20ac|\u00a3|\u00a5|\$US|\$|EUR|USD|GBP|CHF)`,
+    signedCurrencyNumberPattern = String.raw`[+\-\u2212]?\s*${currencyNumberPattern}(?:\s*[kM])?`,
+    currencyPattern = new RegExp(
+        String.raw`(?:${currencyTokenPattern}\s*${signedCurrencyNumberPattern}|${signedCurrencyNumberPattern}\s*${currencyTokenPattern})`,
+        'gi'
+    );
 
 function maskPrivateValues() {
-    const roots = [document.querySelector('#viewHost'), document.querySelector('#chartTooltip')].filter(Boolean);
+    const roots = [document.body].filter(Boolean);
+    const privateAttributes = [
+        ['title', 'privacyTitle'],
+        ['aria-label', 'privacyAriaLabel'],
+        ['data-info', 'privacyInfo']
+    ];
+    const translated = value => window.PortfolioI18n?.translate(value) || value;
     if (!S.privacy) {
         document.querySelectorAll('.privacy-value').forEach(node => {
-            if (node.namespaceURI === 'http://www.w3.org/2000/svg') node.classList.remove('privacy-value');
-            else node.replaceWith(document.createTextNode(node.textContent))
+            const original = translated(node.dataset.privacyText || node.textContent);
+            if (node.namespaceURI === 'http://www.w3.org/2000/svg') {
+                node.textContent = original;
+                node.classList.remove('privacy-value');
+                delete node.dataset.privacyText
+            }
+            else node.replaceWith(document.createTextNode(original))
         });
-        document.querySelectorAll('[data-privacy-title]').forEach(node => {
-            node.title = node.dataset.privacyTitle;
-            delete node.dataset.privacyTitle
+        privateAttributes.forEach(([attribute, datasetKey]) => {
+            document.querySelectorAll(`[data-${datasetKey.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`).forEach(node => {
+                node.setAttribute(attribute, translated(node.dataset[datasetKey]));
+                delete node.dataset[datasetKey]
+            })
         });
         return
     }
@@ -190,7 +335,11 @@ function maskPrivateValues() {
         }
         nodes.forEach(node => {
             if (node.parentElement.namespaceURI === 'http://www.w3.org/2000/svg') {
-                node.parentElement.classList.add('privacy-value');
+                const element = node.parentElement;
+                element.dataset.privacyText = element.textContent;
+                element.textContent = element.textContent.replace(currencyPattern, '••••');
+                element.classList.add('privacy-value');
+                currencyPattern.lastIndex = 0;
                 return
             }
             const fragment = document.createDocumentFragment();
@@ -199,7 +348,8 @@ function maskPrivateValues() {
                 fragment.append(node.data.slice(start, offset));
                 const span = document.createElement('span');
                 span.className = 'privacy-value';
-                span.textContent = match;
+                span.dataset.privacyText = match;
+                span.textContent = '••••';
                 fragment.append(span);
                 start = offset + match.length;
                 return match
@@ -209,14 +359,17 @@ function maskPrivateValues() {
             currencyPattern.lastIndex = 0
         })
     });
-    document.querySelectorAll('[title]').forEach(node => {
-        if (!currencyPattern.test(node.title)) {
-            currencyPattern.lastIndex = 0;
-            return
-        }
-        node.dataset.privacyTitle = node.title;
-        node.title = node.title.replace(currencyPattern, '••••');
-        currencyPattern.lastIndex = 0
+    privateAttributes.forEach(([attribute, datasetKey]) => {
+        document.querySelectorAll(`[${attribute}]`).forEach(node => {
+            const value = node.getAttribute(attribute) || '';
+            if (!currencyPattern.test(value)) {
+                currencyPattern.lastIndex = 0;
+                return
+            }
+            node.dataset[datasetKey] = value;
+            node.setAttribute(attribute, value.replace(currencyPattern, '••••'));
+            currencyPattern.lastIndex = 0
+        })
     })
 }
 
@@ -234,6 +387,7 @@ function setPrivacy(enabled) {
 
 function csv(t) {
     t = String(t).replace(/^\uFEFF/, '');
+    if (t.length > IMPORT_LIMITS.textCharacters) throw new Error('Fichier CSV trop volumineux (25 Mo maximum)');
     let out = [],
         r = [],
         v = '',
@@ -246,19 +400,28 @@ function csv(t) {
                 i++
             } else q = !q
         } else if (c === ',' && !q) {
+            if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
             r.push(v);
+            if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
             v = ''
         } else if (/\r|\n/.test(c) && !q) {
             if (c === '\r' && t[i + 1] === '\n') i++;
+            if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
             r.push(v);
+            if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
             if (r.some(Boolean)) out.push(r);
+            if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)');
             r = [];
             v = ''
         } else v += c
     }
+    if (q) throw new Error('Guillemet CSV non fermé');
     if (v || r.length) {
+        if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
         r.push(v);
+        if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
         out.push(r)
+        if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)')
     }
     let h = out.shift() || [];
     return out.map(r => Object.fromEntries(h.map((x, i) => [x, r[i] || ''])))
@@ -294,10 +457,43 @@ function occurrenceAwareKeys(rows) {
 
 function readCsvFile(file) {
     return new Promise((resolve, reject) => {
+        if (file.size > IMPORT_LIMITS.fileBytes) {
+            reject(new Error(`${file.name} dépasse la limite de 25 Mo`));
+            return
+        }
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(reader.error || new Error(`Lecture impossible : ${file.name}`));
         reader.readAsText(file)
+    })
+}
+
+function parseCsvFile(file) {
+    if (file.size > IMPORT_LIMITS.fileBytes) {
+        return Promise.reject(new Error(`${file.name} dépasse la limite de 25 Mo`))
+    }
+    if (location.protocol === 'file:' || typeof Worker === 'undefined' || typeof file.arrayBuffer !== 'function') {
+        return readCsvFile(file).then(csv)
+    }
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(`assets/js/workers/csv-worker.js?v=${ASSET_VERSION}`);
+        const timeout = setTimeout(() => {
+            worker.terminate();
+            reject(new Error(`Analyse trop longue interrompue : ${file.name}`))
+        }, 30000);
+        const finish = callback => value => {
+            clearTimeout(timeout);
+            worker.terminate();
+            callback(value)
+        };
+        worker.onmessage = finish(event => {
+            if (event.data?.error) reject(new Error(event.data.error));
+            else resolve(Array.isArray(event.data?.rows) ? event.data.rows : [])
+        });
+        worker.onerror = finish(() => reject(new Error(`Analyse CSV impossible : ${file.name}`)));
+        file.arrayBuffer()
+            .then(buffer => worker.postMessage({ buffer }, [buffer]))
+            .catch(finish(error => reject(error)))
     })
 }
 
@@ -313,7 +509,11 @@ function clientLog(level, event, details = {}) {
     fetch('/api/debug/client-log', {
         method: 'POST',
         cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Portfolio-Request': '1' },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Portfolio-Request': '1',
+            ...(S.connectorToken ? { 'X-Portfolio-Token': S.connectorToken } : {})
+        },
         body: JSON.stringify(payload)
     }).catch(() => {})
 }

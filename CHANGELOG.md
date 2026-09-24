@@ -8,6 +8,7 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 
 ### Ajouté
 
+- Le screener permet désormais de dérouler chaque instrument pour consulter ses achats et ventes, regroupés par date avec montant total, quantité, prix moyen exécuté et résultat réalisé.
 - Courbe de capital interpolé combinant la trésorerie reconstruite et une valorisation géométrique des positions entre les prix de transaction, avec ancrage final sur l’instantané API lorsqu’il existe.
 - Détail de la méthode et de la couverture au survol de chaque point estimé.
 - Indicateur « Performance MAX » indépendant de la période sélectionnée, affichant en euros et en pourcentage l’écart entre la valeur actuelle du compte et les apports nets depuis l’ouverture.
@@ -21,6 +22,17 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 - Le libellé « Cashback » n'est plus altéré en « Liquiditésback » par la traduction partielle de « Cash ».
 - Le libellé « Synchroniser l’historique » n’est plus retraduit partiellement par le moteur bilingue.
 - La date la plus ancienne de chaque historique importé est désormais utilisée par défaut comme point de départ à 0 €, tout en restant modifiable ou supprimable dans le panneau de couverture.
+- La courbe distincte « Valeur du portefeuille API », redondante avec le dernier point du capital interpolé, a été retirée. L’aide précise désormais que l’historique est estimé tandis que la dernière valeur est directement observée lors de la synchronisation API.
+- Le survol des graphiques utilise désormais les coordonnées réellement rendues du SVG : le mois sélectionné suit correctement l’axe vertical de la souris, y compris lorsque le graphique est redimensionné.
+- Le bandeau contenant le titre, les actions, la période, l’intervalle et le zoom reste visible pendant le défilement sur toutes les vues, avec une disposition compacte sous la navigation mobile.
+- Sur grand écran, ce bandeau occupe toute la largeur disponible jusqu’au bord droit, rejoint directement la navigation latérale et aligne ses contrôles sur une ligne compacte lorsque l’espace le permet.
+- La navigation latérale commence désormais exactement en haut de l’écran, sans la marge héritée des encadrés génériques.
+- Les angles de la navigation latérale sont désormais carrés afin qu’elle rejoigne les bords de l’écran sans creux visibles.
+- La séparation verticale entre la navigation et le bandeau supérieur a été retirée afin de former une surface visuelle continue.
+- La bordure inférieure du bandeau supérieur a également été retirée pour éliminer le trait clair au-dessus du contenu.
+- La période dynamique est désormais affichée une seule fois dans le bandeau supérieur, sans répéter l’intervalle déjà indiqué par son sélecteur ; les rappels de période présents dans les vues sont masqués.
+- Sur les écrans de bureau suffisamment grands, le tableau de bord adapte désormais ses deux rangées de panneaux à la hauteur visible du navigateur ; le graphique et la treemap se redimensionnent, tandis que les détails trop longs défilent à l’intérieur de leur panneau.
+- Le rapprochement distingue désormais clairement la « Situation historique » MAX de la « Période sélectionnée » ; la période et la portée du filtre sont affichées uniquement au-dessus des indicateurs concernés.
 
 ### Supprimé
 

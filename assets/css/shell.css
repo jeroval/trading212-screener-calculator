@@ -9,10 +9,12 @@
     position: sticky;
     top: 0;
     height: 100vh;
+    margin: 0;
     padding: 20px 14px;
     overflow-y: auto;
     background: #0b1220;
-    border-right: 1px solid var(--line)
+    border-right: 0;
+    border-radius: 0
 }
 
 .sidebar-brand {
@@ -103,13 +105,100 @@
 
 main.workspace {
     width: 100%;
-    max-width: 1500px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
     padding: 24px 26px 55px
 }
 
-.workspace-header {
-    margin-bottom: 14px
+.workspace-sticky-bar {
+    position: sticky;
+    z-index: 15;
+    top: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: -24px -26px 14px;
+    padding: 8px 18px;
+    border-bottom: 0;
+    background: #0b1220f2;
+    box-shadow: 0 12px 28px #05091466;
+    backdrop-filter: blur(14px)
+}
+
+.workspace-sticky-bar .workspace-header,
+.workspace-sticky-bar .toolbar {
+    display: contents
+}
+
+.workspace-title {
+    order: 1;
+    flex: 0 1 205px;
+    min-width: 145px
+}
+
+.workspace-title h1,
+.workspace-title p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.workspace-title h1 {
+    font-size: 19px
+}
+
+.workspace-title p {
+    font-size: 10px
+}
+
+.workspace-sticky-bar #periods {
+    order: 2;
+    display: flex;
+    flex: 0 0 auto;
+    white-space: nowrap
+}
+
+.workspace-sticky-bar .chart-controls {
+    order: 3;
+    flex: 1 1 330px;
+    min-width: 0;
+    flex-wrap: nowrap
+}
+
+.workspace-sticky-bar .actions {
+    order: 4;
+    flex: 0 0 auto;
+    flex-wrap: nowrap
+}
+
+.workspace-sticky-bar :is(button, select, .import) {
+    padding: 6px 8px
+}
+
+.workspace-sticky-bar .language-picker select {
+    min-width: 112px;
+    max-width: 128px
+}
+
+.workspace-sticky-bar .source-picker select {
+    min-width: 120px
+}
+
+.workspace-sticky-bar .drag-hint {
+    display: none
+}
+
+.workspace-sticky-bar .range-label {
+    display: inline-block;
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.view-period {
+    display: none
 }
 
 .loading,
@@ -162,5 +251,29 @@ main.workspace {
 
     main.workspace {
         padding: 17px 12px 45px
+    }
+
+    .workspace-sticky-bar {
+        top: 61px;
+        display: block;
+        margin: -17px -12px 14px;
+        padding: 10px 12px 2px
+    }
+
+    .workspace-sticky-bar .workspace-header,
+    .workspace-sticky-bar .toolbar {
+        display: flex
+    }
+
+    .workspace-sticky-bar .workspace-header {
+        margin-bottom: 8px
+    }
+
+    .workspace-sticky-bar .toolbar {
+        margin-bottom: 6px
+    }
+
+    .workspace-sticky-bar .chart-controls {
+        flex-wrap: wrap
     }
 }

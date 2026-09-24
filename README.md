@@ -4,6 +4,8 @@ L’interface peut être basculée à tout moment entre **🇫🇷 Français** e
 
 Application locale d'analyse d'exports Trading 212.
 
+L'architecture est volontairement locale : les calculs et le parsing borné des CSV sont exécutés dans le navigateur, tandis que le connecteur conserve les secrets Trading 212 uniquement en mémoire. Un hébergement public doit distribuer seulement les fichiers statiques ; consultez [`SECURITY.md`](SECURITY.md) avant tout déploiement.
+
 ## Ouvrir l'application
 
 Deux lanceurs clairement identifiés sont disponibles à la racine :
@@ -169,13 +171,13 @@ La description des responsabilités, de l’ordre de chargement et des conventio
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
 
-La page **Performance** (`#performance`) regroupe le rendement annualisé pondéré par les flux (XIRR) et les résultats réalisés issus de l’historique importé.
+La page **Performance** (`#performance`) distingue désormais la performance cumulée estimée avec flux externes neutralisés (Modified Dietz), sa performance annualisée composée et le rendement pondéré par les flux (XIRR). Elle complète cette lecture par la volatilité annualisée, les drawdowns, les mois profitables, les meilleurs et pires mois ainsi que les séries positives et négatives. Les statistiques de ventes et les flux documentés sont regroupés dans **Plus / Moins-values** (`#activity`). La page **Dividendes et intérêts** (`#dividends`) distingue les intérêts sur liquidités de ceux issus du prêt de titres.
 
 La page **Profil investisseur** (`#profile`) synthétise le comportement réellement observé : performance simple, fréquence d’activité, durée de détention FIFO, régularité des ventes, concentration et allocation par classe d’actifs. L’évaluation du profil indique séparément les dimensions disponibles et manquantes ; elle ne transforme pas les seules transactions en profil réglementaire ou en recommandation d’investissement.
 
 La page **Carte Trading 212** (`#card`) sépare les paiements `Card debit`, le cashback et les frais de carte. Elle calcule les dépenses, le coût net, le panier moyen, la fréquence d’utilisation et le taux de cashback, puis présente une évolution mensuelle, les principaux commerçants et les dernières opérations. Les catégories sont estimées localement à partir de `Name` et `Notes` ; elles restent explicitement signalées comme telles lorsque Trading 212 ne fournit pas une catégorie officielle.
 
-La page **Rééquilibrage** compare toutes les positions ouvertes à des pondérations cibles modifiables. Avec l’API, elle utilise les valeurs de marché et les liquidités disponibles ; avec des CSV seuls, elle reste utilisable mais signale explicitement que les coûts restants ne sont qu’une approximation des poids actuels. Deux modes sont proposés : achats seulement, ou achats et ventes. Un seuil d’ordre minimum, un nouvel apport, une répartition égale et l’allocation stratégique 45/40/15 peuvent être simulés. Les recommandations restent locales et aucun endpoint de passage d’ordre n’est appelé.
+La page **Calculatrice de rééquilibrage** compare toutes les positions ouvertes aux pondérations saisies par l’utilisateur. Avec l’API, elle utilise les valeurs de marché et les liquidités disponibles ; avec des CSV seuls, elle signale explicitement que les coûts restants ne sont qu’une approximation. Aucun portefeuille modèle ni allocation prédéfinie n’est proposé. Le résultat reste une simulation mathématique locale et aucun endpoint de passage d’ordre n’est appelé.
 
 La page **Déclaration fiscale** n’essaie pas de fabriquer un IFU : l’IFU est normalement établi par l’établissement payeur. Elle choisit automatiquement l’année de revenus correspondant à la campagne (`déclaration N = revenus N − 1`), compare les catégories détectées dans les CSV aux rubriques à contrôler et relègue les calculs détaillés dans une section avancée. Par défaut, l’année proposée est celle de la campagne courante lorsqu’elle existe dans les données importées.
 
