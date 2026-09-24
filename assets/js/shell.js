@@ -32,7 +32,12 @@ const VIEW_DEFINITIONS = [
   { id: 'legal', path: 'legal/legal.html', title: 'Informations légales' }
 ];
 const VIEW_BY_ID = new Map(VIEW_DEFINITIONS.map(view => [view.id, view]));
-const LEGACY_VIEW_ALIASES = new Map([['heatmap', 'positions']]);
+const LEGACY_VIEW_ALIASES = new Map([
+  ['heatmap', 'positions'],
+  ['legal-method', 'legal'],
+  ['legal-storage', 'legal'],
+  ['legal-security', 'legal']
+]);
 
 function selectedViewId() {
   const route = location.hash.replace('#', '');

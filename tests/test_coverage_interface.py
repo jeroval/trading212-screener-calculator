@@ -850,7 +850,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         required = {
             "rebalanceMode", "rebalanceContribution", "rebalanceMinimum",
             "rebalanceUseCash", "rebalanceRows", "rebalanceTargetTotal",
-            "rebalanceCurrent", "rebalanceEqual", "rebalanceStrategic",
+            "rebalanceCurrent",
             "rebalanceDriftBefore", "rebalanceDriftAfter",
         }
         self.assertTrue(required.issubset(identifiers))
@@ -859,6 +859,33 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("mode === 'buy'", application)
         self.assertIn("buys > funds", application)
         self.assertNotRegex(application, r"connectorRequest\(['\"]orders")
+        self.assertNotIn("rebalanceStrategic", view)
+        self.assertNotIn("strategicTargets", application)
+        self.assertIn("Résultat de la simulation", view)
+        self.assertIn("uniquement les cibles saisies par l’utilisateur", application)
+
+    def test_legal_trust_center_explains_data_methods_and_limitations(self):
+        legal = view_source("legal")
+        shell = SHELL.read_text(encoding="utf-8")
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        security = (ROOT / ".well-known" / "security.txt").read_text(encoding="utf-8")
+        self.assertIn("path: 'legal/legal.html'", shell)
+        self.assertIn('data-view="legal"', index)
+        self.assertIn('href="#legal-method"', index)
+        self.assertIn("Aucune donnée financière envoyée à Portfolio Studio", index)
+        for disclosure in (
+            "projet indépendant",
+            "Protection des données financières",
+            "Cookies et stockage local",
+            "interpolation géométrique",
+            "Rendement Modified Dietz",
+            "Performance cumulée",
+            "ne fournit ni conseil en investissement",
+            "Droits et informations à compléter",
+            "Propriété intellectuelle et licences",
+        ):
+            self.assertIn(disclosure, legal)
+        self.assertIn("security/advisories/new", security)
 
     def test_tax_page_uses_declaration_year_and_has_no_fake_ifu_inputs(self):
         tax = view_source("tax")

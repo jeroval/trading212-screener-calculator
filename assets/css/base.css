@@ -1065,7 +1065,30 @@ aside {
 }
 
 footer {
-    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 18px;
     color: var(--muted);
-    margin-top: 18px
+    font-size: 11px
+}
+
+.footer-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 14px
+}
+
+.footer-links a {
+    color: #8fa6ce;
+    text-decoration: none
+}
+
+.footer-links a:hover,
+.footer-links a:focus-visible {
+    color: #dbe7ff;
+    text-decoration: underline
 }

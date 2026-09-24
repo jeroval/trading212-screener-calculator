@@ -422,6 +422,9 @@ class ConnectorHandler(SimpleHTTPRequestHandler):
             return None
         if "\x00" in decoded:
             return None
+        if decoded == "/.well-known/security.txt":
+            security_file = (ROOT / ".well-known" / "security.txt").resolve()
+            return security_file if security_file.is_file() else None
         relative = Path("index.html") if decoded == "/" else Path(decoded.lstrip("/"))
         if any(part in {"", ".", ".."} or part.startswith(".") for part in relative.parts):
             return None

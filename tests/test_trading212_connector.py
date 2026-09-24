@@ -182,6 +182,8 @@ class ConnectorSecurityTests(unittest.TestCase):
             "/assets/js/translations/en-gb.js",
             "/assets/js/i18n.js",
             "/src/views/dashboard/summary.html",
+            "/src/views/legal/legal.html",
+            "/.well-known/security.txt",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -207,6 +209,7 @@ class ConnectorSecurityTests(unittest.TestCase):
             "/assets/%252e%252e/local-data/portfolio-snapshots.json",
             "/%2e%2e/%2e%2e/Windows/win.ini",
             "/src/views/%2e%2e/%2e%2e/.git/config",
+            "/.well-known/%2e%2e/.git/config",
         )
         for method in ("GET", "HEAD"):
             for path in paths:
