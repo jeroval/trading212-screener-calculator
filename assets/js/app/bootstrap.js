@@ -256,8 +256,6 @@ document.querySelector('#rebalanceCurrent').onclick = () => setRebalanceTargets(
     const total = lines.reduce((sum, item) => sum + item.value, 0);
     return total ? line.value / total * 100 : 0
 });
-document.querySelector('#rebalanceEqual').onclick = () => setRebalanceTargets((_line, _index, lines) => lines.length ? 100 / lines.length : 0);
-document.querySelector('#rebalanceStrategic').onclick = () => setRebalanceTargets(line => strategicTargets[line.isin] ?? 0);
 document.querySelector('#search').oninput = e => {
     S.search = e.target.value.toLowerCase();
     if (S.a) positions()

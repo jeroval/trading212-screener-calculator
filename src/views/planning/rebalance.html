@@ -1,24 +1,22 @@
 <section class="view" id="rebalance">
   <article class="panel rebalance-intro">
     <div class="head">
-      <div><h2>Rééquilibrage du portefeuille</h2><p>Compare les poids actuels des positions ouvertes à vos pondérations cibles</p></div>
+      <div><h2>Simulation de rééquilibrage</h2><p>Compare mathématiquement les poids actuels aux pondérations que vous saisissez</p></div>
       <span class="quality-status info" id="rebalanceStatus">En attente de positions</span>
     </div>
     <p id="rebalanceSource">Connectez l’API ou importez un CSV.</p>
-    <aside id="rebalanceNotice">Les montants proposés sont une simulation en lecture seule. Aucun ordre n’est envoyé au courtier.</aside>
+    <aside id="rebalanceNotice">Cette simulation applique uniquement vos propres cibles. Elle ne constitue pas une recommandation personnalisée et aucun ordre n’est envoyé.</aside>
   </article>
 
   <div class="rebalance-layout">
     <aside class="panel rebalance-settings">
       <h2>Paramètres</h2>
-      <label>Mode<select id="rebalanceMode"><option value="buy">Achats seulement</option><option value="full">Achats et ventes</option></select></label>
+      <label>Mode<select id="rebalanceMode"><option value="buy">Ajustements positifs seulement</option><option value="full">Ajustements positifs et négatifs</option></select></label>
       <label>Nouvel apport<input id="rebalanceContribution" type="number" min="0" step="10" value="0"></label>
-      <label>Ordre minimum<input id="rebalanceMinimum" type="number" min="0" step="1" value="1"></label>
+      <label>Seuil minimum d’ajustement<input id="rebalanceMinimum" type="number" min="0" step="1" value="1"></label>
       <label class="check-label"><input id="rebalanceUseCash" type="checkbox"> Utiliser les liquidités API disponibles</label>
       <div class="rebalance-presets">
-        <button id="rebalanceCurrent" type="button">Cibles = poids actuels</button>
-        <button id="rebalanceEqual" type="button">Répartition égale</button>
-        <button id="rebalanceStrategic" type="button">Allocation cible 45/40/15</button>
+        <button id="rebalanceCurrent" type="button">Réinitialiser aux poids actuels</button>
       </div>
       <small>Les cibles sont conservées pendant cette session. Leur somme doit être égale à 100 %.</small>
     </aside>
@@ -27,8 +25,8 @@
       <section class="realized-cards rebalance-cards">
         <article><small>Portefeuille actuel</small><strong id="rebalanceCurrentValue">—</strong><span>Positions ouvertes</span></article>
         <article><small>Budget ajouté</small><strong id="rebalanceBudget">—</strong><span>Apport + liquidités sélectionnées</span></article>
-        <article><small>Achats proposés</small><strong id="rebalanceBuys">—</strong><span>Après seuil minimum</span></article>
-        <article><small>Ventes proposées</small><strong id="rebalanceSells">—</strong><span>Uniquement en mode complet</span></article>
+        <article><small>Ajustements positifs</small><strong id="rebalanceBuys">—</strong><span>Après seuil minimum</span></article>
+        <article><small>Ajustements négatifs</small><strong id="rebalanceSells">—</strong><span>Uniquement en mode complet</span></article>
         <article><small>Écart actuel</small><strong id="rebalanceDriftBefore">—</strong><span>Écart absolu aux cibles</span></article>
         <article><small>Écart projeté</small><strong id="rebalanceDriftAfter">—</strong><span>Après opérations simulées</span></article>
       </section>
@@ -37,16 +35,16 @@
 
   <article class="panel">
     <div class="head">
-      <div><h2>Plan proposé</h2><p id="rebalancePlanDetail">Renseignez les pondérations cibles</p></div>
+      <div><h2>Résultat de la simulation</h2><p id="rebalancePlanDetail">Renseignez vos propres pondérations cibles</p></div>
       <span class="badge" id="rebalanceTargetTotal">Cibles : —</span>
     </div>
     <div class="scroll mobile-long-table">
       <table class="data rebalance-table">
-        <thead><tr><th>Position ouverte</th><th>Valeur actuelle</th><th>Poids actuel</th><th>Pondération cible</th><th>Écart</th><th>Action</th><th>Montant proposé</th><th>Quantité indicative</th><th>Poids projeté</th></tr></thead>
+        <thead><tr><th>Position ouverte</th><th>Valeur actuelle</th><th>Poids actuel</th><th>Pondération saisie</th><th>Écart</th><th>Sens de l’écart</th><th>Montant simulé</th><th>Quantité indicative</th><th>Poids simulé</th></tr></thead>
         <tbody id="rebalanceRows"><tr><td colspan="9" class="empty">Aucune position ouverte disponible.</td></tr></tbody>
       </table>
     </div>
   </article>
 
-  <aside>En mode API, les poids utilisent les valeurs de marché renvoyées par Trading 212. En mode CSV seul, le calcul utilise le coût restant comme approximation et ne prétend pas représenter la pondération de marché actuelle. Les frais, taxes, écarts de cours et arrondis d’exécution ne sont pas estimés.</aside>
+  <aside>Les pondérations cibles sont saisies par l’utilisateur. En mode API, le calcul utilise les valeurs de marché renvoyées par Trading 212. En mode CSV seul, le coût restant sert d’approximation. Les frais, taxes, écarts de cours et arrondis d’exécution ne sont pas estimés.</aside>
 </section>

@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = '20260925-privacy-tooltip53';
+  const ASSET_VERSION = '20260925-trust-center54';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -28,7 +28,8 @@ const VIEW_DEFINITIONS = [
   { id: 'rebalance', path: 'planning/rebalance.html', title: 'Calculatrice de rééquilibrage' },
   { id: 'tax', path: 'planning/tax.html', title: 'Assistant de déclaration' },
   { id: 'data', path: 'data/data.html', title: 'Sources et imports' },
-  { id: 'api-report', path: 'data/api-report.html', title: 'Diagnostic API Trading 212' }
+  { id: 'api-report', path: 'data/api-report.html', title: 'Diagnostic API Trading 212' },
+  { id: 'legal', path: 'legal/legal.html', title: 'Informations légales' }
 ];
 const VIEW_BY_ID = new Map(VIEW_DEFINITIONS.map(view => [view.id, view]));
 const LEGACY_VIEW_ALIASES = new Map([['heatmap', 'positions']]);

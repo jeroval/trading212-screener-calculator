@@ -1,0 +1,97 @@
+<section class="view legal-view" id="legal">
+ <article class="panel legal-hero">
+  <span class="legal-kicker">Transparence et confiance</span>
+  <h2>Informations légales et protection des utilisateurs</h2>
+  <p>Cette page décrit le fonctionnement actuel de Portfolio Studio. Elle distingue les engagements déjà applicables des informations administratives qui devront être complétées avant une publication publique.</p>
+  <div class="legal-alert"><strong>Préparation avant publication</strong><span>L’identité complète de l’éditeur, l’hébergeur, les coordonnées RGPD et les éventuelles conditions commerciales restent à renseigner.</span></div>
+ </article>
+
+ <div class="legal-grid">
+  <article class="panel legal-section" id="legal-independence">
+   <h2>Indépendance du service</h2>
+   <p>Portfolio Studio est un projet indépendant, non affilié, approuvé ou exploité par Trading 212. Trading 212 et ses marques appartiennent à leurs titulaires respectifs.</p>
+   <p>Le service fournit des calculs, des visualisations et des simulations. Il ne fournit ni conseil en investissement, ni recommandation personnalisée, ni conseil fiscal et ne transmet aucun ordre au courtier.</p>
+  </article>
+
+  <article class="panel legal-section" id="legal-privacy">
+   <h2>Protection des données financières</h2>
+   <p>Les fichiers CSV, transactions, positions et résultats sont traités localement dans le navigateur. Ils ne sont pas téléversés vers Portfolio Studio.</p>
+   <ul>
+    <li>Les CSV restent en mémoire pendant la session de la page.</li>
+    <li>Les clés Trading 212 restent en mémoire dans le connecteur local et sont effacées à la déconnexion ou à son arrêt.</li>
+    <li>Les instantanés API sont enregistrés uniquement sur l’ordinateur de l’utilisateur.</li>
+    <li>Les journaux applicatifs excluent les clés, secrets, transactions et montants financiers.</li>
+   </ul>
+   <p class="legal-note">Lors d’un futur hébergement public, le serveur recevra néanmoins les données techniques nécessaires à la fourniture et à la sécurisation du site, notamment l’adresse IP, la date de connexion et le type de navigateur. Leur durée de conservation devra être définie avec l’hébergeur.</p>
+  </article>
+
+  <article class="panel legal-section" id="legal-storage">
+   <h2>Cookies et stockage local</h2>
+   <p>Portfolio Studio n’utilise actuellement ni publicité, ni outil d’analyse d’audience tiers, ni traceur de profilage.</p>
+   <div class="legal-data-list">
+    <div><strong>Langue de l’interface</strong><span>Préférence conservée dans le stockage local du navigateur.</span></div>
+    <div><strong>Mode confidentialité</strong><span>Préférence conservée dans le stockage local du navigateur.</span></div>
+    <div><strong>Données financières</strong><span>Conservées en mémoire pour la session, sauf instantanés enregistrés localement par le connecteur.</span></div>
+   </div>
+   <p>Si des traceurs non essentiels sont ajoutés, ils devront rester désactivés avant un consentement explicite et révocable.</p>
+  </article>
+
+  <article class="panel legal-section" id="legal-method">
+   <h2>Méthodes de calcul</h2>
+   <h3>Capital historique estimé</h3>
+   <p>Le capital historique additionne la trésorerie reconstruite et la valeur estimée des positions. Entre deux prix connus, le prix d’un instrument est estimé par interpolation géométrique. Après le dernier prix connu, celui-ci peut être reporté ; avant le premier, il peut être rétropolé.</p>
+   <code class="legal-formula">P(t) = exp(ln(P₀) + ratio × (ln(P₁) − ln(P₀)))</code>
+   <h3>Rendement Modified Dietz</h3>
+   <p>Chaque rendement périodique neutralise les dépôts, retraits et paiements par carte. Les flux sont pondérés selon le temps pendant lequel ils ont effectivement été présents dans le portefeuille.</p>
+   <code class="legal-formula">R = (Vfin − Vdébut − Σ flux) ÷ (Vdébut + Σ poids × flux)</code>
+   <h3>Performance cumulée</h3>
+   <p>Les rendements périodiques sont composés géométriquement et non additionnés.</p>
+   <code class="legal-formula">Performance cumulée = Π(1 + rendement périodique) − 1</code>
+  </article>
+
+  <article class="panel legal-section" id="legal-limits">
+   <h2>Limites et qualité des résultats</h2>
+   <ul>
+    <li>Les prix de transaction ne représentent pas nécessairement les cours de clôture.</li>
+    <li>L’interpolation peut masquer la volatilité intervenue entre deux prix connus.</li>
+    <li>Un historique incomplet ou un taux de change indisponible peut rendre certains résultats partiels.</li>
+    <li>La dernière valeur est observée via l’API lorsqu’un instantané est disponible, sans rendre exactes les estimations antérieures.</li>
+    <li>Les simulations n’intègrent pas nécessairement les taxes, le spread, le slippage ou les arrondis d’exécution.</li>
+   </ul>
+   <p>Avant toute décision ou déclaration, l’utilisateur doit comparer les résultats aux documents officiels de son courtier et de l’administration.</p>
+  </article>
+
+  <article class="panel legal-section" id="legal-terms">
+   <h2>Conditions d’utilisation essentielles</h2>
+   <ul>
+    <li>L’utilisateur importe uniquement des données qu’il est autorisé à traiter.</li>
+    <li>Il demeure responsable de la vérification des données sources et des résultats.</li>
+    <li>Le service est fourni comme outil d’aide au calcul, sans garantie de disponibilité ni d’exactitude absolue.</li>
+    <li>Toute tentative d’accès non autorisé, de contournement des protections ou d’utilisation abusive est interdite.</li>
+    <li>Les conditions définitives dépendront du statut de l’éditeur et du caractère gratuit ou payant du service.</li>
+   </ul>
+  </article>
+
+  <article class="panel legal-section" id="legal-security">
+   <h2>Sécurité et signalement</h2>
+   <p>Le connecteur Trading 212 est conçu pour fonctionner uniquement sur l’ordinateur de l’utilisateur, en lecture seule, et ne doit jamais être exposé directement sur Internet.</p>
+   <p>Une vulnérabilité doit être signalée de manière confidentielle, sans joindre de clé API, de secret ou de données financières réelles.</p>
+   <a class="legal-link" href="https://github.com/jeroval/trading212-calculator/security/advisories/new" target="_blank" rel="noopener noreferrer">Signaler confidentiellement une vulnérabilité</a>
+  </article>
+
+  <article class="panel legal-section" id="legal-rights">
+   <h2>Droits et informations à compléter</h2>
+   <p>Avant publication, cette rubrique devra identifier le responsable du traitement, ses coordonnées, l’hébergeur, les durées de conservation des journaux techniques, les éventuels sous-traitants et le moyen d’exercer les droits RGPD.</p>
+   <p>Les utilisateurs devront pouvoir demander l’accès, la rectification, l’effacement, la limitation ou l’opposition lorsque ces droits sont applicables, et pourront introduire une réclamation auprès de la CNIL.</p>
+   <a class="legal-link" href="https://www.cnil.fr/fr/les-droits-pour-maitriser-vos-donnees-personnelles" target="_blank" rel="noopener noreferrer">Comprendre ses droits auprès de la CNIL</a>
+  </article>
+
+  <article class="panel legal-section" id="legal-ip">
+   <h2>Propriété intellectuelle et licences</h2>
+   <p>Le code, les textes, les icônes, les polices et les dépendances doivent être utilisés conformément à leurs licences respectives. Le choix de licence du projet et l’inventaire définitif des composants tiers devront être publiés avant distribution.</p>
+   <p>Les noms et marques de tiers sont cités uniquement pour identifier la compatibilité ou la source des données. Leur citation ne crée aucune affiliation.</p>
+  </article>
+ </div>
+
+ <p class="legal-version">Version de préparation du 25 septembre 2026 · à compléter avant publication publique.</p>
+</section>

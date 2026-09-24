@@ -1,0 +1,4 @@
+Contact: https://github.com/jeroval/trading212-calculator/security/advisories/new
+Expires: 2027-09-25T00:00:00.000Z
+Preferred-Languages: fr, en
+Policy: https://github.com/jeroval/trading212-calculator/security/policy
