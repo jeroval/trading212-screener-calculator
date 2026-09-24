@@ -1,0 +1,48 @@
+name: Signaler une anomalie
+description: Signaler un problème reproductible avec des données fictives uniquement
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Portfolio Studio est un projet personnel, expérimental et non officiel, fourni sans assistance garantie.
+        **Ne joignez aucune clé API, aucun CSV réel, aucun relevé, aucune donnée fiscale ou financière personnelle.**
+        Pour une vulnérabilité, utilisez exclusivement le signalement privé de sécurité.
+  - type: checkboxes
+    attributes:
+      label: Vérifications de confidentialité
+      options:
+        - label: J'ai reproduit le problème avec des données fictives ou synthétiques.
+          required: true
+        - label: Ma description et mes captures ne contiennent aucun secret ni donnée personnelle ou financière réelle.
+          required: true
+  - type: input
+    attributes:
+      label: Version
+      description: Branche, tag ou identifiant de commit utilisé.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Environnement
+      description: Système, navigateur et version de Python le cas échéant.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Étapes de reproduction
+      description: Décrivez un exemple minimal utilisant uniquement des données fictives.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Résultat observé
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
