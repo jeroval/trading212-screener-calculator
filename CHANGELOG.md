@@ -8,6 +8,8 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 
 ### Ajouté
 
+- Socle juridique et communautaire pour la distribution libre du projet personnel : licence MIT, notice juridique, politique de confidentialité locale, droits tiers, règles de contribution, cadre d’assistance et checklist de publication.
+- Formulaire GitHub d’anomalie imposant l’utilisation de données fictives et redirection des vulnérabilités vers le signalement privé afin d’éviter la publication de secrets ou de données financières.
 - Le screener permet désormais de dérouler chaque instrument pour consulter ses achats et ventes, regroupés par date avec montant total, quantité, prix moyen exécuté et résultat réalisé.
 - Courbe de capital interpolé combinant la trésorerie reconstruite et une valorisation géométrique des positions entre les prix de transaction, avec ancrage final sur l’instantané API lorsqu’il existe.
 - Détail de la méthode et de la couverture au survol de chaque point estimé.

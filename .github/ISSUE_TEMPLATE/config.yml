@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler confidentiellement une vulnérabilité
+    url: https://github.com/jeroval/trading212-calculator/security/advisories/new
+    about: Utilisez ce canal pour une faille de sécurité. Ne transmettez jamais de clé ni de donnée financière réelle.

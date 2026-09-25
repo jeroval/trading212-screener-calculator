@@ -1,5 +1,10 @@
 # Portfolio Studio
 
+> [!IMPORTANT]
+> **Projet personnel, libre, expérimental et non officiel.** Portfolio Studio a été développé par son auteur pour analyser ses propres données. Son code source est partagé en l'état à des fins de transparence, d'apprentissage et de contribution, sans fourniture d'un service géré pour autrui. Il n'est ni affilié à Trading 212, ni approuvé, sponsorisé ou exploité par Trading 212. Il ne fournit aucun conseil en investissement, fiscal ou juridique et ne transmet aucun ordre au courtier.
+
+Le code propre au projet est distribué sous [licence MIT](LICENSE). Avant utilisation ou contribution, consultez les [informations juridiques](LEGAL.md), la [politique de confidentialité locale](PRIVACY.md), les [consignes de sécurité](SECURITY.md), les [droits et services tiers](THIRD_PARTY_NOTICES.md), les [règles de contribution](CONTRIBUTING.md) et le [cadre d’assistance](SUPPORT.md). La licence du code ne confère aucun droit sur l'API, les services, les marques ou les données de Trading 212.
+
 L’interface peut être basculée à tout moment entre **🇫🇷 Français** et **🇬🇧 English (UK)** depuis le sélecteur situé dans l’en-tête. Le choix est conservé localement dans le navigateur et s’applique aussi aux vues chargées après un import ou une synchronisation.
 
 Application locale d'analyse d'exports Trading 212.

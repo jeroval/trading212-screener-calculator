@@ -51,6 +51,15 @@ Expliquer pourquoi ce changement est utile, les vues concernées et ses éventue
 - [ ] Les vues générées ont été reconstruites avec `py -3 tools/build_views.py` lorsqu’une vue source change.
 - [ ] Aucun export financier personnel, secret ou fichier de `local-data/` n’est ajouté au commit.
 
+## Droits, données et périmètre
+
+- [ ] Je dispose des droits nécessaires sur le code, les textes et les ressources proposés et j'accepte leur distribution sous licence MIT.
+- [ ] Toute dépendance, donnée ou ressource tierce ajoutée est identifiée avec sa licence ou son autorisation.
+- [ ] La contribution ne contient aucune donnée réelle, clé, secret, identifiant de compte ou information fiscale personnelle.
+- [ ] Aucun endpoint de passage, modification ou annulation d'ordre n'est ajouté.
+- [ ] Le projet reste présenté comme personnel, expérimental, non officiel et sans affiliation avec Trading 212.
+- [ ] Les hypothèses et limites de tout nouveau calcul financier sont documentées.
+
 ## Captures d’écran
 
 Ajouter un avant/après pour toute modification visuelle, ou indiquer « Sans objet ».
