@@ -368,8 +368,9 @@ function interpolatedCapitalPoints() {
     })
 }
 
-function performanceIndexData() {
-    const capitalPoints = interpolatedCapitalPoints(), visibleMonths = visible().map(item => item.month);
+function performanceIndexData(requestedMonths = null) {
+    const capitalPoints = interpolatedCapitalPoints(),
+        visibleMonths = Array.isArray(requestedMonths) && requestedMonths.length ? requestedMonths : visible().map(item => item.month);
     if (!capitalPoints.length || !visibleMonths.length) return null;
     const firstMonth = visibleMonths[0], lastMonth = visibleMonths.at(-1), firstIndex = capitalPoints.findIndex(point => point.month === firstMonth),
         selected = capitalPoints.filter(point => point.month >= firstMonth && point.month <= lastMonth),

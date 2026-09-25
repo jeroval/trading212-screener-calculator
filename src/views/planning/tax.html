@@ -37,6 +37,27 @@
   </div>
  </article>
 
+ <article class="panel tax-withholding-panel">
+  <div class="head">
+   <div>
+    <h2><span class="metric-label">Retenues étrangères par pays <button type="button" class="metric-info-trigger" aria-label="Explication : pays du prélèvement" aria-expanded="false" data-info="Le pays est estimé à partir des deux premières lettres de l’ISIN. Ce préfixe indique généralement la juridiction d’enregistrement du titre, qui peut différer du pays ayant effectivement prélevé l’impôt.">🛈</button></span></h2>
+    <p>Année de revenus sélectionnée · montants exportés convertis dans la devise principale</p>
+   </div>
+   <div class="tax-withholding-summary">
+    <small>Total prélevé</small>
+    <strong id="taxWithholdingTotal">—</strong>
+    <span class="quality-status info" id="taxWithholdingCountryCount">—</span>
+   </div>
+  </div>
+  <div class="scroll">
+   <table class="data tax-withholding-table">
+    <thead><tr><th>Pays estimé</th><th>Dividendes bruts estimés</th><th>Retenues exportées</th><th>Taux constaté</th><th>Paiements</th></tr></thead>
+    <tbody id="taxWithholdingByCountry"></tbody>
+   </table>
+  </div>
+  <p class="tax-withholding-note">⚠️ Le pays provient du préfixe ISIN et peut différer de l’État qui a réellement prélevé l’impôt. Vérifiez le relevé du courtier et la convention fiscale avant de reporter un montant ou un crédit d’impôt.</p>
+ </article>
+
  <div class="grid tax-grid">
   <article class="panel">
    <h2>Checklist avant de valider</h2>

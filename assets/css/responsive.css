@@ -290,16 +290,6 @@
         grid-template-columns: 1fr
     }
 
-    .taxbar .switch {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        width: 100%
-    }
-
-    .taxbar .switch button {
-        min-height: 42px
-    }
-
     .projection-legend {
         flex-direction: row;
         flex-wrap: wrap

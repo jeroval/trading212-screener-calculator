@@ -228,73 +228,684 @@
     font-size: 11px
 }
 
-.profile-intro {
-    border-color: #6ea2ff55;
-    background: linear-gradient(145deg, #172640, #10192a)
+.investor-profile-view {
+    --profile-accent: #7aa7ff;
+    --profile-soft: #7aa7ff12
 }
 
-.profile-traits {
+.investor-profile-view.active {
+    display: grid;
+    gap: 10px
+}
+
+.profile-hero {
+    padding: 14px 16px 13px;
+    overflow: hidden;
+    border: 1px solid #344967;
+    border-radius: 13px;
+    background:
+        linear-gradient(110deg, #17243a 0%, #111c2f 58%, #101a2b 100%)
+}
+
+.profile-hero-copy,
+.profile-coverage,
+.profile-drawdown-footer,
+.profile-chart-legend {
     display: flex;
-    flex-wrap: wrap;
-    gap: 9px;
-    margin: 18px 0 14px
+    align-items: center
 }
 
-.profile-traits span {
-    padding: 8px 11px;
-    border: 1px solid #6ea2ff55;
-    border-radius: 999px;
-    color: #bcd4ff;
-    background: #6ea2ff12;
-    font-size: 12px;
-    font-weight: 700
+.profile-hero-copy {
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px
 }
 
-.profile-section-title {
-    margin: 22px 0 0;
-    font-size: 17px
+.profile-hero-heading {
+    min-width: 0
 }
 
-.profile-cards {
-    margin-bottom: 16px
+.profile-eyebrow {
+    color: #9dbcf3;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .05em;
+    text-transform: uppercase
 }
 
-.profile-grid {
-    align-items: stretch;
-    margin-top: 16px
+.profile-hero h2 {
+    margin-top: 3px;
+    font-size: 20px;
+    letter-spacing: -.015em
 }
 
-.profile-stats {
-    margin-top: 16px
-}
-
-.profile-stats div {
-    min-height: 92px
-}
-
-.profile-stats span {
-    display: block;
-    margin-top: 5px;
-    color: var(--muted);
+.profile-hero p {
+    max-width: 920px;
+    margin-top: 4px;
+    color: #b4c1d8;
     font-size: 11px;
     line-height: 1.4
 }
 
-.profile-allocation {
+.profile-coverage {
+    flex: 0 0 auto;
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 6px;
+    text-align: right
+}
+
+.profile-coverage small {
+    color: var(--muted);
+    font-size: 11px
+}
+
+.profile-trait-strip {
     display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    margin: 12px -16px -13px;
+    border-top: 1px solid #31435e;
+    background: #31435e
+}
+
+.profile-trait {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 8px;
+    min-width: 0;
+    padding: 9px 16px;
+    background: #0d1829cc
+}
+
+.profile-trait>i {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--profile-soft);
+    color: #aac7ff;
+    font-size: 13px;
+    font-style: normal
+}
+
+.profile-trait div {
+    display: grid;
+    min-width: 0
+}
+
+.profile-trait small,
+.profile-trait strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.profile-trait small {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: .035em;
+    text-transform: uppercase
+}
+
+.profile-trait strong {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.25
+}
+
+.profile-main-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.62fr) minmax(350px, .72fr);
+    gap: 10px;
+    min-height: 0
+}
+
+.profile-drawdown-panel,
+.profile-kpi-panel,
+.profile-horizon-panel,
+.profile-structure-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    flex-direction: column
+}
+
+.investor-profile-view .panel>.head {
+    min-height: 48px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.investor-profile-view .panel[data-expandable-panel="true"]>.head:first-child {
+    padding-right: 54px
+}
+
+.investor-profile-view .panel-expand-toggle {
+    top: 8px;
+    right: 10px
+}
+
+.investor-profile-view .panel>.head h2 {
+    font-size: 14px
+}
+
+.investor-profile-view .panel>.head p {
+    margin-top: 2px;
+    font-size: 11px
+}
+
+.profile-drawdown-panel>svg {
+    width: 100%;
+    min-height: 200px;
+    flex: 1 1 auto
+}
+
+.profile-risk-grid,
+.profile-risk-divider,
+.profile-trade-baseline {
+    stroke: #31415c;
+    stroke-width: 1
+}
+
+.profile-risk-grid {
+    stroke-dasharray: 5 5
+}
+
+.profile-risk-area {
+    fill: #a88bff1f
+}
+
+.profile-risk-line {
+    fill: none;
+    stroke: #a88bff;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round
+}
+
+.profile-risk-worst {
+    fill: #101a2b;
+    stroke: #d0bdff;
+    stroke-width: 2
+}
+
+.profile-net-buy {
+    fill: var(--green)
+}
+
+.profile-net-sell {
+    fill: var(--red)
+}
+
+.profile-risk-label,
+.profile-risk-date {
+    fill: var(--muted);
+    font-size: 10px
+}
+
+.profile-drawdown-footer {
+    justify-content: space-between;
     gap: 12px;
-    margin-top: 17px
+    min-height: 34px;
+    padding: 6px 12px 8px;
+    border-top: 1px solid var(--line)
 }
 
-.profile-risk-checks {
+.profile-chart-legend {
+    gap: 13px;
+    color: var(--muted);
+    font-size: 10px
+}
+
+.profile-chart-legend .drawdown {
+    color: #a98cff
+}
+
+.profile-chart-legend .buy {
+    color: var(--green)
+}
+
+.profile-chart-legend .sell {
+    color: var(--red)
+}
+
+.profile-drawdown-footer>strong {
+    overflow: hidden;
+    color: #c9d5e9;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.profile-kpi-table {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+    border-collapse: collapse;
+    table-layout: fixed
+}
+
+.profile-kpi-table tr {
+    height: 16.666%
+}
+
+.profile-kpi-table th,
+.profile-kpi-table td {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.profile-kpi-table th {
+    width: 46%;
+    color: #b9c8e1;
+    font-size: 11px;
+    font-weight: 550;
+    text-align: left
+}
+
+.profile-kpi-table th>span:not(.metric-label),
+.profile-kpi-table th>.metric-label {
+    display: flex;
+    align-items: center
+}
+
+.profile-kpi-table th small,
+.profile-kpi-table td small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 400
+}
+
+.profile-kpi-table td {
+    text-align: right
+}
+
+.profile-kpi-table td strong {
+    display: block;
+    color: #eff4ff;
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums
+}
+
+.profile-kpi-table tr:nth-last-child(-n+2) td strong {
+    color: #d8c9ff
+}
+
+.profile-inline-separator {
+    color: #53627b
+}
+
+.profile-scope-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 6px 12px;
+    border-top: 1px solid var(--line);
+    background: #0b1525
+}
+
+.profile-scope-note>span {
+    color: #8fa7cc;
+    font-size: 14px
+}
+
+.profile-scope-note p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.35
+}
+
+.profile-scope-note b {
+    color: #b7c7e0;
+    font-weight: 600
+}
+
+.profile-bottom-layout {
     display: grid;
-    gap: 9px;
-    margin-top: 15px
+    grid-template-columns: minmax(360px, .82fr) minmax(0, 1.35fr);
+    gap: 10px;
+    min-height: 0
 }
 
-.profile-risk-panel aside,
-.profile-intro aside {
-    margin-top: 15px
+.profile-holding-distribution {
+    display: grid;
+    align-content: center;
+    flex: 1 1 auto;
+    gap: 12px;
+    min-height: 0;
+    padding: 10px 12px
+}
+
+.profile-holding-row {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px
+}
+
+.profile-holding-row>strong {
+    color: #b9c8e1;
+    font-size: 11px
+}
+
+.profile-holding-bar {
+    display: flex;
+    height: 20px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #26324a66
+}
+
+.profile-holding-segment {
+    display: grid;
+    min-width: 0;
+    place-items: center;
+    color: #eef4ff;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums
+}
+
+.profile-holding-segment:nth-child(1) {
+    background: #57749d
+}
+
+.profile-holding-segment:nth-child(2) {
+    background: #557fb8
+}
+
+.profile-holding-segment:nth-child(3) {
+    background: #4f8fba
+}
+
+.profile-holding-segment:nth-child(4) {
+    background: #3f9c9c
+}
+
+.profile-holding-legend {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-left: 98px;
+    color: var(--muted);
+    font-size: 10px;
+    text-align: center
+}
+
+.profile-portfolio-map {
+    display: flex;
+    min-height: 96px;
+    flex: 1 1 auto;
+    gap: 3px;
+    padding: 6px
+}
+
+.profile-asset-group {
+    display: flex;
+    min-width: 54px;
+    flex-basis: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 7px;
+    background: #0a1424
+}
+
+.profile-asset-group>header {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 24px;
+    padding: 5px 7px;
+    border-top: 3px solid var(--asset-color);
+    color: #d7e2f3;
+    font-size: 10px
+}
+
+.profile-asset-group>header span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.profile-asset-group>header b {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums
+}
+
+.profile-asset-positions {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    gap: 2px;
+    flex-direction: column
+}
+
+.profile-position-tile {
+    display: grid;
+    min-height: 17px;
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+    padding: 3px 6px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--asset-color) 19%, #101a2b)
+}
+
+.profile-position-tile strong,
+.profile-position-tile small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.profile-position-tile strong {
+    font-size: 10px
+}
+
+.profile-position-tile small {
+    color: #b7c6dc;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums
+}
+
+/* Profil investisseur : une lecture complète dans le premier écran sur ordinateur. */
+@media(min-width:1101px) and (min-height:650px) {
+    main.workspace:has(#profile.active) {
+        display: flex;
+        height: 100dvh;
+        min-height: 0;
+        flex-direction: column;
+        padding: 10px 16px 8px;
+        overflow: hidden
+    }
+
+    main.workspace:has(#profile.active) .workspace-sticky-bar {
+        flex: 0 0 auto;
+        margin: -10px -16px 8px
+    }
+
+    main.workspace:has(#profile.active) #viewHost {
+        min-height: 0;
+        flex: 1 1 auto
+    }
+
+    main.workspace:has(#profile.active) footer {
+        flex: 0 0 auto;
+        margin-top: 5px;
+        font-size: 9px
+    }
+
+    #profile.active {
+        display: grid;
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: auto minmax(300px, 1fr) minmax(145px, .44fr)
+    }
+
+    #profile.active .profile-main-layout,
+    #profile.active .profile-bottom-layout {
+        height: 100%
+    }
+}
+
+@media(min-width:1101px) and (min-height:650px) and (max-height:820px) {
+    .profile-hero {
+        padding-block: 9px
+    }
+
+    .profile-hero h2 {
+        font-size: 17px
+    }
+
+    .profile-trait-strip {
+        margin-top: 8px;
+        margin-bottom: -9px
+    }
+
+    .profile-trait {
+        padding-block: 6px
+    }
+
+    #profile.active {
+        grid-template-rows: auto minmax(285px, 1fr) minmax(130px, .39fr);
+        gap: 7px
+    }
+
+    #profile.active :is(.profile-main-layout, .profile-bottom-layout) {
+        gap: 7px
+    }
+
+    #profile.active .panel>.head {
+        min-height: 42px;
+        padding-block: 6px
+    }
+
+    #profile.active .profile-kpi-table th,
+    #profile.active .profile-kpi-table td {
+        padding-block: 3px
+    }
+
+    #profile.active .profile-kpi-table th small {
+        display: none
+    }
+
+    #profile.active .profile-kpi-table td small {
+        font-size: 9px
+    }
+
+    #profile.active .profile-scope-note {
+        min-height: 32px;
+        padding-block: 4px
+    }
+
+    #profile.active .profile-holding-distribution {
+        gap: 8px;
+        padding-block: 6px
+    }
+
+    #profile.active .profile-horizon-panel>.head p {
+        display: none
+    }
+}
+
+@media(max-width:1100px) {
+    .profile-main-layout {
+        grid-template-columns: 1fr
+    }
+
+    .profile-kpi-panel {
+        min-height: 430px
+    }
+
+    .profile-bottom-layout {
+        grid-template-columns: 1fr
+    }
+
+    .profile-horizon-panel,
+    .profile-structure-panel {
+        min-height: 190px
+    }
+}
+
+@media(max-width:700px) {
+    .profile-hero-copy {
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .profile-coverage {
+        width: 100%;
+        align-items: flex-start;
+        text-align: left
+    }
+
+    .profile-trait-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+
+    .profile-drawdown-panel {
+        min-height: 285px
+    }
+
+    .profile-drawdown-footer {
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .profile-drawdown-footer>strong {
+        text-align: left;
+        white-space: normal
+    }
+
+    .profile-portfolio-map {
+        min-height: 280px;
+        flex-direction: column
+    }
+
+    .profile-asset-group {
+        min-height: 70px
+    }
+
+    .profile-asset-positions {
+        flex-direction: row
+    }
+}
+
+@media(max-width:430px) {
+    .profile-trait-strip {
+        grid-template-columns: 1fr
+    }
+
+    .profile-kpi-table th {
+        width: 58%
+    }
+
+    .profile-kpi-table th,
+    .profile-kpi-table td {
+        padding-inline: 8px
+    }
+
+    .profile-holding-row {
+        grid-template-columns: 1fr
+        gap: 5px
+    }
+
+    .profile-holding-legend {
+        margin-left: 0
+    }
 }
 
 @media(max-width:1100px) {
@@ -309,44 +920,975 @@
     }
 }
 
-.taxbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 15px;
-    padding: 13px 16px;
-    margin-top: 14px;
-    background: #111d31;
-    border: 1px solid var(--line);
-    border-radius: 11px
+/* Frais et change ------------------------------------------------------ */
+.cost-dashboard {
+    --cost-blue: #6ea2ff;
+    --cost-amber: #f5b955;
+    --cost-purple: #a88bff;
+    --cost-grey: #8fa1bb
 }
 
-.taxbar>div {
-    display: flex;
-    align-items: center;
-    gap: 12px
+.cost-dashboard.active {
+    display: grid;
+    gap: 9px
 }
 
-.taxbar label {
+.cost-scope-note {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 11px;
+    border: 1px solid #38527a;
+    border-radius: 9px;
+    background: #0d192b;
+    color: #a9bddb;
+    font-size: 10px
+}
+
+.cost-scope-note>span:first-child {
+    color: #8bb8ff;
+    font-size: 14px
+}
+
+.cost-scope-note p {
+    flex: 1;
+    margin: 0;
+    line-height: 1.35
+}
+
+.cost-scope-note b {
+    color: #dbe9ff
+}
+
+.cost-scope-note>strong {
+    color: #dce8fa;
+    white-space: nowrap
+}
+
+.cost-main-grid {
+    display: grid;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.7fr) minmax(285px, .78fr);
+    gap: 9px
+}
+
+.cost-chart-panel,
+.cost-indicators-panel,
+.cost-currency-panel {
+    min-height: 0;
+    padding: 0;
+    overflow: hidden
+}
+
+.cost-chart-panel,
+.cost-indicators-panel,
+.cost-currency-panel {
+    display: flex;
+    flex-direction: column
+}
+
+.cost-dashboard .panel>.head {
+    min-height: 48px;
+    margin: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.cost-dashboard .panel[data-expandable-panel="true"]>.head:first-child {
+    padding-right: 52px
+}
+
+.cost-dashboard .panel>.head h2 {
+    font-size: 14px
+}
+
+.cost-dashboard .panel>.head p {
+    margin-top: 2px;
+    font-size: 10px
+}
+
+#costChart {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 auto
+}
+
+.cost-metrics-table {
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 auto;
+    border-collapse: collapse;
+    table-layout: fixed
+}
+
+.cost-metrics-table tr {
+    height: auto
+}
+
+.cost-metrics-table th,
+.cost-metrics-table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.cost-metrics-table th {
+    width: 46%;
+    color: #bac8dd;
+    font-size: 10px;
+    font-weight: 650;
+    text-align: left
+}
+
+.cost-metrics-table td {
+    text-align: right
+}
+
+.cost-metrics-table :is(th, td)>small {
+    display: block;
+    margin-top: 2px;
     color: var(--muted);
-    font-size: 12px
+    font-size: 8.5px;
+    font-weight: 400;
+    line-height: 1.25
 }
 
-.taxbar input {
-    width: 78px;
-    margin-left: 6px
+.cost-metrics-table td>strong {
+    display: block;
+    color: #edf4ff;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums
 }
 
-.taxbar .switch {
-    display: inline-flex
+.cost-metrics-table .cost-total-row th,
+.cost-metrics-table .cost-total-row td {
+    border-bottom: 2px solid #f5b95570;
+    background: #f5b9550c
 }
 
-@media(max-width:650px) {
+.cost-metrics-table .cost-total-row td>strong {
+    color: var(--cost-amber);
+    font-size: 17px
+}
 
-    .taxbar,
-    .taxbar>div {
-        align-items: flex-start;
+.cost-metrics-table .cost-tax-summary {
+    color: #a9b8ce
+}
+
+.cost-metrics-table .cost-tax-summary>b {
+    color: var(--cost-purple);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums
+}
+
+.cost-component-rows tr {
+    background: linear-gradient(90deg, #16243a55, transparent 58%)
+}
+
+.cost-component-rows tr:not(.selected) {
+    opacity: .58;
+    background: transparent
+}
+
+.cost-component-rows tr.selected th {
+    box-shadow: inset 3px 0 var(--series-color)
+}
+
+.cost-component-rows th {
+    padding-left: 20px
+}
+
+.cost-component-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px
+}
+
+.cost-component-label input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    flex: 0 0 auto;
+    accent-color: var(--series-color);
+    cursor: pointer
+}
+
+.cost-component-label span {
+    cursor: pointer
+}
+
+.cost-component-rows tr[data-cost-component="withholding"] td>strong {
+    color: var(--cost-purple)
+}
+
+.cost-component-rows tr[data-cost-component="taxes"] td>strong {
+    color: var(--cost-amber)
+}
+
+.cost-component-rows tr[data-cost-component="fx"] td>strong {
+    color: var(--cost-blue)
+}
+
+.cost-component-rows tr[data-cost-component="other"] td>strong {
+    color: var(--cost-grey)
+}
+
+.cost-metrics-table .cost-rate-row th,
+.cost-metrics-table .cost-rate-row td {
+    border-top: 1px dashed #6ea2ff65
+}
+
+.cost-metrics-table .cost-rate-row td>strong {
+    color: var(--cost-blue)
+}
+
+.cost-metrics-table .metric-label {
+    display: inline-flex;
+    align-items: center
+}
+
+.cost-currency-scroll {
+    min-height: 0;
+    flex: 1 1 auto
+}
+
+.cost-currency-table {
+    min-width: 760px
+}
+
+.cost-currency-table th:first-child,
+.cost-currency-table td:first-child,
+.cost-currency-table th:nth-child(2),
+.cost-currency-table td:nth-child(2) {
+    text-align: left
+}
+
+.cost-currency-table th:not(:first-child):not(:nth-child(2)),
+.cost-currency-table td:not(:first-child):not(:nth-child(2)) {
+    text-align: right
+}
+
+.cost-currency-table td>b {
+    color: #e5edfa
+}
+
+.cost-currency-table td>small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 8.5px
+}
+
+@media(min-width:1101px) and (min-height:650px) {
+    main.workspace:has(#costs.active) {
+        display: flex;
+        height: 100dvh;
+        min-height: 0;
+        flex-direction: column;
+        padding: 10px 16px 8px;
+        overflow: hidden
+    }
+
+    main.workspace:has(#costs.active) .workspace-sticky-bar {
+        flex: 0 0 auto;
+        margin: -10px -16px 8px
+    }
+
+    main.workspace:has(#costs.active) #viewHost {
+        min-height: 0;
+        flex: 1 1 auto
+    }
+
+    main.workspace:has(#costs.active) footer {
+        flex: 0 0 auto;
+        margin-top: 5px;
+        font-size: 9px
+    }
+
+    #costs.active {
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: auto minmax(275px, 1.6fr) minmax(155px, .72fr)
+    }
+
+    #costs.active .cost-main-grid,
+    #costs.active .cost-currency-panel {
+        height: 100%
+    }
+}
+
+@media(min-width:1101px) and (min-height:650px) and (max-height:760px) {
+    #costs.active {
+        gap: 6px;
+        grid-template-rows: auto minmax(230px, 1.45fr) minmax(130px, .68fr)
+    }
+
+    #costs.active .cost-main-grid {
+        gap: 6px
+    }
+
+    #costs.active .cost-scope-note {
+        min-height: 28px;
+        padding-block: 4px
+    }
+
+    #costs.active .panel>.head {
+        min-height: 40px;
+        padding-block: 5px
+    }
+
+    #costs.active .cost-metrics-table th,
+    #costs.active .cost-metrics-table td {
+        padding-block: 3px
+    }
+
+    #costs.active .cost-component-rows th,
+    #costs.active .cost-component-rows td {
+        padding-block: 2px
+    }
+
+    #costs.active .cost-component-rows th>small {
+        display: none
+    }
+
+    #costs.active .cost-currency-table :is(th, td) {
+        padding-block: 4px
+    }
+}
+
+@media(max-width:1100px) {
+    .cost-main-grid {
+        grid-template-columns: 1fr
+    }
+
+    .cost-chart-panel {
+        min-height: 340px
+    }
+
+    .cost-indicators-panel {
+        min-height: 360px
+    }
+
+    .cost-currency-panel {
+        min-height: 240px
+    }
+}
+
+@media(max-width:700px) {
+    .cost-scope-note {
+        align-items: stretch;
         flex-direction: column
+    }
+
+    .cost-scope-note>strong {
+        align-self: flex-start
+    }
+
+    .cost-metrics-table th {
+        width: 50%
+    }
+}
+
+/* Dividendes et intérêts ----------------------------------------------- */
+.income-dashboard {
+    --income-green: #35d39e;
+    --income-blue: #6ea2ff;
+    --income-purple: #a88bff;
+    --income-amber: #f5b955
+}
+
+.income-dashboard.active {
+    display: grid;
+    gap: 9px
+}
+
+.income-scope-note,
+.income-chart-legend {
+    display: flex;
+    align-items: center
+}
+
+.income-scope-note {
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 34px;
+    padding: 7px 11px;
+    border: 1px solid #355070;
+    border-radius: 10px;
+    background: #101c2f;
+    color: #b9c7dc;
+    font-size: 10px
+}
+
+.income-scope-note>span {
+    flex: 0 0 auto;
+    color: #8fb2e8;
+    font-size: 14px
+}
+
+.income-scope-note p {
+    min-width: 0;
+    margin: 0;
+    flex: 1 1 auto
+}
+
+.income-scope-note b {
+    color: #dbe8fa
+}
+
+.income-scope-note>strong {
+    flex: 0 0 auto;
+    color: #9eb1cf;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap
+}
+
+.income-main-grid,
+.income-bottom-grid {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    gap: 9px
+}
+
+.income-main-grid {
+    grid-template-columns: minmax(0, 1.75fr) minmax(340px, .78fr)
+}
+
+.income-bottom-grid {
+    grid-template-columns: minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.25fr)
+}
+
+.income-chart-panel,
+.income-indicators-panel,
+.income-payers-panel,
+.income-withholding-panel,
+.income-payments-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    flex-direction: column
+}
+
+.income-dashboard .panel>.head {
+    min-height: 48px;
+    margin: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.income-dashboard .panel[data-expandable-panel="true"]>.head:first-child {
+    padding-right: 52px
+}
+
+.income-dashboard .panel>.head h2 {
+    font-size: 14px
+}
+
+.income-dashboard .panel>.head p {
+    margin-top: 2px;
+    font-size: 10px
+}
+
+.income-dashboard .quality-status {
+    padding: 6px 9px;
+    font-size: 10px
+}
+
+#incomeChart {
+    width: 100%;
+    height: 100%;
+    min-height: 205px;
+    flex: 1 1 auto
+}
+
+.income-zero-line {
+    stroke: #71809a88;
+    stroke-width: 1
+}
+
+.income-bar {
+    stroke: #0d1728;
+    stroke-width: .7
+}
+
+.income-chart-legend {
+    min-height: 30px;
+    gap: 15px;
+    padding: 5px 12px 7px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 10px
+}
+
+.income-chart-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px
+}
+
+.income-chart-legend i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px
+}
+
+.income-chart-legend i.dividends {
+    background: var(--income-green)
+}
+
+.income-chart-legend i.cash-interest {
+    background: repeating-linear-gradient(135deg, #497dca 0 3px, #9fc0ff 3px 4px)
+}
+
+.income-chart-legend i.lending-interest {
+    background: radial-gradient(circle, #d2c3ff 0 1px, #725ab4 1.5px)
+}
+
+.income-chart-legend i.other-interest {
+    background: repeating-linear-gradient(0deg, #ae7d2d 0 3px, #ffe09b 3px 4px)
+}
+
+.income-metrics-table {
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 auto;
+    border-collapse: collapse;
+    table-layout: fixed
+}
+
+.income-metrics-table tr {
+    height: 12.5%
+}
+
+.income-metrics-table th,
+.income-metrics-table td {
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.income-metrics-table th {
+    width: 45%;
+    color: #bac8dd;
+    font-size: 10px;
+    font-weight: 600;
+    text-align: left
+}
+
+.income-metrics-table th>small,
+.income-metrics-table td>small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 400;
+    line-height: 1.25
+}
+
+.income-metrics-table td {
+    text-align: right
+}
+
+.income-metrics-table td>strong {
+    display: block;
+    color: #edf4ff;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums
+}
+
+.income-metrics-table .income-primary-metric td>strong {
+    color: var(--income-green);
+    font-size: 17px
+}
+
+.income-metrics-table .income-calculation-row th,
+.income-metrics-table .income-calculation-row td {
+    background: #09142645
+}
+
+.income-metrics-table .income-calculation-row th {
+    position: relative;
+    padding-left: 30px
+}
+
+.income-metrics-table .income-calculation-row th::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 14px;
+    border-left: 1px solid #60789c52;
+    content: ""
+}
+
+.income-calculation-label {
+    display: grid;
+    grid-template-columns: 15px minmax(0, 1fr);
+    align-items: center;
+    gap: 5px
+}
+
+.income-calculation-label i {
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 800;
+    text-align: center
+}
+
+.income-positive-row .income-calculation-label i,
+.income-positive-row td>strong,
+.income-subtotal-row .income-calculation-label i,
+.income-subtotal-row td>strong,
+.income-total-row .income-calculation-label i,
+.income-total-row td>strong {
+    color: var(--income-green)
+}
+
+.income-negative-row .income-calculation-label i,
+.income-negative-row td>strong {
+    color: var(--red)
+}
+
+.income-metrics-table .income-subtotal-row th,
+.income-metrics-table .income-subtotal-row td {
+    border-top: 1px dashed #35d39e70
+}
+
+.income-metrics-table .income-total-row th,
+.income-metrics-table .income-total-row td {
+    border-bottom: 2px solid #35d39e85;
+    background: #35d39e12
+}
+
+.income-metrics-table .income-total-row td>strong {
+    font-size: 17px
+}
+
+.income-metrics-table .income-rate-start th,
+.income-metrics-table .income-rate-start td {
+    border-top: 2px solid var(--line)
+}
+
+.income-metrics-table .metric-label {
+    display: inline-flex;
+    align-items: center
+}
+
+.income-payers {
+    display: grid;
+    min-height: 0;
+    align-content: center;
+    flex: 1 1 auto;
+    gap: 5px;
+    padding: 6px 12px 8px;
+    overflow: auto;
+    scrollbar-width: thin
+}
+
+.income-payer-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    min-width: 0
+}
+
+.income-payer-name,
+.income-payer-value {
+    display: grid;
+    min-width: 0
+}
+
+.income-payer-name strong,
+.income-payer-name small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.income-payer-name strong,
+.income-payer-value b {
+    color: #dbe6f7;
+    font-size: 10px
+}
+
+.income-payer-name small,
+.income-payer-value small {
+    color: var(--muted);
+    font-size: 9px
+}
+
+.income-payer-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums
+}
+
+.income-payer-track {
+    grid-column: 1 / -1;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #27364d
+}
+
+.income-payer-track i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--income-green)
+}
+
+.income-countries {
+    display: grid;
+    min-height: 0;
+    align-content: center;
+    flex: 1 1 auto;
+    padding: 5px 11px 7px;
+    overflow: auto;
+    scrollbar-width: thin
+}
+
+.income-country-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 27px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums
+}
+
+.income-country-row:last-child {
+    border-bottom: 0
+}
+
+.income-country-row>span {
+    display: grid;
+    min-width: 0
+}
+
+.income-country-row strong,
+.income-country-row small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.income-country-row strong,
+.income-country-row>b {
+    color: #dbe6f7;
+    font-size: 10px
+}
+
+.income-country-row small {
+    color: var(--muted);
+    font-size: 8px
+}
+
+.income-country-row em {
+    min-width: 48px;
+    color: var(--income-amber);
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 700;
+    text-align: right
+}
+
+.income-payment-scroll {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    scrollbar-width: thin
+}
+
+.income-payment-table {
+    width: 100%;
+    min-width: 560px
+}
+
+.income-payment-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #172238
+}
+
+.income-payment-table :is(th, td) {
+    padding: 6px 9px;
+    font-size: 9px
+}
+
+.income-payment-table :is(th, td):last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap
+}
+
+.income-payment-origin strong,
+.income-payment-origin small {
+    display: block;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.income-payment-origin small {
+    margin-top: 1px;
+    color: var(--muted);
+    font-size: 8px
+}
+
+.income-kind {
+    display: inline-flex;
+    min-width: 62px;
+    justify-content: center;
+    padding: 3px 6px;
+    border: 1px solid #6e83aa55;
+    border-radius: 999px;
+    color: #c4d3e9;
+    font-size: 8px;
+    font-weight: 700
+}
+
+.income-kind.dividend {
+    border-color: #35d39e55;
+    color: var(--income-green)
+}
+
+.income-kind.interest {
+    border-color: #6ea2ff66;
+    color: #9abaff
+}
+
+.income-chart-panel.panel-expanded #incomeChart {
+    height: auto;
+    min-height: 390px
+}
+
+@media(min-width:1101px) and (min-height:650px) {
+    main.workspace:has(#dividends.active) {
+        display: flex;
+        height: 100dvh;
+        min-height: 0;
+        padding: 10px 16px 8px;
+        overflow: hidden;
+        flex-direction: column
+    }
+
+    main.workspace:has(#dividends.active) .workspace-sticky-bar {
+        flex: 0 0 auto;
+        margin: -10px -16px 8px
+    }
+
+    main.workspace:has(#dividends.active) #viewHost {
+        min-height: 0;
+        flex: 1 1 auto
+    }
+
+    main.workspace:has(#dividends.active) footer {
+        flex: 0 0 auto;
+        margin-top: 5px;
+        font-size: 9px
+    }
+
+    #dividends.active {
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: auto minmax(280px, 1.55fr) minmax(175px, .72fr)
+    }
+
+    #dividends.active :is(.income-main-grid, .income-bottom-grid) {
+        height: 100%
+    }
+}
+
+@media(min-width:1101px) and (min-height:650px) and (max-height:760px) {
+    #dividends.active {
+        gap: 6px;
+        grid-template-rows: auto minmax(235px, 1.35fr) minmax(150px, .8fr)
+    }
+
+    #dividends.active :is(.income-main-grid, .income-bottom-grid) {
+        gap: 6px
+    }
+
+    #dividends.active .income-scope-note {
+        min-height: 28px;
+        padding-block: 4px
+    }
+
+    #dividends.active .panel>.head {
+        min-height: 40px;
+        padding-block: 5px
+    }
+
+    #dividends.active .income-metrics-table th,
+    #dividends.active .income-metrics-table td {
+        padding-block: 2px
+    }
+
+    #dividends.active .income-metrics-table th>small {
+        display: none
+    }
+
+    #dividends.active .income-payers {
+        gap: 3px;
+        padding-block: 4px
+    }
+
+    #dividends.active .income-payment-table :is(th, td) {
+        padding-block: 4px
+    }
+}
+
+@media(max-width:1100px) {
+    .income-main-grid,
+    .income-bottom-grid {
+        grid-template-columns: 1fr
+    }
+
+    .income-chart-panel {
+        min-height: 340px
+    }
+
+    .income-indicators-panel {
+        min-height: 390px
+    }
+
+    .income-payers-panel,
+    .income-withholding-panel,
+    .income-payments-panel {
+        min-height: 260px
+    }
+}
+
+@media(max-width:700px) {
+    .income-scope-note {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .income-scope-note>strong {
+        align-self: flex-start
+    }
+
+    .income-chart-legend {
+        flex-wrap: wrap
+    }
+}
+
+@media(max-width:430px) {
+    .income-metrics-table th {
+        width: 52%
+    }
+
+    .income-metrics-table th,
+    .income-metrics-table td {
+        padding-inline: 8px
     }
 }
 
@@ -528,6 +2070,58 @@
 .tax-actions-panel,
 .tax-details {
     margin-top: 14px
+}
+
+.tax-withholding-panel {
+    margin-top: 14px
+}
+
+.tax-withholding-summary {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-items: end;
+    column-gap: 9px;
+    font-variant-numeric: tabular-nums
+}
+
+.tax-withholding-summary>small {
+    color: var(--muted);
+    font-size: 10px
+}
+
+.tax-withholding-summary>strong {
+    color: var(--red);
+    font-size: 18px
+}
+
+.tax-withholding-summary>.quality-status {
+    grid-column: 1 / -1;
+    margin-top: 3px
+}
+
+.tax-withholding-table th:first-child,
+.tax-withholding-table td:first-child {
+    text-align: left
+}
+
+.tax-withholding-table th:not(:first-child),
+.tax-withholding-table td:not(:first-child) {
+    text-align: right
+}
+
+.tax-withholding-table td:first-child small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 9px
+}
+
+.tax-withholding-note {
+    margin: 10px 0 0;
+    color: #d7b66f;
+    font-size: 10px;
+    line-height: 1.4
 }
 
 .tax-simple-matrix th:nth-child(1),

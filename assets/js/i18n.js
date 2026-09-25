@@ -16,6 +16,17 @@
   const REVERSE_FRAGMENTS = FRAGMENTS.map(([fr, en]) => [en, fr])
     .sort((left, right) => right[0].length - left[0].length);
   const RULES = [
+    [/^([\d\s.,]+) \/ mois$/u, '$1 / month', /^([\d\s.,]+) \/ month$/u, '$1 / mois'],
+    [/^([\d\s.,]+)× \/ an$/u, '$1× / year', /^([\d\s.,]+)× \/ year$/u, '$1× / an'],
+    [/^(\d+) mois analysés$/u, '$1 months analysed', /^(\d+) months analysed$/u, '$1 mois analysés'],
+    [/^(\d+) mois observés$/u, '$1 months observed', /^(\d+) months observed$/u, '$1 mois observés'],
+    [/^(\d+) mois sous un sommet$/u, '$1 months below a peak', /^(\d+) months below a peak$/u, '$1 mois sous un sommet'],
+    [/^(\d+) opérations sur (\d+) mois$/u, '$1 transactions over $2 months', /^(\d+) transactions over (\d+) months$/u, '$1 opérations sur $2 mois'],
+    [/^(\d+) des (\d+) semaines$/u, '$1 of $2 weeks', /^(\d+) of (\d+) weeks$/u, '$1 des $2 semaines'],
+    [/^(\d+) rendement\(s\) mensuel\(s\)$/u, '$1 monthly return(s)', /^(\d+) monthly return\(s\)$/u, '$1 rendement(s) mensuel(s)'],
+    [/^(\d+) vente\(s\) · ([\d\s.,]+ %) gagnante\(s\)$/u, '$1 sale(s) · $2 winning', /^(\d+) sale\(s\) · ([\d\s.,]+ %) winning$/u, '$1 vente(s) · $2 gagnante(s)'],
+    [/^(\d+) vente\(s\) · (\d+) ouverte\(s\)$/u, '$1 sale(s) · $2 open', /^(\d+) sale\(s\) · (\d+) open$/u, '$1 vente(s) · $2 ouverte(s)'],
+    [/^([\d\s.,]+) j$/u, '$1 days', /^([\d\s.,]+) days$/u, '$1 j'],
     [/^(\d+) opération\(s\)$/u, '$1 operation(s)', /^(\d+) operation\(s\)$/u, '$1 opération(s)'],
     [/^(\d+) opérations$/u, '$1 transactions', /^(\d+) transactions$/u, '$1 opérations'],
     [/^(\d+) position\(s\) ouverte\(s\)$/u, '$1 open position(s)', /^(\d+) open position\(s\)$/u, '$1 position(s) ouverte(s)'],
@@ -59,17 +70,29 @@
         return `${leading}${source.replace(pattern, requestedLocale === 'en-GB' ? enReplacement : frReplacement)}${trailing}`;
       }
     }
-    const fragments = requestedLocale === 'en-GB' ? FRAGMENTS : REVERSE_FRAGMENTS;
-    let translatedSource = source;
-    fragments.forEach(([from, to]) => {
-      if (translatedSource.includes(from)) translatedSource = translatedSource.split(from).join(to);
-    });
+    const fragments = requestedLocale === 'en-GB' ? FRAGMENTS : REVERSE_FRAGMENTS,
+      protectedFragments = requestedLocale === 'en-GB' ? REVERSE_FRAGMENTS : FRAGMENTS;
+    let translatedSource = '', cursor = 0;
+    while (cursor < source.length) {
+      const match = fragments.find(([from]) => source.startsWith(from, cursor)),
+        protectedMatch = protectedFragments.find(([target]) => source.startsWith(target, cursor));
+      if (protectedMatch && (!match || protectedMatch[0].length >= match[0].length)) {
+        translatedSource += protectedMatch[0];
+        cursor += protectedMatch[0].length;
+      } else if (match) {
+        translatedSource += match[1];
+        cursor += match[0].length;
+      } else {
+        translatedSource += source[cursor];
+        cursor++
+      }
+    }
     if (translatedSource !== source) return `${leading}${translatedSource}${trailing}`;
     return value;
   }
 
   function translateElement(element) {
-    if (!(element instanceof Element) || element.matches('script, style')) return;
+    if (!(element instanceof Element) || element.matches('script, style, [translate="no"]')) return;
     ['title', 'placeholder', 'aria-label', 'data-info'].forEach(attribute => {
       if (element.hasAttribute(attribute)) {
         const current = element.getAttribute(attribute);

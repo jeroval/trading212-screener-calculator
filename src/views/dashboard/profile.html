@@ -1,56 +1,69 @@
-<section class="view" id="profile">
- <p class="view-period">Historique analysé : <b id="profilePeriod">—</b></p>
- <article class="panel profile-intro">
-  <div class="head">
-   <div><h2>Profil investisseur observé</h2><p>Comportement mesuré à partir des opérations et du portefeuille actuel</p></div>
-   <span class="quality-status info" id="profileDataStatus">Données requises</span>
+<section class="view investor-profile-view" id="profile">
+ <article class="profile-hero">
+  <div class="profile-hero-copy">
+   <div class="profile-hero-heading">
+    <span class="profile-eyebrow">Portrait fondé sur les décisions observées</span>
+    <h2 id="profileHeadline">Votre manière d’investir, en un regard</h2>
+    <p id="profileSummary">Une lecture factuelle de votre cadence, de votre horizon et du risque effectivement observé.</p>
+   </div>
+   <div class="profile-coverage">
+    <span class="quality-status info" id="profileDataStatus">Données requises</span>
+    <small>Historique analysé : <b id="profilePeriod">—</b></small>
+   </div>
   </div>
-  <div class="profile-traits" id="profileTraits"></div>
-  <aside>Ce profil décrit l’activité du compte. Il ne remplace pas une évaluation personnelle de la tolérance au risque, de la capacité à subir des pertes, des objectifs et des besoins de liquidité.</aside>
+  <div class="profile-trait-strip" id="profileTraits" aria-label="Synthèse du profil observé"></div>
  </article>
 
- <h2 class="profile-section-title">Performance du compte</h2>
- <section class="realized-cards profile-cards">
-  <article><small>Gain sur apports nets</small><strong id="profileSimpleReturn">—</strong><span id="profileSimpleReturnDetail">Valeur actuelle et historique complet requis</span></article>
-  <article><small>Rendement moyen par vente</small><strong id="profileAverageTradeReturn">—</strong><span>Moyenne non pondérée</span></article>
-  <article><small>Rendement médian par vente</small><strong id="profileMedianTradeReturn">—</strong><span>Moins sensible aux valeurs extrêmes</span></article>
- </section>
-
- <div class="grid profile-grid">
-  <article class="panel">
-   <h2>Activité et horizon observés</h2>
-   <p>Achats et ventes sur toute la couverture disponible</p>
-   <div class="stats profile-stats">
-    <div><small>Opérations par mois</small><strong id="profileTradesPerMonth">—</strong><span id="profileTradeCount">—</span></div>
-    <div><small>Jours actifs par mois</small><strong id="profileActiveDays">—</strong><span>Jours avec achat ou vente</span></div>
-    <div><small>Semaines actives</small><strong id="profileActiveWeeks">—</strong><span id="profileActiveWeeksDetail">—</span></div>
-    <div><small>Durée des positions clôturées</small><strong id="profileClosedHolding">—</strong><span>Estimation FIFO pondérée par quantité</span></div>
-    <div><small>Ancienneté des positions ouvertes</small><strong id="profileOpenHolding">—</strong><span id="profileOpenHoldingDetail">Portefeuille actuel requis</span></div>
+ <div class="profile-main-layout">
+  <article class="panel profile-drawdown-panel">
+   <div class="head">
+    <div>
+     <h2><span class="metric-label">Comportement pendant les baisses <button type="button" class="metric-info-trigger" aria-label="Explication : décisions pendant les baisses" aria-expanded="false" data-info="Compare les achats et les ventes de titres aux mois où la valeur estimée du portefeuille se situait sous son précédent sommet. Cette observation décrit les décisions passées ; elle ne mesure pas à elle seule votre tolérance psychologique au risque.">🛈</button></span></h2>
+     <p>Drawdown et solde des achats–ventes de titres</p>
+    </div>
+    <span class="quality-status info" id="profileRiskBehaviorStatus">Historique requis</span>
+   </div>
+   <svg id="profileRiskBehaviorChart" aria-label="Drawdown et décisions nettes pendant les baisses"></svg>
+   <div class="profile-drawdown-footer">
+    <div class="profile-chart-legend"><span class="drawdown">● Drawdown</span><span class="buy">▲ Achats nets</span><span class="sell">▼ Ventes nettes</span></div>
+    <strong id="profileRiskBehaviorSummary">Données insuffisantes</strong>
    </div>
   </article>
-  <article class="panel">
-   <h2>Concentration actuelle</h2>
-   <p>Poids calculés à partir de la valeur actuelle des positions</p>
-   <div class="stats profile-stats">
-    <div><small>Nombre de positions</small><strong id="profilePositionCount">—</strong><span>Positions valorisées</span></div>
-    <div><small>Position moyenne</small><strong id="profileMeanPosition">—</strong><span>Égal à 100 % ÷ nombre de positions</span></div>
-    <div><small>Position médiane</small><strong id="profileMedianPosition">—</strong><span>Poids central du portefeuille</span></div>
-    <div><small>Plus grande position</small><strong id="profileLargestPosition">—</strong><span>Poids individuel maximal</span></div>
-    <div><small>Trois premières positions</small><strong id="profileTopThree">—</strong><span>Concentration cumulée</span></div>
-    <div><small>Positions effectives</small><strong id="profileEffectivePositions">—</strong><span>Inverse de l’indice de concentration</span></div>
+
+  <article class="panel profile-kpi-panel">
+   <div class="head">
+    <div><h2>Repères clés</h2><p>Comportement, décisions et risque observé</p></div>
    </div>
+   <table class="profile-kpi-table">
+    <caption class="sr-only">Indicateurs décrivant le comportement de l’investisseur</caption>
+    <tbody>
+     <tr><th scope="row"><span>Activité</span><small>Cadence et régularité</small></th><td><strong id="profileTradesPerMonth">—</strong><small><span id="profileTradeCount">Historique requis</span><span class="profile-inline-separator"> · </span><span id="profileActiveWeeks">—</span> semaines actives</small><span class="sr-only" id="profileActiveWeeksDetail">Historique requis</span></td></tr>
+     <tr><th scope="row"><span class="metric-label">Horizon de détention <button type="button" class="metric-info-trigger" aria-label="Explication : détention clôturée" aria-expanded="false" data-info="Durée médiane entre achat et vente selon un rapprochement FIFO. Les lots sont pondérés par leur coût documenté lorsque celui-ci est disponible.">🛈</button></span><small>Médiane des positions clôturées</small></th><td><strong id="profileClosedHolding">—</strong><small>Positions ouvertes : <span id="profileOpenHolding">—</span></small><span class="sr-only" id="profileClosedHoldingDetail">Historique compatible requis</span><span class="sr-only" id="profileOpenHoldingDetail">Portefeuille actuel requis</span></td></tr>
+     <tr><th scope="row"><span class="metric-label">Rotation annualisée <button type="button" class="metric-info-trigger" aria-label="Explication : rotation annualisée" aria-expanded="false" data-info="Minimum des achats et des ventes de titres, rapporté au capital moyen puis annualisé. Les apports seuls ne sont donc pas interprétés comme une rotation du portefeuille.">🛈</button></span><small>Renouvellement du portefeuille</small></th><td><strong id="profileTurnover">—</strong><small id="profileTurnoverDetail">Capital historique requis</small></td></tr>
+     <tr><th scope="row"><span class="metric-label">Profit factor <button type="button" class="metric-info-trigger" aria-label="Explication : profit factor" aria-expanded="false" data-info="Somme des gains réalisés divisée par la valeur absolue des pertes réalisées. Cet indicateur complète le taux de ventes gagnantes sans préjuger des positions encore ouvertes.">🛈</button></span><small>Efficacité des ventes</small></th><td><strong id="profileProfitFactor">—</strong><small id="profileProfitFactorDetail">Ventes calculables requises</small></td></tr>
+     <tr><th scope="row"><span class="metric-label">Volatilité annualisée <button type="button" class="metric-info-trigger" aria-label="Explication : volatilité annualisée" aria-expanded="false" data-info="Variabilité annualisée des rendements mensuels estimés, après neutralisation des flux externes. Elle décrit le risque observé, pas la perte maximale future.">🛈</button></span><small>Variabilité des rendements</small></th><td><strong id="profileVolatility">—</strong><small id="profileVolatilityDetail">Historique de valorisation requis</small></td></tr>
+     <tr><th scope="row"><span class="metric-label">Drawdown maximal <button type="button" class="metric-info-trigger" aria-label="Explication : drawdown maximal" aria-expanded="false" data-info="Plus forte baisse de la valeur estimée du portefeuille entre un sommet et le point bas suivant, positions ouvertes comprises.">🛈</button></span><small>Baisse depuis un sommet</small></th><td><strong id="profileMaxDrawdown">—</strong><small id="profileMaxDrawdownDetail">Historique de valorisation requis</small></td></tr>
+    </tbody>
+   </table>
+   <aside class="profile-scope-note" id="profileRiskNotice"><span aria-hidden="true">🛈</span><p><b>Risque observé uniquement.</b> La tolérance personnelle ne peut pas être déduite du portefeuille.</p></aside>
   </article>
  </div>
 
- <div class="grid profile-grid">
-  <article class="panel wide">
-   <div class="head"><div><h2>Allocation par classe d’actifs</h2><p>Classification fournie par les métadonnées Trading 212</p></div><span class="quality-status info" id="profileAllocationStatus">API requise</span></div>
-   <div id="profileAllocation" class="profile-allocation"><div class="empty">Connectez l’API pour obtenir les types d’instruments.</div></div>
+ <div class="profile-bottom-layout">
+  <article class="panel profile-horizon-panel">
+   <div class="head">
+    <div><h2>Horizon des positions</h2><p>Répartition par durée plutôt qu’une moyenne isolée</p></div>
+    <span class="quality-status info" id="profileHoldingStatus">Historique requis</span>
+   </div>
+   <div class="profile-holding-distribution" id="profileHoldingDistribution"></div>
   </article>
-  <article class="panel profile-risk-panel">
-   <div class="head"><div><h2>Évaluation du risque</h2><p>Couverture des dimensions nécessaires</p></div><span class="quality-status warn" id="profileRiskStatus">Évaluation partielle</span></div>
-   <div id="profileRiskChecks" class="profile-risk-checks"></div>
-   <aside id="profileRiskNotice">Aucun score global n’est produit à partir des seules transactions.</aside>
+
+  <article class="panel profile-structure-panel">
+   <div class="head">
+    <div><h2><span class="metric-label">Structure actuelle <button type="button" class="metric-info-trigger" aria-label="Explication : classification des instruments" aria-expanded="false" data-info="Classification locale fondée d’abord sur le type fourni par l’API, puis sur les mots-clés du nom complet. Un fonds de sociétés minières ou énergétiques reste classé dans ETF – Actions ; seuls les instruments directement liés aux métaux, indices, contrats ou swaps de matières premières changent de catégorie.">🛈</button></span></h2><p><span id="profilePositionCount">—</span> position(s) · top 3 <b id="profileTopThree">—</b> · <b id="profileEffectivePositions">—</b> positions effectives</p></div>
+    <span class="quality-status info" id="profileAllocationStatus">API requise</span>
+   </div>
+   <div class="profile-portfolio-map" id="profilePortfolioMap"><div class="empty">Connectez l’API pour visualiser le portefeuille actuel.</div></div>
   </article>
  </div>
 </section>

@@ -453,7 +453,9 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("const uiLocale", application)
         self.assertIn("const FRAGMENTS", i18n)
         self.assertIn("const REVERSE_FRAGMENTS", i18n)
-        self.assertIn("translatedSource.split(from).join(to)", i18n)
+        self.assertIn("while (cursor < source.length)", i18n)
+        self.assertIn("protectedFragments.find", i18n)
+        self.assertIn("source.startsWith(from, cursor)", i18n)
         self.assertIn("['title', 'placeholder', 'aria-label', 'data-info']", i18n)
         self.assertIn("'Cashback': 'Cashback'", translations)
         self.assertIn("document.addEventListener('portfolio:languagechange'", application)
@@ -667,13 +669,15 @@ class CoverageInterfaceTests(unittest.TestCase):
         performance = view_source("performance")
         application = APPLICATION.read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
+        base_styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
+        feature_styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         identifiers = set(re.findall(r'id="([^"]+)"', profile))
         required = {
-            "profileSimpleReturn", "profileTradesPerMonth",
-            "profileActiveWeeks", "profileClosedHolding", "profileOpenHolding",
-            "profileAverageTradeReturn", "profileMedianTradeReturn",
-            "profileLargestPosition", "profileTopThree",
-            "profileEffectivePositions", "profileAllocation", "profileRiskChecks",
+            "profileTradesPerMonth", "profileActiveWeeks", "profileClosedHolding",
+            "profileOpenHolding", "profileTurnover", "profileProfitFactor",
+            "profileVolatility", "profileMaxDrawdown", "profileTraits",
+            "profileRiskBehaviorChart", "profileHoldingDistribution",
+            "profilePortfolioMap", "profileTopThree", "profileEffectivePositions",
         }
         self.assertTrue(required.issubset(identifiers))
         self.assertIn('id="performanceXirr"', performance)
@@ -683,9 +687,35 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("function profileXirr", application)
         self.assertIn("function renderPerformanceXirr", application)
         self.assertIn("function profileHoldingMetrics", application)
-        self.assertIn("Estimation FIFO", profile)
-        self.assertIn("Aucun score global", profile)
+        self.assertIn("rapprochement FIFO", profile)
+        self.assertIn("Comportement, décisions et risque observé", profile)
+        self.assertIn("Risque observé uniquement", profile)
+        self.assertEqual(profile.count('class="profile-kpi-table"'), 1)
+        self.assertIn("function profileDecisionTimeline", application)
+        self.assertIn("function renderProfileDecisionChart", application)
+        self.assertIn("enableChartHover(svg, hover, { left, right: W - right", application)
+        self.assertIn("{ label: 'Drawdown', value: P.format(point.drawdown || 0)", application)
+        self.assertIn("{ label: 'Achats', value: money.format(point.buyVolume)", application)
+        self.assertIn("{ label: 'Ventes', value: money.format(point.sellVolume)", application)
+        self.assertRegex(feature_styles, r'(?s)\.investor-profile-view \.panel\[data-expandable-panel="true"\]>\.head:first-child\s*\{[^}]*padding-right:\s*54px')
+        self.assertRegex(feature_styles, r'(?s)\.profile-drawdown-panel>svg\s*\{[^}]*min-height:\s*200px')
+        self.assertNotRegex(feature_styles, r'\.profile-drawdown-panel\s+svg\s*\{')
+        self.assertIn("function renderProfileHoldingDistribution", application)
+        self.assertIn("function renderProfilePortfolioMap", application)
+        self.assertIn("function profileInstrumentSearchText", application)
+        self.assertIn("representsCompanies", application)
+        for category in ("ETF – Actions", "ETF – Obligations", "ETF – Métaux précieux", "ETF – Matières premières"):
+            self.assertIn(category, application)
+        self.assertNotIn('id="profileSimpleReturn"', profile)
+        self.assertNotIn('id="profileAverageTradeReturn"', profile)
+        self.assertNotIn('id="profileMedianTradeReturn"', profile)
+        self.assertNotIn('id="profileMeanPosition"', profile)
         self.assertNotRegex(profile, r'id="profileRiskScore"')
+        self.assertRegex(base_styles, r"(?s)\.view:not\(\.active\)\s*\{\s*display:\s*none")
+        self.assertRegex(feature_styles, r"(?s)\.investor-profile-view\.active\s*\{[^}]*display:\s*grid")
+        self.assertNotRegex(feature_styles, r"(?s)\.investor-profile-view\s*\{[^}]*display:\s*grid")
+        self.assertIn("element.hidden = !active", shell)
+        self.assertNotIn("document.querySelectorAll('.view').forEach(x => x.classList.toggle", application)
 
     def test_performance_page_focuses_on_capital_performance_and_risk(self):
         performance = view_source("performance")
@@ -825,14 +855,82 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn("function activityBars", application)
         self.assertNotIn("function realizedInsights", application)
 
+    def test_costs_page_separates_trading_friction_from_income_withholding(self):
+        costs = view_source("costs")
+        application = APPLICATION.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        for identifier in (
+            "costPeriod", "costQualityStatus", "costChart", "allCosts",
+            "taxCosts", "withholdingCosts", "transactionTaxCosts", "fxCosts", "otherCosts", "totalCostRate", "peakCostPeriod",
+            "currencyCount", "currencyRows",
+        ):
+            self.assertIn(f'id="{identifier}"', costs)
+        self.assertNotIn('id="costMetric"', costs)
+        self.assertNotIn('id="costTypes"', costs)
+        self.assertNotIn('class="realized-cards"', costs)
+        self.assertNotIn("all / volume", application)
+        self.assertIn("tradingCosts / volume", application)
+        self.assertIn("class=\"cost-stack-segment\"", application)
+        self.assertIn("componentRows.forEach", application)
+        self.assertIn('id="costComponentRows"', costs)
+        self.assertEqual(costs.count('data-cost-component="'), 4)
+        self.assertEqual(costs.count('data-cost-series'), 4)
+        self.assertIn("[data-cost-series]", application)
+        self.assertNotIn('id="costChartLegend"', costs)
+        self.assertNotIn('cost-fx-fill', application)
+        self.assertIn("labelCount = Math.min(8, buckets.length)", application)
+        self.assertIn("main.workspace:has(#costs.active)", styles)
+        self.assertIn("grid-template-rows: auto minmax(275px, 1.6fr) minmax(155px, .72fr)", styles)
+
     def test_dividends_page_separates_cash_and_lending_interest(self):
         dividends = view_source("dividends")
         application = APPLICATION.read_text(encoding="utf-8")
-        for identifier in ("interestTotal", "cashInterestTotal", "lendingInterestTotal", "interestChart", "interestRows"):
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        for identifier in (
+            "incomePeriod", "incomeChart", "incomeCoverageStatus", "incomeReceivedTotal",
+            "dividendTotal", "netDividendTotal", "netDividendDetail", "interestTotal", "cashInterestTotal", "lendingInterestTotal",
+            "dividendTax", "dividendCapitalYield", "dividendCapitalYieldDetail", "annualizedDividendYield",
+            "annualizedDividendYieldDetail", "monthlyIncomeAvg", "dividendPayers",
+            "withholdingCountryCount", "withholdingCountries", "incomePaymentType", "incomePaymentRows",
+        ):
             self.assertIn(f'id="{identifier}"', dividends)
+        self.assertEqual(dividends.count('class="income-metrics-table"'), 1)
+        self.assertEqual(len(re.findall(r"<tr\b", dividends)), 9)
+        self.assertEqual(dividends.count('class="income-calculation-row'), 4)
+        self.assertIn('class="income-calculation-row income-negative-row"', dividends)
+        self.assertIn('class="income-total-row income-primary-metric"', dividends)
+        self.assertLess(dividends.index('id="incomeReceivedTotal"'), dividends.index('id="dividendTotal"'))
+        self.assertIn(".income-metrics-table .income-calculation-row th::before", styles)
+        self.assertIn("padding-left: 30px", styles)
+        self.assertIn("cashback exclu", dividends)
+        self.assertNotIn('class="realized-cards"', dividends)
+        self.assertNotIn('id="interestChart"', dividends)
+        self.assertNotIn('id="dividendChart"', dividends)
+        self.assertNotIn('id="dividendRows"', dividends)
         self.assertIn("/^Interest on cash$/i.test(action)", application)
         self.assertIn("/^Lending interest$/i.test(action)", application)
+        self.assertIn("/cashback/i.test(action)", application)
         self.assertIn("interestEvents", application)
+        self.assertIn("function renderIncomeTimeline", application)
+        self.assertIn("enableChartHover(svg, hover", application)
+        self.assertIn("receivedTotal = netDividends + interestTotal", application)
+        self.assertIn("grid-template-rows: auto minmax(280px, 1.55fr) minmax(175px, .72fr)", styles)
+        self.assertNotIn('data-tax=', dividends)
+        self.assertNotIn('id="taxMode"', dividends)
+        self.assertNotIn('id="taxRate"', dividends)
+        self.assertNotIn('id="incomeTaxNotice"', dividends)
+        self.assertNotIn("S.taxMode", application)
+        self.assertIn("gross = net + tax", application)
+        self.assertNotIn("flat: gross *", application)
+        self.assertIn("function dividendCountryFromIsin", application)
+        self.assertIn("function timeWeightedInvestedCapital", application)
+        self.assertIn("function annualizeDividendYield", application)
+        self.assertIn("exposure += capital * (item.timestamp - cursor)", application)
+        self.assertNotIn("grossDividends / openCost", application)
+        self.assertIn("months[event.month].dividends += event.gross", application)
+        self.assertIn("country.tax / country.gross", application)
+        self.assertIn("grid-template-columns: minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.25fr)", styles)
+        self.assertIn("main.workspace:has(#dividends.active)", styles)
 
     def test_summary_current_value_is_not_duplicated_and_allocation_uses_names(self):
         summary = view_source("summary")
@@ -1003,10 +1101,16 @@ class CoverageInterfaceTests(unittest.TestCase):
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertIn('id="taxYear"', tax)
         self.assertIn('id="taxCampaignLabel"', tax)
+        for identifier in ("taxWithholdingTotal", "taxWithholdingCountryCount", "taxWithholdingByCountry"):
+            self.assertIn(f'id="{identifier}"', tax)
+        for heading in ("Pays estimé", "Dividendes bruts estimés", "Retenues exportées", "Taux constaté", "Paiements"):
+            self.assertIn(heading, tax)
         for obsolete in ("accountType", "taxRegime", "priorLosses", "eligibleCredit"):
             self.assertNotIn(obsolete, tax)
         self.assertIn("Déclaration ${Number(y)+1} — revenus ${y}", application)
         self.assertIn("document.querySelector('#taxYear').onchange = taxView", application)
+        self.assertIn("withholding = Math.abs(tax)", application)
+        self.assertIn("withholdingCountries: countries", application)
 
     def test_csv_exports_neutralize_spreadsheet_formulas(self):
         income_tax = (APPLICATION_DIRECTORY / "income-tax.js").read_text(encoding="utf-8")

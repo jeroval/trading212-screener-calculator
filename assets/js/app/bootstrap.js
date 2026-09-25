@@ -148,10 +148,6 @@ function load(text, name) {
     S.demoLoaded = true;
     rebuildDataset(rows, name)
 }
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === b.dataset.view))
-});
 document.querySelectorAll('#periods button').forEach(b => b.onclick = () => {
     if (!S.a && !rawSnapshotPoints().length) return;
     S.customRange = null;
@@ -209,17 +205,12 @@ document.querySelector('#rangeBack').onclick = () => {
     if (S.a) render();
     else refreshCapitalView()
 };
-document.querySelectorAll('#taxMode button').forEach(b => b.onclick = () => {
-    if (!S.a) return;
-    S.taxMode = b.dataset.tax;
-    document.querySelectorAll('#taxMode button').forEach(x => x.classList.toggle('active', x === b));
-    dividendsView()
-});
-document.querySelector('#taxRate').oninput = () => S.a && dividendsView();
-document.querySelector('#dividendTicker').onchange = () => S.a && dividendsView();
-document.querySelector('#costMetric').onchange = () => S.a && costsView();
+document.querySelector('#incomePaymentType').onchange = () => S.a && dividendsView();
 document.querySelector('#lineMetrics').onchange = event => {
     if (event.target.matches('[data-capital-series]')) refreshCapitalView()
+};
+document.querySelector('#costComponentRows').onchange = event => {
+    if (event.target.matches('[data-cost-series]') && S.a) costsView()
 };
 document.querySelector('#performanceChartMode').onclick = event => {
     const button = event.target.closest('[data-performance-mode]');

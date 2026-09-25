@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests du dashboard dividendes et intérêts</title></head>
+<body>
+ <pre id="results">Tests en cours…</pre>
+ <input id="zoom" value="24">
+ <span id="incomePeriod"></span><span id="incomeChartSubtitle"></span><span id="incomeCoverageStatus"></span>
+ <span id="dividendModeLabel"></span><strong id="incomeReceivedTotal"></strong><small id="incomeReceivedDetail"></small>
+ <strong id="dividendTotal"></strong><small id="dividendCount"></small><strong id="netDividendTotal"></strong><small id="netDividendDetail"></small>
+ <strong id="interestTotal"></strong><small id="interestCount"></small>
+ <span id="cashInterestTotal"></span><span id="lendingInterestTotal"></span>
+ <strong id="dividendTax"></strong><small id="withholdingRate"></small><strong id="dividendCapitalYield"></strong><small id="dividendCapitalYieldDetail"></small>
+ <strong id="annualizedDividendYield"></strong><small id="annualizedDividendYieldDetail"></small><strong id="monthlyIncomeAvg"></strong>
+ <span id="payerCount"></span><div id="dividendPayers"></div>
+ <span id="withholdingCountryCount"></span><div id="withholdingCountries"></div>
+ <select id="incomePaymentType"><option value="all">all</option><option value="dividend">dividend</option><option value="interest">interest</option></select>
+ <table><tbody id="incomePaymentRows"></tbody></table>
+ <svg id="incomeChart"></svg><div id="incomeChartLegend"></div>
+ <select id="taxYear"><option value="2024">2024</option><option value="2025" selected>2025</option></select>
+ <span id="taxCampaignLabel"></span><strong id="taxDivGross"></strong><strong id="taxInterest"></strong>
+ <strong id="taxGains"></strong><strong id="taxLosses"></strong><strong id="taxNetCapital"></strong>
+ <strong id="taxWithholdingTotal"></strong><span id="taxWithholdingCountryCount"></span>
+ <div id="taxWarning"></div><table><tbody id="taxMatrix"></tbody></table><div id="taxChecklist"></div>
+ <table><tbody id="taxWithholdingByCountry"></tbody></table><table><tbody id="taxSales"></tbody></table>
+
+ <script src="../../assets/js/translations/en-gb.js"></script>
+ <script src="../../assets/js/i18n.js"></script>
+ <script src="../../assets/js/app/core.js"></script>
+ <script src="../../assets/js/domain/financial-calculations.js"></script>
+ <script src="../../assets/js/app/account-core.js"></script>
+ <script src="../../assets/js/app/chart-primitives.js"></script>
+ <script src="../../assets/js/app/dashboard-charts.js"></script>
+ <script src="../../assets/js/app/income-tax.js"></script>
+ <script>
+  (() => {
+   const results = [], check = (condition, label) => results.push(`${condition ? 'PASS' : 'FAIL'} ${label}`), eur = value => ({
+    Total:String(value), 'Currency (Total)':'EUR'
+   });
+   try {
+    S.baseCurrency = 'EUR';
+    S.range = 'max';
+    S.interval = 'month';
+    S.historyConfirmed = true;
+    S.a = {
+     months:['2025-01','2025-02','2025-03'].map(month => ({ month })),
+     lines:[{ status:'open', cost:3000 }]
+    };
+    S.data = [
+     { Action:'Market buy', 'Time (UTC)':'2025-01-01 00:00:00', ISIN:'US0000000001', Ticker:'AAA', ...eur(1000), 'No. of shares':'10' },
+     { Action:'Dividend (Ordinary)', 'Time (UTC)':'2025-01-15', ISIN:'US0000000001', Ticker:'AAA', Name:'Alpha Income', ...eur(80), 'Withholding tax':'-20', 'Currency (Withholding tax)':'EUR' },
+     { Action:'Interest on cash', 'Time (UTC)':'2025-01-31', ...eur(10) },
+     { Action:'Market buy', 'Time (UTC)':'2025-02-01 00:00:00', ISIN:'IE0000000002', Ticker:'BBB', ...eur(1000), 'No. of shares':'10' },
+     { Action:'Card cashback', 'Time (UTC)':'2025-01-31', ...eur(500) },
+     { Action:'Dividend (Ordinary)', 'Time (UTC)':'2025-02-15', ISIN:'IE0000000002', Ticker:'BBB', Name:'Beta Dividend', ...eur(40), 'Withholding tax':'10', 'Currency (Withholding tax)':'EUR' },
+     { Action:'Lending interest', 'Time (UTC)':'2025-03-10', Ticker:'AAA', ...eur(5) }
+    ];
+
+    dividendsView();
+    check(document.querySelector('#incomeReceivedTotal').textContent.includes('135'), 'le revenu encaissé additionne les dividendes nets et les intérêts');
+    check(!document.querySelector('#incomeReceivedTotal').textContent.includes('635') && !document.querySelector('#incomePaymentRows').textContent.includes('500'), 'le cashback est exclu des indicateurs et des paiements');
+    check(document.querySelector('#dividendTotal').textContent.includes('150') && document.querySelector('#interestTotal').textContent.includes('15'), 'le brut estimé est utilisé sans sélecteur et les intérêts restent nets');
+    check(document.querySelector('#netDividendTotal').textContent.includes('120') && document.querySelector('#dividendTax').textContent.includes('-30'), 'la décomposition affiche le brut, les retenues négatives et les dividendes nets');
+    check(document.querySelector('#netDividendDetail').textContent.includes('2 paiement(s)') && !document.querySelector('#netDividendDetail').textContent.includes('bruts'), 'le détail du net ne répète pas la formule déjà affichée');
+    check(document.querySelector('#cashInterestTotal').textContent.includes('10') && document.querySelector('#lendingInterestTotal').textContent.includes('5'), 'les intérêts sur liquidités et de prêt sont distingués');
+    check(document.querySelectorAll('.income-payer-row').length === 2 && document.querySelector('#dividendPayers').textContent.includes('Alpha Income'), 'les payeurs utilisent les noms complets');
+    check(document.querySelectorAll('.income-country-row').length === 2 && document.querySelector('#withholdingCountries').textContent.includes('20'), 'les retenues sont regroupées par pays ISIN avec leur montant et leur taux');
+    check(document.querySelectorAll('#incomePaymentRows tr').length === 4, 'l’historique unifié contient uniquement les quatre revenus éligibles');
+    check(document.querySelectorAll('#incomeChart .income-bar').length === 4 && document.querySelector('#incomeChart .chart-crosshair'), 'le graphique empilé et son survol sont rendus');
+
+    taxView();
+    const fiscal = taxData(), countryRows = [...document.querySelectorAll('#taxWithholdingByCountry tr')];
+    check(fiscal.divTax === 30 && document.querySelector('#taxWithholdingTotal').textContent.includes('30'), 'les retenues fiscales signées sont additionnées en valeur absolue');
+    check(fiscal.withholdingCountries.length === 2 && countryRows.length === 2, 'les retenues fiscales sont ventilées par pays pour l’année sélectionnée');
+    check(countryRows[0].textContent.includes('(US)') && countryRows[0].textContent.includes('100') && countryRows[0].textContent.includes('20'), 'la ventilation rapproche le brut et la retenue exportée par pays');
+    document.querySelector('#taxYear').value = '2024';
+    taxView();
+    check(document.querySelector('#taxWithholdingCountryCount').textContent.includes('Aucune') && document.querySelector('#taxWithholdingTotal').textContent.includes('0'), 'la ventilation suit strictement l’année fiscale sélectionnée');
+    document.querySelector('#taxYear').value = '2025';
+    taxView();
+
+    check(document.querySelector('#dividendTax').textContent.includes('30'), 'les retenues signées sont additionnées en valeur absolue au net reçu');
+    check(document.querySelector('#dividendCapitalYield').textContent.includes('9,06') && document.querySelector('#dividendCapitalYieldDetail').textContent.includes('655'), 'le rendement rapporte les dividendes au capital investi moyen pondéré dans le temps');
+    check(document.querySelector('#annualizedDividendYield').textContent.includes('36,') && document.querySelector('#annualizedDividendYieldDetail').textContent.includes('90'), 'le rendement annualisé ramène linéairement l’exposition de 90 jours à une année');
+    check(Math.abs(annualizeDividendYield(50, { average:1000, durationDays:365.2425, reliable:true }) - .05) < 1e-12, 'une année complète conserve le rendement des dividendes sans composition');
+    const exposure = timeWeightedInvestedCapital(S.data, incomePeriodBounds(S.a.months, Date.UTC(2025, 3, 1)));
+    check(Math.abs(exposure.average - 1655.5555556) < .001 && exposure.endCapital === 2000 && exposure.reliable, 'le capital moyen suit précisément les achats sans interpolation de marché');
+    const saleExposure = timeWeightedInvestedCapital([
+     { Action:'Market buy', 'Time (UTC)':'2025-01-01', ISIN:'US0000000001', ...eur(1000) },
+     { Action:'Market sell', 'Time (UTC)':'2025-02-01', ISIN:'US0000000001', ...eur(600), Result:'100', 'Currency (Result)':'EUR' }
+    ], { start:Date.UTC(2025,0,1), end:Date.UTC(2025,2,1) });
+    check(Math.abs(saleExposure.average - 762.7118644) < .001 && saleExposure.endCapital === 500 && saleExposure.reliable, 'une vente retire son prix de revient exporté du capital exposé');
+    const incompleteExposure = timeWeightedInvestedCapital([
+     { Action:'Market sell', 'Time (UTC)':'2025-01-15', ISIN:'US0000000001', ...eur(600), Result:'100', 'Currency (Result)':'EUR' }
+    ], { start:Date.UTC(2025,0,1), end:Date.UTC(2025,1,1) });
+    check(!incompleteExposure.reliable && incompleteExposure.uncoveredSales === 1, 'une vente sans achat antérieur invalide le ratio au lieu d’inventer un capital');
+    const reconciledExposure = timeWeightedInvestedCapital([
+     { Action:'Market buy', 'Time (UTC)':'2025-01-01', ISIN:'US0000000001', 'No. of shares':'1', ...eur(1000) },
+     { Action:'Market sell', 'Time (UTC)':'2025-02-01', ISIN:'US0000000001', 'No. of shares':'1', Total:'1100', 'Currency (Total)':'USD', Result:'100', 'Currency (Result)':'USD', 'Exchange rate':'1' },
+     { Action:'Market buy', 'Time (UTC)':'2025-02-10', ISIN:'US0000000002', 'No. of shares':'2', Total:'200', 'Currency (Total)':'USD', 'Exchange rate':'1' },
+     { Action:'Market buy', 'Time (UTC)':'2025-02-20', ISIN:'US0000000002', 'No. of shares':'1', ...eur(100) },
+     { Action:'Market sell', 'Time (UTC)':'2025-03-01', ISIN:'US0000000002', 'No. of shares':'3', ...eur(310), Result:'10', 'Currency (Result)':'EUR' }
+    ], { start:Date.UTC(2025,0,1), end:Date.UTC(2025,3,1) });
+    check(reconciledExposure.reliable && reconciledExposure.endCapital === 0 && reconciledExposure.reconciledTrades === 2, 'les anomalies de devise sont rapprochées par quantité et prix de revient sans inventer de taux');
+
+    document.querySelector('#incomePaymentType').value = 'interest';
+    dividendsView();
+    check(document.querySelectorAll('#incomePaymentRows tr').length === 2 && !document.querySelector('#incomePaymentRows').textContent.includes('Dividende'), 'le filtre des paiements isole les intérêts');
+
+    PortfolioI18n.setLocale('en-GB');
+    S.historyConfirmed = false;
+    dividendsView();
+    PortfolioI18n.refresh(document.body);
+    const englishDashboard = [document.querySelector('#incomeChartSubtitle').textContent, document.querySelector('#incomeReceivedDetail').textContent, document.querySelector('#dividendModeLabel').textContent, document.querySelector('#dividendCapitalYieldDetail').textContent, document.querySelector('#annualizedDividendYieldDetail').textContent].join(' ');
+    check(englishDashboard.includes('Estimated gross dividends') && englishDashboard.includes('Cashback excluded') && englishDashboard.includes('invested on average') && englishDashboard.includes('Unconfirmed history') && englishDashboard.includes('Linear annualisation') && !englishDashboard.includes('encaissés'), 'les libellés dynamiques du dashboard sont traduits en anglais');
+    PortfolioI18n.setLocale('fr');
+    dividendsView();
+    PortfolioI18n.refresh(document.body);
+    check(document.querySelector('#incomeReceivedDetail').textContent.includes('Cashback exclu') && !document.querySelector('#incomeReceivedDetail').textContent.includes('Liquiditésback'), 'le retour en français ne transforme jamais Cashback en Liquiditésback');
+    check(document.querySelector('#dividendPayers').textContent.includes('Alpha Income') && document.querySelector('#dividendPayers').textContent.includes('Beta Dividend'), 'les noms propres des payeurs ne sont jamais traduits');
+   } catch (error) {
+    results.push(`FAIL ${error.stack || error}`);
+   }
+   const failures = results.filter(line => line.startsWith('FAIL')).length;
+   results.push(`${failures} failure(s)`);
+   document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+   document.querySelector('#results').textContent = results.join('\n');
+  })();
+ </script>
+</body>
+</html>

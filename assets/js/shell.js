@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = 'asset-aa19b8cabc97';
+  const ASSET_VERSION = 'asset-fa82a49b24d9';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -50,7 +50,11 @@ function selectedViewId() {
 function activateView(viewId, updateHistory = true) {
   const view = VIEW_BY_ID.get(viewId) || VIEW_BY_ID.get('summary');
   const localizedTitle = window.PortfolioI18n?.translate(view.title) || view.title;
-  document.querySelectorAll('.view').forEach(element => element.classList.toggle('active', element.id === view.id));
+  document.querySelectorAll('.view').forEach(element => {
+    const active = element.id === view.id;
+    element.classList.toggle('active', active);
+    element.hidden = !active;
+  });
   document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === view.id));
   document.querySelector('#pageTitle').textContent = localizedTitle;
   document.title = `${localizedTitle} · Portfolio Studio`;

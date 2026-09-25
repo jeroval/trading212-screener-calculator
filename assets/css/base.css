@@ -336,6 +336,10 @@ nav {
     display: none
 }
 
+.view:not(.active) {
+    display: none
+}
+
 .view.active {
     display: block
 }
