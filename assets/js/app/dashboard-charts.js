@@ -233,56 +233,6 @@ function enableChartHover(svg, points, bounds) {
     }
 }
 
-function bars(id, metric) {
-    let svg = document.querySelector(id),
-        a = chartMonths(),
-        W = 760,
-        H = id === '#performanceChart' ? 400 : 310,
-        p = {
-            l: 53,
-            r: 15,
-            t: 18,
-            b: 38
-        },
-        get = x => x.unknownAmounts ? null : metric === 'pct' ? x.returnPct : metric === 'income' ? x.income : metric === 'realized' ? x.realized : x.pnl,
-        v = a.map(get).filter(Number.isFinite),
-        max = Math.max(0, ...v),
-        min = Math.min(0, ...v),
-        span = max - min || 1,
-        ph = H - p.t - p.b,
-        zero = p.t + max / span * ph,
-        fmt = metric === 'pct' ? x => (x * 100).toFixed(1) + '%' : x => Math.round(x) + '€',
-        bw = (W - p.l - p.r) / a.length,
-        hover = [],
-        patternId = id.slice(1) + '-unknown',
-        s = `<defs><pattern id="${patternId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#7183a5" stroke-width="2"/></pattern></defs>` + axes(W, H, p, min, max, fmt) + `<line x1="${p.l}" y1="${zero}" x2="${W-p.r}" y2="${zero}" stroke="#8c9ab4"/>`;
-    a.forEach((x, i) => {
-        let z = get(x),
-            X = p.l + i * bw + bw * .16,
-            known = Number.isFinite(z),
-            h = known ? Math.abs(z) / span * ph : ph,
-            Y = known ? z >= 0 ? zero - h : zero : p.t,
-            label = known ? metric === 'pct' ? P.format(z) : money.format(z) : 'Donnée non convertible';
-        if (!known) {
-            s += `<rect x="${X}" y="${p.t}" width="${Math.max(3,bw*.68)}" height="${ph}" rx="3" fill="url(#${patternId})" opacity=".28"/><text x="${X+bw*.34}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`;
-            hover.push({ x: X + bw * .34, y: p.t + ph / 2, color: '#8e9dbb', title: intervalLabel(x), rangeStart: x.rangeStart, rangeEnd: x.rangeEnd, rows: [{ label: 'Performance', value: '— donnée non convertible', color: '#8e9dbb' }] });
-            return
-        }
-        const color = z >= 0 ? '#35d39e' : '#ff697e',
-            metricLabel = metric === 'pct' ? 'Performance' : metric === 'income' ? 'Revenus' : metric === 'realized' ? 'Plus-values' : 'Résultat';
-        s += `<rect x="${X}" y="${Y}" width="${Math.max(3,bw*.68)}" height="${Math.max(1,h)}" rx="3" fill="${color}"/><text x="${X+bw*.34}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${intervalLabel(x)}</text>`;
-        hover.push({ x: X + bw * .34, y: p.t + (max - z) / span * ph, color, title: intervalLabel(x), rangeStart: x.rangeStart, rangeEnd: x.rangeEnd, rows: [
-            { label: metricLabel, value: label, color },
-            { label: 'Résultat', value: money.format(x.pnl) },
-            { label: 'Revenus', value: money.format(x.income) },
-            { label: 'Plus-values', value: money.format(x.realized) }
-        ] })
-    });
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = s;
-    enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
-}
-
 function interpolationInstrumentKey(item) {
     return String(item?.ISIN || item?.isin || item?.instrument?.isin || item?.Ticker || item?.ticker || item?.instrument?.ticker || '').trim().toUpperCase()
 }
@@ -1094,32 +1044,6 @@ function allocation() {
     })
 }
 
-function stats() {
-    let a = chartMonths(),
-        knownReturns = a.filter(x => Number.isFinite(x.returnPct)),
-        b = [...knownReturns].sort((x, y) => y.returnPct - x.returnPct),
-        wins = a.filter(x => x.pnl > 0).length,
-        g = a.reduce((s, x) => s + Math.max(0, x.pnl), 0),
-        l = Math.abs(a.reduce((s, x) => s + Math.min(0, x.pnl), 0));
-    document.querySelector('#best').innerHTML = b.length ? `${intervalLabel(b[0])} <span class="positive">${P.format(b[0].returnPct)}</span>` : '—';
-    document.querySelector('#worst').innerHTML = b.length ? `${intervalLabel(b.at(-1))} <span class="negative">${P.format(b.at(-1).returnPct)}</span>` : '—';
-    document.querySelector('#wins').textContent = a.length ? `${Math.round(wins/a.length*100)} % (${wins}/${a.length})` : 'Non calculable';
-    const factor = document.querySelector('#factor'), factorDetail = document.querySelector('#factorDetail'), incomplete = a.some(month => month.unknownAmounts);
-    if (!a.length || !g && !l) {
-        factor.textContent = 'Non calculable';
-        factorDetail.textContent = 'Aucun gain ni perte documenté'
-    } else if (incomplete) {
-        factor.textContent = 'Non fiable';
-        factorDetail.textContent = 'Au moins un montant est exclu'
-    } else if (!l) {
-        factor.textContent = 'Non borné';
-        factorDetail.textContent = 'Aucune perte documentée sur la période'
-    } else {
-        factor.textContent = (g / l).toFixed(2);
-        factorDetail.textContent = 'Gains documentés ÷ pertes documentées'
-    }
-}
-
 function heat() {
     let ms = visible(),
         metric = document.querySelector('#heatMetric').value,
@@ -1240,8 +1164,14 @@ function positions() {
             : left[S.sort] - right[S.sort];
         return value * S.dir
     });
-    document.querySelector('#lines').innerHTML = lines.map((line, index) => {
-        const expanded = S.expandedPositions.has(line.ticker), detailId = `position-detail-${index}`;
+    const pageSize = [30, 50, 100].includes(S.positionPageSize) ? S.positionPageSize : 30,
+        pageCount = Math.max(1, Math.ceil(lines.length / pageSize));
+    S.positionPage = Math.min(Math.max(1, S.positionPage), pageCount);
+    const start = (S.positionPage - 1) * pageSize,
+        pageLines = lines.slice(start, start + pageSize),
+        end = Math.min(start + pageSize, lines.length);
+    document.querySelector('#lines').innerHTML = pageLines.map((line, index) => {
+        const expanded = S.expandedPositions.has(line.ticker), detailId = `position-detail-${start + index}`;
         return `<tr class="position-summary-row${expanded ? ' expanded' : ''}" data-position-key="${e(line.ticker)}">
             <td><button class="position-line-toggle" type="button" aria-expanded="${expanded}" aria-controls="${detailId}"><span class="position-chevron" aria-hidden="true">›</span><span><span class="ticker">${e(line.ticker)}</span><span class="name">${e(line.name)}</span></span></button></td>
             <td><span class="badge">${line.status === 'open' ? 'Ouverte' : 'Clôturée'}</span></td>
@@ -1254,5 +1184,15 @@ function positions() {
             <td class="${line.reliable ? line.pnl >= 0 ? 'positive' : 'negative' : ''}">${line.reliable ? money.format(line.pnl) : '—'}</td>
             <td class="${line.reliable ? line.realizedPct >= 0 ? 'positive' : 'negative' : ''}">${percentOrDash(line.realizedPct)}</td>
         </tr>${expanded ? positionTradeHistoryRow(line).replace('class="position-detail-row"', `class="position-detail-row" id="${detailId}"`) : ''}`
-    }).join('') || '<tr><td class="empty" colspan="10">Aucune ligne</td></tr>'
+    }).join('') || '<tr><td class="empty" colspan="10">Aucune ligne</td></tr>';
+    document.querySelector('#positionRangeStart').textContent = lines.length ? start + 1 : 0;
+    document.querySelector('#positionRangeEnd').textContent = end;
+    document.querySelector('#positionResultCount').textContent = lines.length;
+    document.querySelector('#positionCurrentPage').textContent = S.positionPage;
+    document.querySelector('#positionPageCount').textContent = pageCount;
+    document.querySelector('#positionPageSize').value = String(pageSize);
+    document.querySelector('#positionFirstPage').disabled = S.positionPage === 1;
+    document.querySelector('#positionPreviousPage').disabled = S.positionPage === 1;
+    document.querySelector('#positionNextPage').disabled = S.positionPage === pageCount;
+    document.querySelector('#positionLastPage').disabled = S.positionPage === pageCount
 }

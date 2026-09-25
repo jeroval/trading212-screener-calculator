@@ -18,7 +18,6 @@
 
     .view,
     .cards,
-    .activity-cards,
     .realized-cards,
     .grid,
     .projection-layout,
@@ -31,7 +30,6 @@
     }
 
     .cards article,
-    .activity-cards article,
     .realized-cards article {
         min-width: 0;
         overflow-wrap: anywhere
@@ -187,7 +185,6 @@
     }
 
     .cards strong,
-    .activity-cards strong,
     .realized-cards strong {
         font-size: clamp(18px, 5.8vw, 22px)
     }
@@ -311,7 +308,6 @@
 
 @media(max-width:340px) {
     .cards,
-    .activity-cards,
     .realized-cards,
     .projection-cards,
     .import-cards {
@@ -319,7 +315,6 @@
     }
 
     .cards article,
-    .activity-cards article,
     .realized-cards article {
         min-height: 92px
     }

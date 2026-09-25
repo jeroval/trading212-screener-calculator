@@ -9,6 +9,17 @@
   <button class="active" data-performance-mode="performance" aria-pressed="true">Performance</button>
   <svg id="performanceChart"></svg>
   <div id="performanceChartLegend"></div>
+  <table><tbody id="lines"></tbody></table>
+  <span id="positionRangeStart">0</span>
+  <span id="positionRangeEnd">0</span>
+  <span id="positionResultCount">0</span>
+  <span id="positionCurrentPage">1</span>
+  <span id="positionPageCount">1</span>
+  <select id="positionPageSize"><option value="30">30</option><option value="50">50</option><option value="100">100</option></select>
+  <button id="positionFirstPage"></button>
+  <button id="positionPreviousPage"></button>
+  <button id="positionNextPage"></button>
+  <button id="positionLastPage"></button>
   <script src="../../assets/js/app/core.js"></script>
   <script src="../../assets/js/domain/financial-calculations.js"></script>
   <script src="../../assets/js/app/account-core.js"></script>
@@ -54,6 +65,37 @@
         ] });
         const finalLabel = document.querySelector('#performanceChart .performance-end-label text');
         check(finalLabel && finalLabel.textContent.includes('50'), 'le dernier point affiche sa performance en bout de courbe');
+
+        S.a = { lines: Array.from({ length: 125 }, (_, index) => ({
+          ticker: `TEST${String(index + 1).padStart(3, '0')}`,
+          name: `Position ${index + 1}`,
+          status: index % 2 ? 'closed' : 'open',
+          qty: 1,
+          avg: 10,
+          cost: 10,
+          bought: 10,
+          sold: 0,
+          income: 0,
+          pnl: index,
+          realizedPct: index / 100,
+          reliable: true
+        })) };
+        S.positionPageSize = 30;
+        S.positionPage = 1;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 30 && document.querySelector('#positionPageCount').textContent === '5', 'la pagination affiche 30 lignes sur 5 pages');
+        check(document.querySelector('#positionFirstPage').disabled && !document.querySelector('#positionNextPage').disabled, 'les boutons reflètent la première page');
+        S.positionPage = 5;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 5 && document.querySelector('#positionLastPage').disabled, 'la dernière page contient les 5 lignes restantes');
+        S.positionPageSize = 50;
+        S.positionPage = 2;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 50 && document.querySelector('#positionRangeStart').textContent === '51', 'le sélecteur permet 50 lignes par page');
+        S.positionPageSize = 100;
+        S.positionPage = 2;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 25 && document.querySelector('#positionPageCount').textContent === '2', 'le sélecteur est plafonné à 100 lignes par page');
       } catch (error) {
         failures++;
         lines.push(`ERROR ${error.stack || error}`);

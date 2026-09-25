@@ -67,6 +67,14 @@
         check(close(capital.averageCapital, 150), 'le capital moyen exposé utilise les points de la période');
         check(close(capital.gainOnAverageCapital, .2), 'le gain est rapporté au capital moyen exposé');
         check(close(capital.maximumCapitalLoss, -50), 'la baisse maximale est exprimée en capital au sommet');
+
+        const trading = calculations.realizedTradingMetrics([
+          { result: 100, cost: 1000 },
+          { result: -40, cost: 500 },
+          { result: 0, cost: 200 }
+        ]);
+        check(trading.count === 3 && trading.wins === 1 && trading.losses === 1 && trading.breakEven === 1, 'les ventes gagnantes, perdantes et neutres sont séparées');
+        check(close(trading.netResult, 60) && close(trading.weightedReturn, 60 / 1700) && close(trading.profitFactor, 2.5), 'les indicateurs réalisés utilisent uniquement le coût des titres vendus');
       } catch (error) {
         failures++;
         lines.push(`ERROR ${error.stack || error}`);

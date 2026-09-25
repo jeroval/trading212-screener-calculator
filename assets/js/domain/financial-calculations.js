@@ -158,5 +158,28 @@ window.FinancialCalculations = Object.freeze((() => {
         return { averageCapital, gain, gainOnAverageCapital, peakCapital, maximumCapitalLoss }
     }
 
-    return { xirr, projection, rebalance, riskMetrics, capitalContext }
+    function realizedTradingMetrics(trades) {
+        const valid = (trades || []).filter(trade => Number.isFinite(trade?.result) && Number.isFinite(trade?.cost) && trade.cost >= 0),
+            wins = valid.filter(trade => trade.result > 0),
+            losses = valid.filter(trade => trade.result < 0),
+            breakEven = valid.length - wins.length - losses.length,
+            netResult = valid.reduce((sum, trade) => sum + trade.result, 0),
+            soldCost = valid.reduce((sum, trade) => sum + trade.cost, 0),
+            grossGains = wins.reduce((sum, trade) => sum + trade.result, 0),
+            grossLosses = Math.abs(losses.reduce((sum, trade) => sum + trade.result, 0)),
+            averageWin = wins.length ? grossGains / wins.length : null,
+            averageLoss = losses.length ? -grossLosses / losses.length : null,
+            expectancy = valid.length ? netResult / valid.length : null,
+            winRate = valid.length ? wins.length / valid.length : null,
+            weightedReturn = soldCost > 0 ? netResult / soldCost : null,
+            profitFactor = grossLosses > 0 ? grossGains / grossLosses : null,
+            payoff = averageWin !== null && averageLoss !== null && averageLoss !== 0 ? averageWin / Math.abs(averageLoss) : null;
+        return {
+            count: valid.length, wins: wins.length, losses: losses.length, breakEven,
+            netResult, soldCost, grossGains, grossLosses, averageWin, averageLoss,
+            expectancy, winRate, weightedReturn, profitFactor, payoff
+        }
+    }
+
+    return { xirr, projection, rebalance, riskMetrics, capitalContext, realizedTradingMetrics }
 })());

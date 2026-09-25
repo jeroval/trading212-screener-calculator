@@ -291,8 +291,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn("Performance totale", summary)
         self.assertNotIn("Performance réalisée mensuelle", summary)
         self.assertNotIn("Résultats réalisés mois par mois", performance)
-        self.assertIn("Résultats réalisés mois par mois", activity)
-        self.assertIn("Ventes, revenus et frais documentés", activity)
+        self.assertIn("Résultats réalisés sur les ventes de titres uniquement", activity)
+        self.assertIn("Un achat ne produit ni gain ni perte avant sa vente", activity)
 
     def test_navigation_and_views_do_not_repeat_detailed_analyses(self):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -382,6 +382,27 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("tr[data-position-key]", bootstrap)
         self.assertIn("S.expandedPositions.add(key)", bootstrap)
         self.assertIn(".position-summary-row.expanded", styles)
+
+    def test_position_screener_has_bounded_pagination(self):
+        positions_view = view_source("positions")
+        charts = (ROOT / "assets" / "js" / "app" / "dashboard-charts.js").read_text(encoding="utf-8")
+        bootstrap = (ROOT / "assets" / "js" / "app" / "bootstrap.js").read_text(encoding="utf-8")
+        core = (ROOT / "assets" / "js" / "app" / "core.js").read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        self.assertIn('id="positionPageSize"', positions_view)
+        self.assertEqual(positions_view.count('<option value="30">30</option>'), 2)
+        self.assertIn('<option value="50">50</option>', positions_view)
+        self.assertIn('<option value="100">100</option>', positions_view)
+        self.assertIn('id="positionFirstPage"', positions_view)
+        self.assertIn('id="positionPreviousPage"', positions_view)
+        self.assertIn('id="positionNextPage"', positions_view)
+        self.assertIn('id="positionLastPage"', positions_view)
+        self.assertIn("positionPage: 1", core)
+        self.assertIn("positionPageSize: 30", core)
+        self.assertIn("lines.slice(start, start + pageSize)", charts)
+        self.assertIn("Math.ceil(lines.length / pageSize)", charts)
+        self.assertIn("S.positionPage = 1", bootstrap)
+        self.assertIn(".position-pagination", styles)
 
     def test_currency_conversion_never_falls_back_to_an_artificial_rate(self):
         application = APPLICATION.read_text(encoding="utf-8")
@@ -563,9 +584,10 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn("document.querySelector('#accountXirr')", application)
         self.assertNotIn("document.querySelector('#accountResidual')", application)
         self.assertIn('id="capitalMetricLabel"', summary)
-        self.assertIn('id="factorDetail"', activity)
+        self.assertIn('id="tradingProfitFactorDetail"', activity)
         self.assertNotIn("factor').textContent = l ? (g / l).toFixed(2) : '∞'", application)
-        self.assertIn("factor.textContent = 'Non borné'", application)
+        self.assertIn("factor.textContent = metrics.grossGains ? '∞' : '—'", application)
+        self.assertIn("Aucune perte sur la période", application)
         self.assertIn("Valeur totale API", application)
         self.assertIn("Résultat réalisé API", application)
         self.assertIn("Sur demande", report)
@@ -768,15 +790,40 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("main.workspace:has(#performance.active)", styles)
         self.assertIn("calc(100dvh - 510px)", styles)
 
-    def test_gains_losses_page_contains_realized_results_and_flows(self):
+    def test_gains_losses_page_is_limited_to_security_trades(self):
         activity = view_source("activity")
+        application = APPLICATION.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         identifiers = set(re.findall(r'id="([^"]+)"', activity))
         required = {
-            "flowChart", "flowMetric", "performanceActivityChart", "perfMetric",
-            "realizedPct", "tradeWinRate", "avgWin", "avgLoss", "payoff",
-            "expectancy", "realizedAttribution", "bestTrade", "worstTrade",
+            "tradingNetResult", "tradingWeightedReturn", "tradingWinRate", "tradingProfitFactor",
+            "tradingChart", "tradingChartMode", "tradingGrossGains", "tradingGrossLosses",
+            "tradingAverageWin", "tradingAverageLoss", "tradingExpectancy",
+            "realizedAttribution", "tradeDistribution", "bestTrade", "worstTrade",
         }
         self.assertTrue(required.issubset(identifiers))
+        self.assertNotIn("flowChart", identifiers)
+        self.assertNotIn("performanceActivityChart", identifiers)
+        self.assertNotIn("actionsBreakdown", identifiers)
+        self.assertNotIn("trading-kpis", activity)
+        self.assertIn('class="trading-metrics-table"', activity)
+        self.assertEqual(len(re.findall(r"<tr\b", activity)), 7)
+        self.assertEqual(activity.count('class="trading-metric-pair"'), 2)
+        self.assertNotIn('id="tradingPayoff"', activity)
+        self.assertNotIn("querySelector('#tradingPayoff')", application)
+        self.assertNotIn("Dépôts", activity)
+        self.assertNotIn("Dividendes", activity)
+        self.assertIn("function tradingActivityData", application)
+        self.assertIn("action !== 'Market buy' && action !== 'Market sell'", application)
+        self.assertIn("FinancialCalculations.realizedTradingMetrics(trades)", application)
+        self.assertIn("function renderTradingChart", application)
+        self.assertIn("function renderTradingAttribution", application)
+        self.assertIn("function renderTradeDistribution", application)
+        self.assertIn("main.workspace:has(#activity.active)", styles)
+        self.assertIn("grid-template-rows: auto minmax(195px, 1.7fr) minmax(175px, .7fr)", styles)
+        self.assertIn("#activity.active #tradingChart", styles)
+        self.assertNotIn("function activityBars", application)
+        self.assertNotIn("function realizedInsights", application)
 
     def test_dividends_page_separates_cash_and_lending_interest(self):
         dividends = view_source("dividends")

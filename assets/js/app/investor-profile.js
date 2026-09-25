@@ -1,66 +1,212 @@
 'use strict';
 
-function realizedInsights() {
-    let wanted = new Set(visible().map(x => x.month)),
-        trades = [],
-        byLine = {};
-    S.data.forEach(r => {
-        if (r.Action !== 'Market sell' || !wanted.has((r['Time (UTC)'] || '').slice(0, 7))) return;
-        let result = baseAmount(r, 'Result'),
-            proceeds = baseAmount(r, 'Total');
-        if (result === null || proceeds === null) return;
-        let
-            cost = Math.max(0, proceeds - result),
-            ticker = r.Ticker || r.ISIN || 'Autres',
-            trade = {
-                ticker,
-                name: r.Name || ticker,
-                result,
-                cost,
-                pct: cost ? result / cost : 0,
-                date: r['Time (UTC)']
-            };
+function tradingActivityData() {
+    const periods = visible(), periodKeys = new Set(periods.map(item => item.month)),
+        monthly = new Map(periods.map(item => [item.month, {
+            month: item.month, buyVolume: 0, sellVolume: 0, grossGains: 0, grossLosses: 0,
+            netResult: 0, buyCount: 0, saleCount: 0, validSales: 0, excludedSales: 0, excludedBuys: 0
+        }])), trades = [], byLine = new Map();
+    let buyCount = 0, saleCount = 0, excludedSales = 0, excludedBuys = 0;
+    S.data.forEach(row => {
+        const action = row.Action || '', month = String(row['Time (UTC)'] || '').slice(0, 7);
+        if (!periodKeys.has(month) || action !== 'Market buy' && action !== 'Market sell') return;
+        const bucket = monthly.get(month), hasTotal = String(row.Total ?? '').trim() !== '',
+            total = hasTotal ? baseAmount(row, 'Total') : null;
+        if (action === 'Market buy') {
+            buyCount++;
+            bucket.buyCount++;
+            if (total === null) {
+                excludedBuys++;
+                bucket.excludedBuys++
+            } else bucket.buyVolume += Math.abs(total);
+            return
+        }
+        saleCount++;
+        bucket.saleCount++;
+        if (total !== null) bucket.sellVolume += Math.abs(total);
+        const hasResult = String(row.Result ?? '').trim() !== '', result = hasResult ? baseAmount(row, 'Result') : null;
+        if (result === null || total === null) {
+            excludedSales++;
+            bucket.excludedSales++;
+            return
+        }
+        const proceeds = Math.abs(total), cost = Math.max(0, proceeds - result),
+            ticker = row.Ticker || row.ISIN || 'Autres', name = row.Name || ticker,
+            trade = { ticker, name, result, cost, pct: cost > 0 ? result / cost : result === 0 ? 0 : null, date: row['Time (UTC)'] };
         trades.push(trade);
-        let x = byLine[ticker] ??= {
-            ticker,
-            name: trade.name,
-            result: 0,
-            cost: 0,
-            count: 0,
-            wins: 0
-        };
-        x.result += result;
-        x.cost += cost;
-        x.count++;
-        if (result > 0) x.wins++;
-        byLine[ticker] = x
+        bucket.validSales++;
+        bucket.netResult += result;
+        if (result > 0) bucket.grossGains += result;
+        else if (result < 0) bucket.grossLosses += Math.abs(result);
+        const line = byLine.get(ticker) || { ticker, name, result: 0, cost: 0, count: 0, wins: 0, losses: 0 };
+        line.result += result;
+        line.cost += cost;
+        line.count++;
+        if (result > 0) line.wins++;
+        else if (result < 0) line.losses++;
+        byLine.set(ticker, line)
     });
-    let cost = trades.reduce((s, x) => s + x.cost, 0),
-        result = trades.reduce((s, x) => s + x.result, 0),
-        wins = trades.filter(x => x.result > 0),
-        losses = trades.filter(x => x.result < 0),
-        avgWin = wins.length ? wins.reduce((s, x) => s + x.result, 0) / wins.length : 0,
-        avgLoss = losses.length ? losses.reduce((s, x) => s + x.result, 0) / losses.length : 0,
-        winRate = trades.length ? wins.length / trades.length : 0,
-        payoff = avgLoss ? avgWin / Math.abs(avgLoss) : 0,
-        expectancy = trades.length ? result / trades.length : 0,
-        ordered = [...trades].sort((a, b) => b.result - a.result);
-    val('#realizedPct', cost ? result / cost : 0, true);
-    val('#tradeWinRate', winRate, true);
-    val('#avgWin', avgWin);
-    val('#avgLoss', avgLoss);
-    document.querySelector('#payoff').textContent = payoff ? payoff.toFixed(2) : '—';
-    val('#expectancy', expectancy);
-    document.querySelector('#tradeCount').textContent = `${wins.length} gagnantes sur ${trades.length} ventes`;
-    let tradeLabel = x => x ? `${e(x.ticker)} <span class="${x.result>=0?'positive':'negative'}">${money.format(x.result)} · ${P.format(x.pct)}</span>` : '—';
+    const buckets = aggregateTimeSeries([...monthly.values()], [
+        'buyVolume', 'sellVolume', 'grossGains', 'grossLosses', 'netResult',
+        'buyCount', 'saleCount', 'validSales', 'excludedSales', 'excludedBuys'
+    ]);
+    let cumulative = 0;
+    buckets.forEach(bucket => {
+        cumulative += bucket.netResult;
+        bucket.cumulativeResult = cumulative
+    });
+    return {
+        buckets, trades, lines: [...byLine.values()], buyCount, saleCount, excludedSales, excludedBuys,
+        metrics: FinancialCalculations.realizedTradingMetrics(trades)
+    }
+}
+
+function tradingAxisMoney(value) {
+    return `${new Intl.NumberFormat(uiLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value)} €`
+}
+
+function renderTradingChart(data) {
+    const svg = document.querySelector('#tradingChart'), legend = document.querySelector('#tradingChartLegend'),
+        title = document.querySelector('#tradingChartTitle'), subtitle = document.querySelector('#tradingChartSubtitle'),
+        resultMode = S.tradingChartMode === 'result', buckets = data.buckets,
+        W = 760, H = 310, p = { l: 62, r: resultMode ? 74 : 18, t: 20, b: 42 };
+    document.querySelectorAll('[data-trading-chart-mode]').forEach(button => {
+        const active = button.dataset.tradingChartMode === S.tradingChartMode;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active))
+    });
+    title.textContent = resultMode ? 'Résultat réalisé dans le temps' : 'Activité d’achat et de vente';
+    subtitle.textContent = resultMode ? 'Gains et pertes par période · cumul net en ligne' : 'Montants vendus au-dessus · montants achetés au-dessous';
+    svg.setAttribute('aria-label', resultMode ? 'Graphique des gains, pertes et du résultat réalisé cumulé' : 'Graphique des montants achetés et vendus');
+    if (!buckets.length) {
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb">Aucune opération d’achat ou de vente sur cette période</text>';
+        legend.innerHTML = '';
+        return
+    }
+    const positive = buckets.map(bucket => resultMode ? bucket.grossGains : bucket.sellVolume),
+        negative = buckets.map(bucket => -(resultMode ? bucket.grossLosses : bucket.buyVolume)),
+        maximum = Math.max(0, ...positive), minimum = Math.min(0, ...negative), span = maximum - minimum || 1,
+        plotHeight = H - p.t - p.b, zero = p.t + maximum / span * plotHeight,
+        band = (W - p.l - p.r) / Math.max(1, buckets.length), barWidth = Math.max(3, Math.min(28, band * .56)),
+        hover = [];
+    let markup = axes(W, H, p, minimum, maximum, tradingAxisMoney) + `<line class="trading-zero-line" x1="${p.l}" y1="${zero}" x2="${W-p.r}" y2="${zero}"></line>`;
+    buckets.forEach((bucket, index) => {
+        const x = p.l + index * band + (band - barWidth) / 2,
+            positiveValue = positive[index], negativeValue = negative[index],
+            positiveHeight = positiveValue / span * plotHeight, negativeHeight = Math.abs(negativeValue) / span * plotHeight,
+            center = x + barWidth / 2;
+        markup += `<rect class="trading-bar positive-bar" x="${x}" y="${zero-positiveHeight}" width="${barWidth}" height="${Math.max(positiveValue ? 1 : 0,positiveHeight)}" rx="3"></rect>`;
+        markup += `<rect class="trading-bar negative-bar" x="${x}" y="${zero}" width="${barWidth}" height="${Math.max(negativeValue ? 1 : 0,negativeHeight)}" rx="3"></rect>`;
+        const labelEvery = Math.max(1, Math.ceil(buckets.length / 8));
+        if (index % labelEvery === 0 || index === buckets.length - 1) markup += `<text x="${center}" y="${H-13}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(intervalLabel(bucket))}</text>`;
+        hover.push({ x: center, y: resultMode ? zero - positiveHeight : zero, color: resultMode ? '#35d39e' : '#6ea2ff', title: intervalLabel(bucket), rangeStart: bucket.rangeStart, rangeEnd: bucket.rangeEnd, rows: resultMode ? [
+            { label: 'Gains réalisés', value: money.format(bucket.grossGains), color: '#35d39e' },
+            { label: 'Pertes réalisées', value: money.format(-bucket.grossLosses), color: '#ff697e' },
+            { label: 'Résultat net', value: money.format(bucket.netResult), color: bucket.netResult >= 0 ? '#35d39e' : '#ff697e' },
+            { label: 'Cumul net', value: money.format(bucket.cumulativeResult), color: '#f5b955' },
+            { label: 'Ventes calculables', value: bucket.validSales.toLocaleString(uiLocale()) }
+        ] : [
+            { label: 'Montant vendu', value: money.format(bucket.sellVolume), color: '#35d39e' },
+            { label: 'Montant acheté', value: money.format(bucket.buyVolume), color: '#6ea2ff' },
+            { label: 'Nombre de ventes', value: bucket.saleCount.toLocaleString(uiLocale()) },
+            { label: 'Nombre d’achats', value: bucket.buyCount.toLocaleString(uiLocale()) }
+        ] })
+    });
+    if (resultMode) {
+        const values = buckets.map(bucket => bucket.cumulativeResult), lineMin = Math.min(0, ...values), lineMax = Math.max(0, ...values), lineSpan = lineMax - lineMin || 1,
+            lineY = value => p.t + (lineMax - value) / lineSpan * plotHeight,
+            path = buckets.map((bucket, index) => `${index ? 'L' : 'M'} ${p.l + index * band + band / 2} ${lineY(bucket.cumulativeResult)}`).join(' ');
+        markup += `<path class="trading-cumulative-line" d="${path}"></path>`;
+        const finalBucket = buckets.at(-1), finalX = p.l + (buckets.length - 1) * band + band / 2, finalY = lineY(finalBucket.cumulativeResult);
+        markup += `<circle class="trading-cumulative-dot" cx="${finalX}" cy="${finalY}" r="4"><title>${e(money.format(finalBucket.cumulativeResult))}</title></circle>`;
+        [lineMax, (lineMax + lineMin) / 2, lineMin].forEach((value, index) => {
+            const y = p.t + plotHeight * index / 2;
+            markup += `<text x="${W-5}" y="${y+4}" text-anchor="end" fill="#f5b955" font-size="9">${e(tradingAxisMoney(value))}</text>`
+        })
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = markup;
+    legend.innerHTML = resultMode
+        ? '<span><i class="gain"></i>Gains réalisés</span><span><i class="loss"></i>Pertes réalisées</span><span><i class="cumulative"></i>Cumul net</span>'
+        : '<span><i class="sell"></i>Ventes</span><span><i class="buy"></i>Achats</span><small>Les achats sont affichés sous l’axe pour distinguer les flux.</small>';
+    enableChartHover(svg, hover, { left: p.l, right: W - p.r, top: p.t, bottom: H - p.b })
+}
+
+function renderTradingAttribution(data) {
+    const target = document.querySelector('#realizedAttribution'),
+        gains = data.lines.filter(line => line.result > 0).sort((left, right) => right.result - left.result).slice(0, 3),
+        losses = data.lines.filter(line => line.result < 0).sort((left, right) => left.result - right.result).slice(0, 3),
+        lines = [...gains, ...losses], maximum = Math.max(1, ...lines.map(line => Math.abs(line.result)));
+    target.innerHTML = lines.length ? `<div class="trading-attribution-head"><span>Instrument</span><span>Contribution</span><span>Résultat</span></div>${lines.map(line => {
+        const rate = line.cost > 0 ? line.result / line.cost : null, positive = line.result >= 0,
+            label = `${line.name} · ${money.format(line.result)}${rate === null ? '' : ` · ${P.format(rate)}`}`;
+        return `<div class="trading-attribution-row" aria-label="${e(label)}">
+            <span class="trading-instrument"><strong>${e(line.name)}</strong><small>${e(line.ticker)} · ${line.wins}/${line.count} ventes positives</small></span>
+            <span class="trading-contribution-track"><i class="${positive ? 'gain' : 'loss'}" style="--contribution-width:${Math.abs(line.result)/maximum*48}%"></i></span>
+            <span class="${positive ? 'positive' : 'negative'}">${e(money.format(line.result))}${rate === null ? '' : `<small>${e(P.format(rate))}</small>`}</span>
+        </div>`
+    }).join('')}` : '<div class="empty">Aucune vente calculable sur cette période</div>'
+}
+
+function renderTradeDistribution(data) {
+    const target = document.querySelector('#tradeDistribution'),
+        bins = [
+            { label: '≤ −10 %', matches: value => value <= -.1, loss: true },
+            { label: '−10 à −5 %', matches: value => value > -.1 && value <= -.05, loss: true },
+            { label: '−5 à 0 %', matches: value => value > -.05 && value < 0, loss: true },
+            { label: '0 à 2 %', matches: value => value >= 0 && value < .02 },
+            { label: '2 à 5 %', matches: value => value >= .02 && value < .05 },
+            { label: '5 à 10 %', matches: value => value >= .05 && value < .1 },
+            { label: '≥ 10 %', matches: value => value >= .1 }
+        ], values = data.trades.map(trade => trade.pct).filter(Number.isFinite);
+    bins.forEach(bin => bin.count = values.filter(bin.matches).length);
+    const maximum = Math.max(1, ...bins.map(bin => bin.count));
+    target.innerHTML = values.length ? bins.map(bin => {
+        const height = Math.max(3, bin.count / maximum * 100);
+        return `<div class="trade-distribution-bin ${bin.loss ? 'loss' : 'gain'}" style="--distribution-height:${height}%" aria-label="${e(bin.label)} : ${bin.count} vente(s)"><span class="trade-distribution-value">${bin.count}</span><i style="height:${height}%"></i><small>${e(bin.label)}</small></div>`
+    }).join('') : '<div class="empty">Aucun rendement de vente calculable</div>';
+    const ordered = data.trades.filter(trade => Number.isFinite(trade.pct)).sort((left, right) => right.pct - left.pct),
+        tradeLabel = trade => trade ? `<span>${e(trade.name)}</span><b class="${trade.result >= 0 ? 'positive' : 'negative'}">${e(P.format(trade.pct))} · ${e(money.format(trade.result))}</b>` : '—';
     document.querySelector('#bestTrade').innerHTML = tradeLabel(ordered[0]);
-    document.querySelector('#worstTrade').innerHTML = tradeLabel(ordered.at(-1));
-    let lines = Object.values(byLine).sort((a, b) => b.result - a.result),
-        max = Math.max(1, ...lines.map(x => Math.abs(x.result)));
-    document.querySelector('#realizedAttribution').innerHTML = lines.map(x => {
-        let rp = x.cost ? x.result / x.cost : 0;
-        return `<div class="alloc-row"><div class="alloc-name"><span><b>${e(x.ticker)}</b> · ${x.wins}/${x.count} ventes positives</span><span class="${x.result>=0?'positive':'negative'}">${money.format(x.result)} · ${P.format(rp)}</span></div><div class="track"><div class="fill" style="width:${Math.abs(x.result)/max*100}%;background:${x.result>=0?'#35d39e':'#ff697e'}"></div></div></div>`
-    }).join('') || '<div class="empty">Aucune vente sur cette période</div>'
+    document.querySelector('#worstTrade').innerHTML = tradeLabel(ordered.at(-1))
+}
+
+function renderTradingDashboard() {
+    const data = tradingActivityData(), metrics = data.metrics;
+    document.querySelector('#activityPeriod').textContent = visiblePeriodLabel();
+    val('#tradingNetResult', metrics.count ? metrics.netResult : null);
+    val('#tradingWeightedReturn', metrics.weightedReturn, true);
+    val('#tradingWinRate', metrics.winRate, true);
+    val('#tradingGrossGains', metrics.count ? metrics.grossGains : null);
+    val('#tradingGrossLosses', metrics.losses ? -metrics.grossLosses : metrics.count ? 0 : null);
+    val('#tradingAverageWin', metrics.averageWin);
+    val('#tradingAverageLoss', metrics.averageLoss);
+    val('#tradingExpectancy', metrics.expectancy);
+    const factor = document.querySelector('#tradingProfitFactor'), factorDetail = document.querySelector('#tradingProfitFactorDetail');
+    if (!metrics.count) {
+        factor.textContent = '—';
+        factorDetail.textContent = 'Aucune vente calculable'
+    } else if (!metrics.grossLosses) {
+        factor.textContent = metrics.grossGains ? '∞' : '—';
+        factorDetail.textContent = metrics.grossGains ? 'Aucune perte sur la période' : 'Aucun gain ni perte'
+    } else {
+        factor.textContent = metrics.profitFactor.toLocaleString(uiLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        factorDetail.textContent = 'Gains bruts ÷ pertes brutes'
+    }
+    factor.classList.toggle('positive', metrics.profitFactor > 1);
+    factor.classList.toggle('negative', metrics.profitFactor !== null && metrics.profitFactor < 1);
+    document.querySelector('#tradingNetResultDetail').textContent = `${metrics.count} vente(s) calculable(s) sur ${data.saleCount}`;
+    document.querySelector('#tradingWinRateDetail').textContent = `${metrics.wins} gagnante(s) · ${metrics.losses} perdante(s)${metrics.breakEven ? ` · ${metrics.breakEven} neutre(s)` : ''}`;
+    const quality = document.querySelector('#tradingQualityNote'), excluded = data.excludedSales + data.excludedBuys;
+    quality.className = `trading-scope-note ${excluded ? 'warn' : data.buyCount || data.saleCount ? 'ok' : 'info'}`;
+    quality.textContent = !data.buyCount && !data.saleCount
+        ? 'Aucun achat ou vente de titres sur la période affichée.'
+        : `${data.buyCount} achat(s) · ${data.saleCount} vente(s). Le résultat n’est constaté qu’au moment d’une vente.${excluded ? ` ${excluded} opération(s) sans montant ou conversion fiable sont exclues des calculs concernés.` : ''}`;
+    renderTradingChart(data);
+    renderTradingAttribution(data);
+    renderTradeDistribution(data);
+    maskPrivateValues()
 }
 
 function median(values) {
