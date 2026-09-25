@@ -13,6 +13,7 @@ from server.trading212_connector import (
     ConnectorServer,
     MAX_UPSTREAM_JSON_BYTES,
     RATE_LIMIT_STATE,
+    SNAPSHOT_SCHEMA_VERSION,
     SafeReportRedirectHandler,
     Trading212Error,
     configure_logging,
@@ -532,8 +533,58 @@ class LocalSnapshotTests(unittest.TestCase):
                 records = load_snapshots()
                 raw = (root / "portfolio-snapshots.json").read_text(encoding="utf-8")
         self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["schemaVersion"], SNAPSHOT_SCHEMA_VERSION)
         self.assertEqual(records[0]["totalValue"], 1250)
         self.assertNotIn("MUST_NOT_BE_STORED", raw)
+
+    def test_legacy_snapshot_is_migrated_and_future_schema_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "portfolio-snapshots.json"
+            path.write_text(json.dumps([
+                {"date": "2026-09-19", "totalValue": 100},
+                {"schemaVersion": 999, "date": "2026-09-20", "totalValue": 200},
+            ]), encoding="utf-8")
+            with patch("server.trading212_connector.SNAPSHOT_FILE", path):
+                records = load_snapshots()
+        self.assertEqual(records, [{
+            "schemaVersion": SNAPSHOT_SCHEMA_VERSION,
+            "date": "2026-09-19",
+            "totalValue": 100,
+        }])
+
+    def test_concurrent_snapshot_writes_do_not_lose_days(self):
+        errors = []
+        errors_lock = threading.Lock()
+
+        def write_snapshot(day):
+            try:
+                save_daily_snapshot({
+                    "syncedAt": f"2026-09-{day:02d}T12:00:00+00:00",
+                    "account": {"currency": "EUR", "totalValue": day},
+                    "positions": [],
+                })
+            except Exception as error:  # pragma: no cover - diagnostic de thread
+                with errors_lock:
+                    errors.append(error)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "portfolio-snapshots.json"
+            with patch("server.trading212_connector.LOCAL_DATA_DIR", root), patch("server.trading212_connector.SNAPSHOT_FILE", path):
+                threads = [threading.Thread(target=write_snapshot, args=(day,)) for day in range(1, 13)]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join(timeout=5)
+                records = load_snapshots()
+                raw = json.loads(path.read_text(encoding="utf-8"))
+
+        self.assertFalse(errors)
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(len(records), 12)
+        self.assertEqual(len(raw), 12)
+        self.assertEqual([item["date"] for item in records], sorted(item["date"] for item in records))
 
 
 if __name__ == "__main__":

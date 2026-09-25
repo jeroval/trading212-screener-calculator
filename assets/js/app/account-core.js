@@ -284,15 +284,15 @@ function renderCoverage() {
         performanceDetail = document.querySelector('#performanceCoverageDetail');
     if (performanceWarning && performanceStatus && performanceDetail) {
         const performanceMessages = {
-            complete: 'Historique confirmé depuis l’ouverture du compte.',
-            baseline: `Performance calculable depuis le ${formatDay(S.openingBalance?.date)} avec une valeur initiale connue.`,
-            partial: 'Historique partiel : certaines performances globales restent volontairement indisponibles.',
+            complete: 'Depuis l’ouverture du compte.',
+            baseline: `Depuis le ${formatDay(S.openingBalance?.date)} · valeur initiale connue.`,
+            partial: 'Certaines performances globales restent indisponibles.',
             none: 'Importez un historique pour calculer la performance et le risque.'
         };
         performanceWarning.className = `performance-quality-bar ${settings[1]}`;
         performanceStatus.textContent = settings[0];
         performanceDetail.textContent = performanceMessages[coverage.mode]
-            + (S.a?.excludedAmounts ? ` ${S.a.excludedAmounts} montant(s) sans conversion fiable sont exclus.` : '')
+            + (S.a?.excludedAmounts ? ` · ${S.a.excludedAmounts} montant(s) sans conversion fiable.` : '')
     }
     if (coverage.historyGaps) S.historyConfirmed = false;
     document.querySelector('#historyComplete').checked = S.historyConfirmed;

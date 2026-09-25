@@ -17,37 +17,7 @@ function projectionInputs() {
 }
 
 function simulateProjection(initial, monthly, years, annualReturn, fees, tax, inflation) {
-    let balance = initial,
-        contributions = initial,
-        netAnnualRate = Math.max(-99, annualReturn - fees) / 100,
-        monthlyRate = Math.pow(1 + netAnnualRate, 1 / 12) - 1,
-        rows = [{
-            year: 0,
-            balance,
-            contributions,
-            gains: 0,
-            afterTax: balance,
-            real: balance
-        }];
-    for (let month = 1; month <= years * 12; month++) {
-        balance = balance * (1 + monthlyRate) + monthly;
-        contributions += monthly;
-        if (month % 12 === 0) {
-            let year = month / 12,
-                gains = balance - contributions,
-                afterTax = balance - Math.max(0, gains) * tax,
-                real = afterTax / Math.pow(1 + inflation / 100, year);
-            rows.push({
-                year,
-                balance,
-                contributions,
-                gains,
-                afterTax,
-                real
-            })
-        }
-    }
-    return rows
+    return FinancialCalculations.projection(initial, monthly, years, annualReturn, fees, tax, inflation)
 }
 
 function projectionChart(series) {
@@ -135,34 +105,7 @@ function rebalancePositions() {
 }
 
 function calculateRebalancePlan(lines, targets, budget, mode, minimum) {
-    const currentTotal = lines.reduce((sum, line) => sum + line.value, 0), targetTotal = lines.reduce((sum, line) => sum + targets[line.key], 0),
-        valid = lines.length > 0 && currentTotal > 0 && lines.every(line => Number.isFinite(targets[line.key]) && targets[line.key] >= 0) && Math.abs(targetTotal - 100) <= .01,
-        finalBase = currentTotal + budget;
-    let trades = new Map(lines.map(line => [line.key, 0]));
-    if (valid && mode === 'full') {
-        lines.forEach(line => trades.set(line.key, targets[line.key] / 100 * finalBase - line.value))
-    } else if (valid && mode === 'buy' && budget > 0) {
-        const deficits = lines.map(line => ({ key: line.key, value: Math.max(0, targets[line.key] / 100 * finalBase - line.value) })), totalDeficit = deficits.reduce((sum, item) => sum + item.value, 0), scale = totalDeficit ? Math.min(1, budget / totalDeficit) : 0;
-        deficits.forEach(item => trades.set(item.key, item.value * scale))
-    }
-    trades.forEach((value, key) => {
-        if (Math.abs(value) < minimum) trades.set(key, 0)
-    });
-    if (valid && mode === 'full') {
-        const buys = [...trades.values()].reduce((sum, value) => sum + Math.max(0, value), 0), sells = [...trades.values()].reduce((sum, value) => sum + Math.max(0, -value), 0), funds = budget + sells;
-        if (buys > funds && buys > 0) trades.forEach((value, key) => trades.set(key, value > 0 ? value * funds / buys : value))
-    }
-    const rows = lines.map(line => ({ ...line, target: targets[line.key], trade: trades.get(line.key) || 0 })), investedAfter = rows.reduce((sum, line) => sum + line.value + line.trade, 0);
-    rows.forEach(line => {
-        line.currentWeight = currentTotal ? line.value / currentTotal : null;
-        line.projectedValue = line.value + line.trade;
-        line.projectedWeight = investedAfter ? line.projectedValue / investedAfter : null;
-        line.drift = line.currentWeight === null ? null : line.target / 100 - line.currentWeight
-    });
-    const buys = rows.reduce((sum, line) => sum + Math.max(0, line.trade), 0), sells = rows.reduce((sum, line) => sum + Math.max(0, -line.trade), 0),
-        driftBefore = valid ? rows.reduce((sum, line) => sum + Math.abs(line.currentWeight - line.target / 100), 0) / 2 : null,
-        driftAfter = valid ? rows.reduce((sum, line) => sum + Math.abs(line.projectedWeight - line.target / 100), 0) / 2 : null;
-    return { valid, targetTotal, currentTotal, finalBase, buys, sells, residualCash: budget + sells - buys, driftBefore, driftAfter, rows }
+    return FinancialCalculations.rebalance(lines, targets, budget, mode, minimum)
 }
 
 function setRebalanceTargets(values) {

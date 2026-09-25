@@ -9,11 +9,14 @@ ROOT = Path(__file__).resolve().parent.parent
 VIEWS = ROOT / "src" / "views"
 VIEW_FILES = {path.stem: path for path in VIEWS.rglob("*.html")}
 APPLICATION_DIRECTORY = ROOT / "assets" / "js" / "app"
+DOMAIN_DIRECTORY = ROOT / "assets" / "js" / "domain"
+DOMAIN_MODULES = ("financial-calculations.js",)
 APPLICATION_MODULES = (
     "core.js",
     "account-core.js",
     "trading212-api.js",
     "portfolio-data.js",
+    "chart-primitives.js",
     "dashboard-charts.js",
     "activity-card.js",
     "income-tax.js",
@@ -46,10 +49,15 @@ class CombinedJavaScriptSource:
         self.directory = directory
 
     def read_text(self, encoding="utf-8"):
-        return "\n".join(
+        domain = [
+            (DOMAIN_DIRECTORY / name).read_text(encoding=encoding)
+            for name in DOMAIN_MODULES
+        ]
+        application = [
             (self.directory / name).read_text(encoding=encoding)
             for name in APPLICATION_MODULES
-        )
+        ]
+        return "\n".join(domain + application)
 
 
 APPLICATION = CombinedJavaScriptSource(APPLICATION_DIRECTORY)
@@ -132,6 +140,9 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertEqual(actual_modules, set(APPLICATION_MODULES))
         offsets = [shell.index(f"'assets/js/app/{name}'") for name in APPLICATION_MODULES]
         self.assertEqual(offsets, sorted(offsets))
+        domain_offsets = [shell.index(f"'assets/js/domain/{name}'") for name in DOMAIN_MODULES]
+        self.assertLess(shell.index("'assets/js/app/core.js'"), min(domain_offsets))
+        self.assertLess(max(domain_offsets), shell.index("'assets/js/app/account-core.js'"))
         for name in APPLICATION_MODULES:
             source = (APPLICATION_DIRECTORY / name).read_text(encoding="utf-8")
             self.assertTrue(source.startswith("'use strict';"), name)
@@ -251,8 +262,10 @@ class CoverageInterfaceTests(unittest.TestCase):
     def test_expanded_performance_chart_uses_available_panel_space(self):
         application = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
-        self.assertIn("expanded ? Math.max(980, Math.round(svg.clientWidth || 980)) : 980", application)
-        self.assertIn("expanded ? Math.max(390, Math.round(svg.clientHeight || 390)) : 390", application)
+        self.assertIn("renderedWidth = Math.round(svg.clientWidth || 980)", application)
+        self.assertIn("renderedHeight = Math.round(svg.clientHeight || 300)", application)
+        self.assertIn("expanded ? Math.max(980, renderedWidth) : Math.max(640, renderedWidth)", application)
+        self.assertIn("expanded ? Math.max(390, renderedHeight) : Math.max(220, renderedHeight)", application)
         self.assertIn(".performance-main-panel.panel-expanded", styles)
         self.assertRegex(styles, r"(?s)\.performance-main-panel\.panel-expanded \.performance-index-chart\s*\{.*?flex:\s*1 1 auto")
 
@@ -657,25 +670,28 @@ class CoverageInterfaceTests(unittest.TestCase):
         application = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         required = {
-            "performanceCumulative", "performanceAnnualized",
+            "performanceCumulative", "performancePeriodGain",
             "performanceXirr", "performanceChart",
             "performanceChartMode", "performanceCoverageStatus", "performanceCoverageDetail",
             "performanceHeatmapHead", "performanceHeatmapRows", "performanceHeatmapSummary",
-            "performanceMaxDrawdown", "performanceCurrentDrawdown", "performanceVolatility",
+            "performanceVolatility",
             "performanceSharpe", "performanceProfitableMonths",
             "performanceDrawdownPeak", "performanceDrawdownTrough", "performanceDrawdownRecovery",
-            "performanceDrawdownLoss", "performanceRecoveryRequired",
+            "performanceDrawdownLoss", "performanceRecoveryRequired", "performanceDrawdownDiagram",
+            "performanceDrawdownDuration", "performanceDrawdownTroughLevel",
+            "performanceRecoveryDuration",
             "performanceMedianMonth", "performancePositiveStreak", "performanceNegativeStreak",
             "performanceCoverageRatio",
         }
         identifiers = set(re.findall(r'id="([^"]+)"', performance))
         self.assertTrue(required.issubset(identifiers))
-        self.assertNotIn("performancePeriodGain", identifiers)
+        self.assertIn("performancePeriodGain", identifiers)
         self.assertNotIn("performanceActivityChart", identifiers)
         self.assertNotIn("realizedAttribution", identifiers)
         self.assertNotIn('data-performance-chart', performance)
         self.assertIn("function performanceIndexData", application)
         self.assertIn("function performanceRiskMetrics", application)
+        self.assertIn("FinancialCalculations.capitalContext(data, risk)", application)
         self.assertIn("function renderPerformanceHeatmap", application)
         self.assertIn("point.monthlyReturn > result.monthlyReturn", application)
         self.assertIn("point.monthlyReturn < result.monthlyReturn", application)
@@ -703,13 +719,46 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("function renderPerformanceDashboard", application)
         self.assertIn("renderPerformanceChart(data)", application)
         self.assertIn('data-performance-mode="drawdown"', performance)
-        self.assertIn('class="panel performance-advanced"', performance)
-        self.assertIn("Indicateurs complémentaires", performance)
+        self.assertIn('class="panel performance-indicators-panel"', performance)
+        self.assertIn('class="performance-indicator-list"', performance)
+        self.assertIn('class="performance-drawdown-diagram"', performance)
+        self.assertIn('class="performance-drawdown-fall"', performance)
+        self.assertIn('class="performance-drawdown-rise"', performance)
+        self.assertIn('class="performance-drawdown-phase fall"', performance)
+        self.assertIn('class="performance-drawdown-phase rise"', performance)
+        self.assertIn("P.format(1 + risk.maximumDrawdown)", application)
+        self.assertNotIn('class="performance-kpis"', performance)
+        self.assertNotIn('class="panel performance-drawdown-panel"', performance)
+        self.assertNotIn('class="panel performance-advanced"', performance)
         self.assertIn('class="performance-estimation-warning"', performance)
-        self.assertIn("Attention — performance historique estimée", performance)
+        self.assertIn('class="performance-estimation-message"', performance)
+        self.assertIn('id="performanceCoverage"', performance)
+        self.assertIn("@media(min-width:851px)", styles)
+        self.assertIn("repeat(auto-fit, minmax(min(100%, 500px), 1fr))", styles)
+        self.assertNotIn("minmax(570px", styles)
+        self.assertIn("@media(min-width:1250px)", styles)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", styles)
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-main-panel\s*\{\s*order:\s*1")
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-indicators-panel\s*\{\s*order:\s*2")
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-heatmap-panel\s*\{\s*order:\s*3")
+        self.assertRegex(styles, r"(?s)#performance\.active :is\(\.performance-main-panel, \.performance-heatmap-panel\)\s*\{\s*grid-column:\s*1 / span 2")
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-indicators-panel\s*\{\s*grid-column:\s*3;\s*grid-row:\s*2 / span 2")
+        self.assertIn("Performance historique estimée", performance)
         self.assertNotIn("performance-method-note", performance)
         self.assertNotIn("Comprendre la méthode et ses limites", performance)
-        self.assertIn("Écart actuel au sommet", performance)
+        self.assertNotIn('id="performanceMaxDrawdown"', performance)
+        self.assertNotIn('id="performanceCurrentDrawdown"', performance)
+        self.assertNotIn('id="performanceAnnualized"', performance)
+        self.assertNotIn('id="performanceDrawdownCapital"', performance)
+        self.assertNotIn('id="performanceRecoveryDurationStatus"', performance)
+        self.assertIn('class="performance-end-label"', application)
+        self.assertIn("p = { l: 64, r: 96", application)
+        self.assertIn("renderedWidth = Math.round(svg.clientWidth", application)
+        self.assertIn("window.addEventListener('resize'", application)
+        self.assertIn("requestAnimationFrame(() => renderPerformanceChart())", application)
+        self.assertIn("function performanceDurationLabel", application)
+        self.assertIn("style: 'unit', unit, unitDisplay: 'long'", application)
+        self.assertIn("drawdownDiagram.classList.toggle('unrecovered'", application)
         self.assertNotIn("performance-risk-section", performance)
         self.assertIn("point.baseValue / runningPeak - 1", application)
         self.assertNotIn('id="performanceBestMonth"', performance)
@@ -835,7 +884,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn('log_directory / "dashboard.ndjson"', ecs_logging)
 
     def test_chart_tooltip_wraps_long_values_without_overlapping_labels(self):
-        charts = (APPLICATION_DIRECTORY / "dashboard-charts.js").read_text(encoding="utf-8")
+        charts = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
         self.assertIn("value.length > 26", charts)
         self.assertIn("class=\"long-value\"", charts)

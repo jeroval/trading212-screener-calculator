@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Tests des calculs financiers</title>
+</head>
+<body>
+  <pre id="results">Tests en cours…</pre>
+  <script src="../../assets/js/domain/financial-calculations.js"></script>
+  <script>
+    (() => {
+      const lines = [];
+      let failures = 0;
+      const check = (condition, label) => {
+        lines.push(`${condition ? 'PASS' : 'FAIL'} ${label}`);
+        if (!condition) failures++;
+      };
+      const close = (actual, expected, tolerance = 1e-9) => Math.abs(actual - expected) <= tolerance;
+      try {
+        const calculations = window.FinancialCalculations;
+        check(Boolean(calculations), 'le module financier est chargé');
+
+        const oneYearReturn = calculations.xirr([
+          { date: new Date('2025-01-01T12:00:00Z'), value: -1000 },
+          { date: new Date('2026-01-01T12:00:00Z'), value: 1100 }
+        ]);
+        check(close(oneYearReturn, .1, 1e-6), 'XIRR retrouve un rendement annuel de 10 %');
+        check(calculations.xirr([{ date: new Date(), value: 1 }]) === null, 'XIRR refuse les flux sans changement de signe');
+
+        const projection = calculations.projection(1000, 100, 1, 0, 0, .3, 0);
+        check(projection.length === 2, 'la projection produit une ligne par année');
+        check(close(projection[1].balance, 2200), 'une projection à rendement nul conserve les apports');
+        check(close(projection[1].afterTax, projection[1].balance), 'aucun impôt fictif sans gain');
+
+        const holdings = [{ key: 'A', value: 80 }, { key: 'B', value: 20 }];
+        const targets = { A: 50, B: 50 };
+        const purchasesOnly = calculations.rebalance(holdings, targets, 60, 'buy', 0);
+        check(purchasesOnly.valid, 'les cibles totalisant 100 % sont valides');
+        check(purchasesOnly.buys <= 60 + 1e-9 && purchasesOnly.residualCash >= -1e-9, 'les achats seuls respectent le budget');
+        check(purchasesOnly.driftAfter < purchasesOnly.driftBefore, 'le rééquilibrage réduit la dérive');
+        const full = calculations.rebalance(holdings, targets, 0, 'full', 0);
+        check(close(full.buys, full.sells), 'le mode complet conserve la valeur sans nouvel apport');
+        check(close(full.rows.reduce((sum, row) => sum + row.projectedWeight, 0), 1), 'les poids projetés totalisent 100 %');
+
+        const day = 86_400_000;
+        const risk = calculations.riskMetrics({
+          cumulativeReturn: .2,
+          points: [
+            { timestamp: 0, baseValue: 10000, monthlyReturn: 0 },
+            { timestamp: 31 * day, baseValue: 12000, monthlyReturn: .2, month: '2026-01' },
+            { timestamp: 59 * day, baseValue: 9000, monthlyReturn: -.25, month: '2026-02' },
+            { timestamp: 90 * day, baseValue: 12000, monthlyReturn: 1 / 3, month: '2026-03' }
+          ]
+        });
+        check(close(risk.maximumDrawdown, -.25), 'le drawdown maximal est calculé depuis le sommet');
+        check(risk.recovery?.month === '2026-03', 'la récupération est le premier retour au sommet');
+        check(close(risk.recoveryRequired, 1 / 3), 'le gain requis compense mathématiquement la baisse');
+        check(risk.profitable === 2 && risk.calculableCount === 3, 'les mois profitables sont comptés');
+
+        const capital = calculations.capitalContext({
+          gain: 30,
+          points: [{ capital: 50 }, { capital: 100 }, { capital: 200 }]
+        }, {
+          maximumDrawdown: -.25,
+          maximumPeak: { capital: 200 }
+        });
+        check(close(capital.averageCapital, 150), 'le capital moyen exposé utilise les points de la période');
+        check(close(capital.gainOnAverageCapital, .2), 'le gain est rapporté au capital moyen exposé');
+        check(close(capital.maximumCapitalLoss, -50), 'la baisse maximale est exprimée en capital au sommet');
+      } catch (error) {
+        failures++;
+        lines.push(`ERROR ${error.stack || error}`);
+      }
+      lines.push(`${failures} failure(s)`);
+      document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+      document.querySelector('#results').textContent = lines.join('\n');
+    })();
+  </script>
+</body>
+</html>

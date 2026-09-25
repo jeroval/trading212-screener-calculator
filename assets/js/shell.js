@@ -1,12 +1,14 @@
 'use strict';
 
-  const ASSET_VERSION = '20260925-trust-center54';
+  const ASSET_VERSION = 'asset-f59850fa4763';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
+  'assets/js/domain/financial-calculations.js',
   'assets/js/app/account-core.js',
   'assets/js/app/trading212-api.js',
   'assets/js/app/portfolio-data.js',
+  'assets/js/app/chart-primitives.js',
   'assets/js/app/dashboard-charts.js',
   'assets/js/app/activity-card.js',
   'assets/js/app/income-tax.js',

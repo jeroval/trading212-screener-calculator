@@ -33,15 +33,17 @@ Ce document sert de point d’entrée aux personnes qui découvrent le projet. L
 `assets/js/shell.js` charge les modules dans cet ordre :
 
 1. `core.js` — état partagé, formats, confidentialité et journalisation navigateur ;
-2. `account-core.js` — sources, couverture et rapprochement du compte ;
-3. `trading212-api.js` — connexion locale, synchronisation et rapport API ;
-4. `portfolio-data.js` — import CSV, validation et calcul du modèle de portefeuille ;
-5. `dashboard-charts.js` — périodes, graphiques, positions et heatmap ;
-6. `activity-card.js` — activité générale et dashboard de la carte ;
-7. `income-tax.js` — frais, dividendes et fiscalité ;
-8. `planning.js` — projections et rééquilibrage ;
-9. `investor-profile.js` — statistiques de comportement et profil observé ;
-10. `bootstrap.js` — rendu global, événements DOM et démarrage.
+2. `financial-calculations.js` — calculs financiers purs et testables, sous `domain/` ;
+3. `account-core.js` — sources, couverture et rapprochement du compte ;
+4. `trading212-api.js` — connexion locale, synchronisation et rapport API ;
+5. `portfolio-data.js` — import CSV, validation et calcul du modèle de portefeuille ;
+6. `chart-primitives.js` — primitives SVG et formatage commun des graphiques ;
+7. `dashboard-charts.js` — périodes, graphiques, positions et heatmap ;
+8. `activity-card.js` — activité générale et dashboard de la carte ;
+9. `income-tax.js` — frais, dividendes et fiscalité ;
+10. `planning.js` — projections et rééquilibrage ;
+11. `investor-profile.js` — statistiques de comportement et profil observé ;
+12. `bootstrap.js` — rendu global, événements DOM et démarrage.
 
 Ce sont des scripts classiques, et non des modules ES, afin de rester compatibles avec `file://`. Leur ordre est donc un contrat explicite : une fonction partagée doit être définie avant le module qui l’utilise. Le tableau `APPLICATION_SCRIPTS` de `shell.js` est la source de vérité.
 
@@ -65,12 +67,13 @@ Ce sont des scripts classiques, et non des modules ES, afin de rester compatible
 
    ```powershell
    py -3 tools/build_views.py
+   py -3 tools/sync_asset_version.py
    ```
 
 6. Lancer tous les tests :
 
    ```powershell
-   py -3 -m unittest discover -s tests
+   py -3 tools/verify.py
    ```
 
 ## Flux de données
@@ -101,3 +104,7 @@ Chaque information détaillée possède une vue de référence unique. Le tablea
 - `test_coverage_interface.py` vérifie la cohérence entre les vues, les modules, les traductions et le paquet généré.
 
 `assets/js/generated/views-bundle.js` doit toujours être régénéré après une modification de `src/views/`. Le test correspondant échoue si le paquet ne reflète plus les sources.
+
+`tools/sync_asset_version.py` calcule une empreinte reproductible des vues, styles et scripts, puis la reporte dans `index.html` et `shell.js`. La vérification globale échoue si cette empreinte n'a pas été actualisée après une modification front-end.
+
+Le benchmark facultatif `py -3 tools/benchmark_frontend.py --rows 10000` mesure le parsing et le dédoublonnage dans le navigateur réel. Il vérifie le nombre de lignes et de clés, mais n'impose pas de seuil de temps dépendant de la machine.

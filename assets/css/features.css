@@ -767,8 +767,9 @@ nav {
 }
 
 .performance-estimation-warning {
-    display: flex;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
     gap: 13px;
     margin-bottom: 12px;
     padding: 14px 16px;
@@ -803,6 +804,15 @@ nav {
     margin: 0;
     max-width: 1100px;
     font-size: 12px
+}
+
+.performance-estimation-warning .performance-quality-bar {
+    align-self: stretch;
+    margin: 0 0 0 4px;
+    padding: 4px 0 4px 14px;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    background: transparent
 }
 
 .performance-quality-bar {
@@ -1265,6 +1275,14 @@ nav {
     font-variant-numeric: tabular-nums
 }
 
+.performance-drawdown-summary div>span {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 9px;
+    line-height: 1.3
+}
+
 .performance-drawdown-steps {
     margin-top: 16px;
     display: grid;
@@ -1367,6 +1385,257 @@ nav {
     font-variant-numeric: tabular-nums
 }
 
+.performance-indicators-panel {
+    padding: 0;
+    overflow: hidden
+}
+
+.performance-indicators-panel>.head {
+    margin: 0;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line)
+}
+
+.performance-indicator-list {
+    margin: 0
+}
+
+.performance-indicator-list>div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 39px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.performance-indicator-list>div:last-child {
+    border-bottom: 0
+}
+
+.performance-indicator-list dt {
+    color: #9aa9c2;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .035em;
+    line-height: 1.25;
+    text-transform: uppercase
+}
+
+.performance-indicator-list dd {
+    min-width: 0;
+    margin: 0;
+    text-align: right
+}
+
+.performance-indicator-list dd strong,
+.performance-indicator-list dd small {
+    display: block
+}
+
+.performance-indicator-list dd strong {
+    color: #e6efff;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums
+}
+
+.performance-indicator-list dd small {
+    margin-top: 1px;
+    color: var(--muted);
+    font-size: 8px;
+    line-height: 1.25
+}
+
+.performance-drawdown-diagram {
+    padding: 10px 12px 9px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: #0d172866
+}
+
+.performance-drawdown-diagram-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px
+}
+
+.performance-drawdown-diagram-heading span {
+    color: #9aa9c2;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .045em;
+    text-transform: uppercase
+}
+
+.performance-drawdown-curve {
+    position: relative;
+    height: 150px;
+    margin: 5px 0 1px
+}
+
+.performance-drawdown-curve svg {
+    position: absolute;
+    inset: 14px 0 0;
+    width: 100%;
+    height: 96px;
+    overflow: visible
+}
+
+.performance-drawdown-curve path,
+.performance-drawdown-curve line {
+    fill: none;
+    vector-effect: non-scaling-stroke
+}
+
+.performance-drawdown-baseline {
+    stroke: #7183a566;
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5
+}
+
+.performance-drawdown-fall {
+    stroke: #ff697e;
+    stroke-width: 3
+}
+
+.performance-drawdown-rise {
+    stroke: #35d39e;
+    stroke-width: 3
+}
+
+.performance-drawdown-peak-dot,
+.performance-drawdown-recovery-dot {
+    fill: #101a2c;
+    stroke: #35d39e;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke
+}
+
+.performance-drawdown-trough-dot {
+    fill: #101a2c;
+    stroke: #ff697e;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke
+}
+
+.performance-drawdown-diagram.unrecovered .performance-drawdown-rise {
+    stroke: #7183a5;
+    stroke-dasharray: 5 5
+}
+
+.performance-drawdown-diagram.unrecovered .performance-drawdown-recovery-dot {
+    stroke: #7183a5
+}
+
+.performance-drawdown-point {
+    position: absolute;
+    display: grid;
+    gap: 1px;
+    color: var(--muted);
+    font-size: 9px;
+    line-height: 1.15;
+    text-transform: uppercase
+}
+
+.performance-drawdown-point strong {
+    color: #dbe7ff;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-transform: none
+}
+
+.performance-drawdown-point small {
+    color: var(--muted);
+    font-size: 8px;
+    font-weight: 500;
+    text-transform: none
+}
+
+.performance-drawdown-baseline-label {
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    color: #7183a5;
+    font-size: 8px;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    transform: translateX(-50%)
+}
+
+.performance-drawdown-point.peak {
+    top: 0;
+    left: 0
+}
+
+.performance-drawdown-point.trough {
+    bottom: 0;
+    left: 50%;
+    text-align: center;
+    transform: translateX(-50%)
+}
+
+.performance-drawdown-point.recovery {
+    top: 0;
+    right: 0;
+    text-align: right
+}
+
+.performance-drawdown-phase {
+    position: absolute;
+    z-index: 1;
+    display: grid;
+    min-width: 108px;
+    gap: 2px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #101a2ce8;
+    box-shadow: 0 3px 10px #0006;
+    text-align: center
+}
+
+.performance-drawdown-phase>span {
+    color: var(--muted);
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: .03em;
+    text-transform: uppercase
+}
+
+.performance-drawdown-phase strong {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums
+}
+
+.performance-drawdown-phase small {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 650;
+    line-height: 1.2
+}
+
+.performance-drawdown-phase.fall {
+    top: 48px;
+    left: 27%;
+    transform: translateX(-50%)
+}
+
+.performance-drawdown-phase.fall strong {
+    color: #ff8292
+}
+
+.performance-drawdown-phase.rise {
+    top: 48px;
+    right: 27%;
+    transform: translateX(50%)
+}
+
+.performance-drawdown-phase.rise strong {
+    color: #35d39e
+}
+
 .performance-secondary {
     margin-top: 14px;
     padding: 0;
@@ -1445,7 +1714,15 @@ nav {
     }
 
     .performance-estimation-warning {
+        grid-template-columns: auto minmax(0, 1fr);
         padding: 12px 13px
+    }
+
+    .performance-estimation-warning .performance-quality-bar {
+        grid-column: 2;
+        margin: 3px 0 0;
+        padding: 6px 0 0;
+        border-width: 1px 0 0
     }
 
     .performance-drawdown-steps {
@@ -1561,6 +1838,309 @@ nav {
 
     #performance.active .performance-drawdown-steps strong {
         margin-top: 4px
+    }
+}
+
+/* Vue bureau compacte : l'analyse principale tient dans le premier écran. */
+@media(min-width:851px) {
+    main.workspace:has(#performance.active) {
+        padding: 10px 16px 38px
+    }
+
+    main.workspace:has(#performance.active) .workspace-sticky-bar {
+        margin: -10px -16px 10px
+    }
+
+    #performance.active {
+        display: grid;
+        width: 100%;
+        min-width: 0;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr));
+        gap: 10px;
+        align-items: stretch
+    }
+
+    #performance.active .performance-intro {
+        display: none
+    }
+
+    #performance.active .performance-estimation-warning {
+        grid-column: 1 / -1;
+        min-width: 0;
+        margin: 0;
+        padding: 8px 11px;
+        gap: 9px;
+        line-height: 1.25
+    }
+
+    #performance.active .performance-estimation-warning-icon {
+        flex-basis: 22px;
+        width: 22px;
+        height: 22px
+    }
+
+    #performance.active .performance-estimation-warning strong {
+        display: inline;
+        margin: 0 6px 0 0;
+        font-size: 12px
+    }
+
+    #performance.active .performance-estimation-warning p {
+        display: inline;
+        font-size: 11px;
+        line-height: 1.35
+    }
+
+    #performance.active .performance-kpis {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        gap: 10px;
+        margin: 0
+    }
+
+    #performance.active .performance-kpi {
+        min-height: 72px;
+        padding: 9px 12px
+    }
+
+    #performance.active .performance-kpi small {
+        min-height: 0;
+        font-size: 10px
+    }
+
+    #performance.active .performance-kpi strong {
+        display: inline-block;
+        margin: 5px 10px 0 0;
+        font-size: 22px
+    }
+
+    #performance.active .performance-kpi>span {
+        display: inline;
+        font-size: 10px
+    }
+
+    #performance.active :is(.performance-main-panel, .performance-heatmap-panel, .performance-indicators-panel) {
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 10px
+    }
+
+    #performance.active .performance-indicators-panel {
+        padding: 0
+    }
+
+    #performance.active .performance-indicators-panel>.head {
+        margin-bottom: 0
+    }
+
+    #performance.active :is(.performance-main-panel, .performance-heatmap-panel, .performance-indicators-panel) .head {
+        margin-bottom: 6px
+    }
+
+    #performance.active :is(.performance-main-panel, .performance-heatmap-panel, .performance-indicators-panel) .head h2 {
+        font-size: 15px
+    }
+
+    #performance.active :is(.performance-main-panel, .performance-heatmap-panel, .performance-indicators-panel) .head p {
+        font-size: 10px
+    }
+
+    #performance.active .performance-chart-mode button {
+        min-height: 26px;
+        padding: 4px 8px;
+        font-size: 10px
+    }
+
+    #performance.active .performance-index-chart {
+        height: clamp(190px, 31dvh, 300px);
+        min-height: 0
+    }
+
+    #performance.active .performance-chart-legend {
+        min-height: 18px;
+        padding-top: 0;
+        font-size: 10px
+    }
+
+    #performance.active .performance-index-chart text {
+        font-size: 11px
+    }
+
+    #performance.active .performance-index-chart .performance-end-label text {
+        font-size: 14px
+    }
+
+    #performance.active .performance-index-chart .performance-end-label rect {
+        filter: drop-shadow(0 4px 8px #0008)
+    }
+
+    #performance.active .performance-heatmap-scroll {
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: thin
+    }
+
+    #performance.active .performance-month-heatmap {
+        min-width: 0;
+        border-spacing: 2px
+    }
+
+    #performance.active .performance-month-heatmap th,
+    #performance.active .performance-month-heatmap td {
+        height: 30px;
+        padding: 3px 2px;
+        border-radius: 5px;
+        font-size: 10px
+    }
+
+    #performance.active .performance-month-heatmap thead th {
+        height: 23px;
+        font-size: 9px
+    }
+
+    #performance.active .performance-month-heatmap tbody th {
+        width: 78px;
+        font-size: 11px
+    }
+
+    #performance.active .performance-month-heatmap .heatmap-year-return {
+        display: block;
+        margin: 1px 0 0;
+        font-size: 9px
+    }
+
+    #performance.active .performance-heatmap-scale {
+        gap: 4px 8px;
+        font-size: 9px
+    }
+
+    #performance.active .performance-drawdown-summary {
+        gap: 7px;
+        margin-top: 7px
+    }
+
+    #performance.active .performance-drawdown-steps {
+        gap: 6px;
+        margin-top: 7px
+    }
+
+    #performance.active .performance-drawdown-summary>div,
+    #performance.active .performance-drawdown-steps>div {
+        min-height: 46px;
+        padding: 6px 8px
+    }
+
+    #performance.active .performance-drawdown-summary strong {
+        margin-top: 3px;
+        font-size: 16px
+    }
+
+    #performance.active .performance-drawdown-steps strong {
+        margin-top: 3px;
+        font-size: 12px
+    }
+
+    #performance.active .performance-advanced {
+        padding: 0;
+        align-self: stretch
+    }
+
+    #performance.active .performance-advanced>summary {
+        min-height: 38px;
+        padding: 9px 48px 9px 12px;
+        font-size: 14px
+    }
+
+    #performance.active .performance-advanced>summary small {
+        max-width: 58%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap
+    }
+
+    #performance.active .performance-advanced-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        align-content: start;
+        gap: 1px;
+        background: transparent
+    }
+
+    #performance.active .performance-advanced-grid article {
+        min-height: 69px;
+        padding: 8px 9px;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line)
+    }
+
+    #performance.active .performance-advanced-grid small {
+        min-height: 21px;
+        font-size: 9px;
+        line-height: 1.25
+    }
+
+    #performance.active .performance-advanced-grid strong {
+        margin: 3px 0 2px;
+        font-size: 17px
+    }
+
+    #performance.active .performance-advanced-grid span {
+        font-size: 9px;
+        line-height: 1.25
+    }
+
+    #performance.active .performance-main-panel {
+        order: 1
+    }
+
+    #performance.active .performance-indicators-panel {
+        order: 2
+    }
+
+    #performance.active .performance-heatmap-panel {
+        order: 3
+    }
+
+}
+
+/* HiÃ©rarchie large : analyse principale Ã  gauche, lecture du risque Ã  droite. */
+@media(min-width:1250px) {
+    #performance.active {
+        grid-template-columns: repeat(3, minmax(0, 1fr))
+    }
+
+    #performance.active .performance-estimation-warning {
+        grid-column: 1 / -1
+    }
+
+    #performance.active :is(.performance-main-panel, .performance-heatmap-panel) {
+        grid-column: 1 / span 2
+    }
+
+    #performance.active .performance-main-panel {
+        grid-row: 2
+    }
+
+    #performance.active .performance-heatmap-panel {
+        grid-row: 3
+    }
+
+    #performance.active .performance-indicators-panel {
+        grid-column: 3;
+        grid-row: 2 / span 2
+    }
+}
+
+@media(min-width:851px) and (max-width:1249px) {
+    #performance.active .performance-estimation-warning {
+        grid-template-columns: auto minmax(0, 1fr)
+    }
+
+    #performance.active .performance-estimation-warning .performance-quality-bar {
+        grid-column: 2;
+        margin: 3px 0 0;
+        padding: 6px 0 0;
+        border-width: 1px 0 0
     }
 }
 

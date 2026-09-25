@@ -8,6 +8,12 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 
 ### Ajouté
 
+- Commande unique `tools/verify.py` et intégration continue Windows/Linux pour vérifier les vues générées, le Python et les tests dans un navigateur réel.
+- Tests JavaScript exécutables des calculs financiers et des invariants de données, sans dépendance Node.js.
+- Décisions d'architecture, contrat de l'API locale et guide de dépannage destinés aux contributeurs.
+- Version explicite du format des instantanés locaux, avec lecture compatible des fichiers antérieurs.
+- Empreinte reproductible des ressources front-end afin d'éviter les versions de cache mises à jour manuellement.
+- Benchmark navigateur facultatif du parsing et du dédoublonnage sur données synthétiques.
 - Socle juridique et communautaire pour la distribution libre du projet personnel : licence MIT, notice juridique, politique de confidentialité locale, droits tiers, règles de contribution, cadre d’assistance et checklist de publication.
 - Formulaire GitHub d’anomalie imposant l’utilisation de données fictives et redirection des vulnérabilités vers le signalement privé afin d’éviter la publication de secrets ou de données financières.
 - Le screener permet désormais de dérouler chaque instrument pour consulter ses achats et ventes, regroupés par date avec montant total, quantité, prix moyen exécuté et résultat réalisé.
@@ -42,6 +48,7 @@ Les évolutions en cours restent dans **À publier**. Lors d’une publication, 
 
 ### Sécurité
 
+- Les écritures concurrentes d'instantanés sont sérialisées et utilisent un fichier temporaire unique avant remplacement atomique.
 - Tous les dossiers nommés `manual_data` et leur contenu sont désormais ignorés par Git.
 - Le serveur HTTP applique une liste blanche de fichiers statiques et bloque les dossiers sensibles, les traversées de chemins, les liens sortant du projet et les noms d’hôte non locaux.
 - Une politique CSP et des en-têtes d’isolation du navigateur réduisent les risques d’injection, de framing et de chargement de ressources externes.

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Tests des invariants de données</title>
+</head>
+<body>
+  <pre id="results">Tests en cours…</pre>
+  <button class="active" data-performance-mode="performance" aria-pressed="true">Performance</button>
+  <svg id="performanceChart"></svg>
+  <div id="performanceChartLegend"></div>
+  <script src="../../assets/js/app/core.js"></script>
+  <script src="../../assets/js/domain/financial-calculations.js"></script>
+  <script src="../../assets/js/app/account-core.js"></script>
+  <script src="../../assets/js/app/portfolio-data.js"></script>
+  <script src="../../assets/js/app/chart-primitives.js"></script>
+  <script src="../../assets/js/app/dashboard-charts.js"></script>
+  <script>
+    (() => {
+      const lines = [];
+      let failures = 0;
+      const check = (condition, label) => {
+        lines.push(`${condition ? 'PASS' : 'FAIL'} ${label}`);
+        if (!condition) failures++;
+      };
+      try {
+        const eur = { Total: '12.50', 'Currency (Total)': 'EUR' };
+        const usd = { Total: '12.50', 'Currency (Total)': 'USD' };
+        const converted = { ...usd, 'Exchange rate': '1.25' };
+        check(baseAmount(eur, 'Total', 'EUR') === 12.5, 'un montant dans la devise de base est conservé');
+        check(baseAmount(usd, 'Total', 'EUR') === null, 'une devise étrangère sans taux reste inconnue');
+        check(baseAmount(converted, 'Total', 'EUR') === 10, 'un taux documenté convertit le montant');
+
+        const duplicate = { Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100' };
+        const duplicateKeys = occurrenceAwareKeys([duplicate, { ...duplicate }]);
+        check(new Set(duplicateKeys).size === 2, 'deux lignes sans ID identiques gardent leurs occurrences distinctes');
+        const identified = { ...duplicate, ID: 'stable-id' };
+        check(occurrenceAwareKeys([identified, identified])[0] === occurrenceAwareKeys([identified])[0], 'un ID exporté produit une clé stable');
+
+        const parsed = csv('Action,Time (UTC),Total\nDeposit,2026-01-01T12:00:00Z,100\n');
+        check(parsed.length === 1 && parsed[0].Total === '100', 'le parseur conserve une ligne CSV valide');
+        check(monthRange('2025-11', '2026-02').join(',') === '2025-11,2025-12,2026-01,2026-02', 'une plage mensuelle traverse correctement le changement d’année');
+
+        S.baseCurrency = 'EUR';
+        const quality = dataQuality([
+          { Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100', 'Currency (Total)': 'EUR' },
+          { Action: 'Market buy', 'Time (UTC)': '2026-01-02T12:00:00Z', Ticker: 'TEST', 'No. of shares': '1', Total: '50', 'Currency (Total)': 'USD' }
+        ]);
+        check(quality.unreliableCurrencies === 1, 'la qualité signale une conversion étrangère non documentée');
+
+        renderPerformanceChart({ points: [
+          { month: '2026-01', label: 'Début', timestamp: 0, baseValue: 10000, cumulativeReturn: 0, monthlyReturn: 0, capital: 10000 },
+          { month: '2026-02', label: 'févr. 26', timestamp: 1, baseValue: 15000, cumulativeReturn: .5, monthlyReturn: .5, capital: 15000 }
+        ] });
+        const finalLabel = document.querySelector('#performanceChart .performance-end-label text');
+        check(finalLabel && finalLabel.textContent.includes('50'), 'le dernier point affiche sa performance en bout de courbe');
+      } catch (error) {
+        failures++;
+        lines.push(`ERROR ${error.stack || error}`);
+      }
+      lines.push(`${failures} failure(s)`);
+      document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+      document.querySelector('#results').textContent = lines.join('\n');
+    })();
+  </script>
+</body>
+</html>

@@ -174,6 +174,14 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 
 La description des responsabilités, de l’ordre de chargement et des conventions de nommage se trouve dans [`docs/architecture.md`](docs/architecture.md).
 
+Les décisions structurantes sont consignées dans [`docs/adr/`](docs/adr/). Le [`contrat de l’API locale`](docs/api-contract.md) et le [`guide de dépannage`](docs/troubleshooting.md) complètent la documentation destinée aux mainteneurs.
+
+Pour vérifier l'ensemble du dépôt avec une seule commande :
+
+```powershell
+py -3 tools/verify.py
+```
+
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
 
 La page **Performance** (`#performance`) distingue désormais la performance cumulée estimée avec flux externes neutralisés (Modified Dietz), sa performance annualisée composée et le rendement pondéré par les flux (XIRR). Elle complète cette lecture par la volatilité annualisée, les drawdowns, les mois profitables, les meilleurs et pires mois ainsi que les séries positives et négatives. Les statistiques de ventes et les flux documentés sont regroupés dans **Plus / Moins-values** (`#activity`). La page **Dividendes et intérêts** (`#dividends`) distingue les intérêts sur liquidités de ceux issus du prêt de titres.

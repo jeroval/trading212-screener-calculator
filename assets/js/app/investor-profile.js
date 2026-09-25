@@ -107,27 +107,7 @@ function profilePortfolioState() {
 }
 
 function profileXirr(cashflows) {
-    const valid = cashflows.filter(flow => flow.date instanceof Date && !Number.isNaN(flow.date.getTime()) && Number.isFinite(flow.value));
-    if (valid.length < 2 || !valid.some(flow => flow.value < 0) || !valid.some(flow => flow.value > 0)) return null;
-    const origin = valid.reduce((first, flow) => flow.date < first ? flow.date : first, valid[0].date),
-        npv = rate => valid.reduce((sum, flow) => sum + flow.value / (1 + rate) ** ((flow.date - origin) / 31_536_000_000), 0);
-    let low = -.9999, high = 1, lowValue = npv(low), highValue = npv(high);
-    while (lowValue * highValue > 0 && high < 1_000_000) {
-        high = high * 2 + 1;
-        highValue = npv(high)
-    }
-    if (!Number.isFinite(lowValue) || !Number.isFinite(highValue) || lowValue * highValue > 0) return null;
-    for (let iteration = 0; iteration < 200; iteration++) {
-        const middle = (low + high) / 2,
-            middleValue = npv(middle);
-        if (!Number.isFinite(middleValue)) return null;
-        if (Math.abs(middleValue) < .000001) return middle;
-        if (lowValue * middleValue > 0) {
-            low = middle;
-            lowValue = middleValue
-        } else high = middle
-    }
-    return (low + high) / 2
+    return FinancialCalculations.xirr(cashflows)
 }
 
 function profilePerformance(portfolio) {

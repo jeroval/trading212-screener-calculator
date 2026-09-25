@@ -38,7 +38,8 @@ Avant une pull request :
 
 ```powershell
 py -3 tools/build_views.py
-py -3 -m unittest discover -s tests -v
+py -3 tools/sync_asset_version.py
+py -3 tools/verify.py
 ```
 
 Vérifiez ensuite `git status` et le contenu complet du diff. Les dossiers `manual_data/`, `data/`, `local-data/` et `logs/` ne doivent contenir aucune donnée ajoutée au commit.
