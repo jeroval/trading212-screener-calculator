@@ -4462,6 +4462,150 @@
     background: #111c2e
 }
 
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation {
+    padding: 0;
+    border: 1px solid #2d405e;
+    border-radius: 9px;
+    background: #111c2e
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation>summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    color: #e1eafa;
+    cursor: pointer;
+    list-style: none
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation>summary::-webkit-details-marker {
+    display: none
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation>summary span {
+    font-size: 13px;
+    font-weight: 800
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation>summary small {
+    color: #8fa1bb;
+    font-size: 11px;
+    text-align: right
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation[open]>summary {
+    border-bottom: 1px solid #2a3b55
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation>p,
+.tax-dashboard.tax-v2 .tax-foreign-reconciliation>.scroll,
+.tax-dashboard.tax-v2 .tax-foreign-totals {
+    margin-inline: 14px
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-table {
+    min-width: 900px;
+    table-layout: fixed
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-table th,
+.tax-dashboard.tax-v2 .tax-foreign-table td {
+    text-align: left;
+    vertical-align: top
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-table th:nth-child(1) { width: 24% }
+.tax-dashboard.tax-v2 .tax-foreign-table th:nth-child(2) { width: 26% }
+.tax-dashboard.tax-v2 .tax-foreign-table th:nth-child(3) { width: 15% }
+.tax-dashboard.tax-v2 .tax-foreign-table th:nth-child(4) { width: 17% }
+.tax-dashboard.tax-v2 .tax-foreign-table th:nth-child(5) { width: 18% }
+
+.tax-dashboard.tax-v2 .tax-foreign-country,
+.tax-dashboard.tax-v2 .tax-foreign-rate {
+    display: grid;
+    gap: 5px;
+    min-width: 0
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-country>label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #dce6f5;
+    font-size: 11px;
+    font-weight: 700
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-country>label input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #78aaff
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-country>input,
+.tax-dashboard.tax-v2 .tax-foreign-table td>input,
+.tax-dashboard.tax-v2 .tax-foreign-rate>input {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 7px;
+    border: 1px solid #334965;
+    border-radius: 6px;
+    background: #101b2d;
+    color: #e7eefb;
+    font: inherit;
+    font-size: 11px
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-table td>input {
+    font-variant-numeric: tabular-nums
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-table td small {
+    display: block;
+    margin-top: 3px;
+    color: #8e9fba;
+    font-size: 10px;
+    line-height: 1.4
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-rate small b {
+    color: #dce8f9
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+    margin-bottom: 12px
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-totals>div {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid #2a3b55;
+    border-radius: 7px;
+    background: #152239
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-totals span {
+    color: #8fa1bb;
+    font-size: 10px;
+    line-height: 1.4
+}
+
+.tax-dashboard.tax-v2 .tax-foreign-totals strong {
+    color: #eaf0fb;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere
+}
+
 .tax-dashboard.tax-v2 .tax-carryforward>summary,
 .tax-dashboard.tax-v2 .tax-audit-details>summary {
     display: flex;
@@ -6834,6 +6978,20 @@ nav {
     .tax-dashboard.tax-v2 .tax-statement-value {
         font-size: 16px
     }
+
+    .tax-dashboard.tax-v2 .tax-foreign-reconciliation>summary {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 3px
+    }
+
+    .tax-dashboard.tax-v2 .tax-foreign-reconciliation>summary small {
+        text-align: left
+    }
+
+    .tax-dashboard.tax-v2 .tax-foreign-totals {
+        grid-template-columns: 1fr
+    }
 }
 
 @media print {
@@ -6998,6 +7156,31 @@ nav {
 
     body.tax-pdf-print #tax th {
         font-weight: 700 !important
+    }
+
+    body.tax-pdf-print #tax .tax-foreign-table input {
+        min-width: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        color: #111 !important;
+        font: inherit !important
+    }
+
+    body.tax-pdf-print #tax .tax-foreign-table input[type="checkbox"] {
+        appearance: none !important;
+        width: 3mm !important;
+        height: 3mm !important;
+        border: 1px solid #555 !important;
+        vertical-align: middle !important
+    }
+
+    body.tax-pdf-print #tax .tax-foreign-table input[type="checkbox"]:checked::after {
+        content: "✓";
+        display: block;
+        font-size: 7pt;
+        line-height: 3mm;
+        text-align: center
     }
 
     body.tax-pdf-print #tax details > summary {

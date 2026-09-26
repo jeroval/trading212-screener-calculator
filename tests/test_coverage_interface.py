@@ -1263,7 +1263,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn('Résultat positif des ventes estimé', tax)
         for identifier in (
             "taxDividendGross", "taxCashInterest", "taxCase3VG", "taxCase3VH", "taxWithholdingTotal",
-            "taxPriorUsed", "taxPriorRemaining", "taxCarryforwardInputs",
+            "taxPriorUsed", "taxPriorRemaining", "taxCarryforwardInputs", "taxForeignCountryRows",
+            "taxForeignPaidTotal", "taxForeignCreditTotal", "taxForeignIncomeTotal",
         ):
             self.assertIn(f'id="{identifier}"', tax)
         for case in ("2DC", "2TS", "2TR", "3VG", "3VH", "2047", "2074-CMV"):
@@ -1277,7 +1278,7 @@ class CoverageInterfaceTests(unittest.TestCase):
             self.assertIn(safeguard, tax)
         for removed_detail in ("taxCountryRates", "taxWithholdingByInstrument", "taxCaseReference", "taxSales"):
             self.assertNotIn(removed_detail, tax + application)
-        self.assertNotIn("<table", tax)
+        self.assertIn("class=\"panel tax-section tax-foreign-reconciliation\"", tax)
         self.assertNotIn("TAX_COUNTRY_RATES_2026", application)
         self.assertNotIn("Mon IFU personnel", tax)
         self.assertIn("const TAX_LOSS_STORAGE_KEY", application)
@@ -1288,11 +1289,15 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("knownDividendGross = dividends.complete > 0 ? dividends.gross : null", tax_logic)
         self.assertIn("output.textContent = divIncomplete ? 'Incomplet' : 'Non détecté'", tax_logic)
         self.assertIn("Ventes détectées : résultat net exporté estimé à", tax_logic)
+        self.assertIn("Math.min(taxValue, Math.max(0, group.net) * rate / 100)", tax_logic)
         self.assertIn("item.amount - used", application)
         self.assertIn("Lending interest", application)
         self.assertIn("/Lending interest/i.test(action) ? 'lending'", application)
         self.assertIn("document.querySelector('#taxYear').onchange = taxView", application)
         self.assertIn("Math.abs(tax)", application)
+        self.assertIn("TAX_FOREIGN_INPUTS_KEY", application)
+        self.assertIn("lignes 203 à 207", tax)
+        self.assertIn("Les saisies restent dans ce navigateur", tax)
         self.assertIn("www.impots.gouv.fr/formulaire/2047/", tax)
         self.assertIn("www.impots.gouv.fr/formulaire/2074-cmv/", tax)
         self.assertIn("tax-dashboard.tax-v2", styles)
@@ -1309,7 +1314,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("document.title = `synthese-fiscale-personnelle-revenus-${year}`", application)
         self.assertIn('id="exportTaxPdf"', tax)
         self.assertIn("Exporter le relevé en PDF", tax)
-        self.assertIn("reportDetails.forEach((item, index) => { item.open = previousDetails[index] || hasCarryforward })", application)
+        self.assertIn("reportDetails.forEach(item => { item.open = true })", application)
+        self.assertIn("document.querySelectorAll('#tax details')", application)
         self.assertIn("@page tax-report", styles)
         self.assertIn("size: A4 portrait", styles)
         self.assertIn("body.tax-pdf-print #viewHost > .view:not(#tax)", styles)

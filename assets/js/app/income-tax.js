@@ -601,6 +601,7 @@ function dividendsView() {
 }
 
 const TAX_LOSS_STORAGE_KEY = 'portfolioStudio.taxPriorLosses.v1';
+const TAX_FOREIGN_INPUTS_KEY = 'portfolioStudio.taxForeignIncome.v1';
 
 function taxPriorLossBook() {
     try {
@@ -630,6 +631,80 @@ function taxAmount(row, field) {
     return baseAmount(row, field)
 }
 
+function taxForeignInputBook() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(TAX_FOREIGN_INPUTS_KEY) || '{}');
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch (_) { return {} }
+}
+
+function saveTaxForeignInput(year, key, field, value) {
+    const book = taxForeignInputBook(), rows = book[year] && typeof book[year] === 'object' ? book[year] : {};
+    rows[key] = { ...(rows[key] || {}), [field]: value };
+    if (field === 'country') rows[key].confirmed = false;
+    book[year] = rows;
+    try { localStorage.setItem(TAX_FOREIGN_INPUTS_KEY, JSON.stringify(book)) } catch (_) { /* stockage local facultatif */ }
+    taxView()
+}
+
+function taxTranslate(value) {
+    return window.PortfolioI18n?.translate(value) || value
+}
+
+function taxDividendNature(action) {
+    const value = String(action || '').toLowerCase();
+    if (value.includes('manufactured payment')) return { key: 'manufactured', label: 'Paiement compensatoire · à qualifier' };
+    if (value.includes('tax exempted')) return { key: 'exempted', label: '« Tax exempted » · à vérifier' };
+    if (value.includes('adjustment')) return { key: 'adjustment', label: 'Ajustement · à rapprocher' };
+    return { key: 'ordinary', label: 'Dividende exporté · qualification à confirmer' }
+}
+
+function renderTaxForeignReconciliation(data) {
+    const host = document.querySelector('#taxForeignCountryRows'), paidOutput = document.querySelector('#taxForeignPaidTotal'),
+        creditOutput = document.querySelector('#taxForeignCreditTotal'), incomeOutput = document.querySelector('#taxForeignIncomeTotal');
+    if (!host || !paidOutput || !creditOutput || !incomeOutput) return;
+    const saved = taxForeignInputBook()[data.year] || {};
+    let totalPaid = 0, totalCredit = 0, totalCreditIncome = 0, unresolvedWithholding = 0;
+    const rows = data.foreignGroups.map(group => {
+        const input = saved[group.key] || {}, country = String(input.country ?? group.country.label).trim(),
+            confirmed = input.confirmed === true,
+            hasManualTax = input.tax !== undefined,
+            taxText = hasManualTax ? String(input.tax).trim() : group.missing ? '' : String(group.withholding),
+            taxValue = taxText === '' ? null : Number(taxText.replace(',', '.')),
+            rateText = String(input.rate ?? '').trim(), rate = rateText === '' ? null : Number(rateText.replace(',', '.')),
+            validTax = taxValue !== null && Number.isFinite(taxValue) && taxValue >= 0,
+            validRate = Number.isFinite(rate) && rate >= 0 && rate <= 100,
+            withholdingComplete = group.missing === 0 || (hasManualTax && validTax),
+            credit = data.taxCurrencyIsEur && group.nature.key === 'ordinary' && confirmed && country && validTax && withholdingComplete && validRate
+                ? Math.min(taxValue, Math.max(0, group.net) * rate / 100) : null;
+        if (withholdingComplete && validTax) totalPaid += taxValue;
+        else unresolvedWithholding += Math.max(1, group.missing);
+        if (credit !== null) {
+            totalCredit += credit;
+            if (credit > 0) totalCreditIncome += group.net
+        }
+        const key = e(group.key), nature = e(group.nature.label), countryCode = e(group.country.key),
+            countryInput = `<input type="text" maxlength="48" value="${e(country)}" placeholder="${e(taxTranslate('Pays à confirmer'))}" aria-label="${e(taxTranslate('Pays d’origine à confirmer'))}" data-tax-foreign-key="${key}" data-tax-foreign-field="country">`,
+            taxInput = `<input type="number" min="0" step="0.01" inputmode="decimal" value="${validTax ? taxValue.toFixed(2) : ''}" placeholder="${group.missing ? e(taxTranslate('À rapprocher')) : ''}" aria-label="${e(taxTranslate('Impôt étranger effectivement retenu'))}" data-tax-foreign-key="${key}" data-tax-foreign-field="tax">`,
+            rateInput = `<input type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${validRate ? rate : ''}" placeholder="${e(taxTranslate('À saisir'))}" aria-label="${e(taxTranslate('Taux de la notice 2047'))}" data-tax-foreign-key="${key}" data-tax-foreign-field="rate">`,
+            creditText = credit === null ? taxTranslate('À qualifier') : money.format(credit),
+            missing = group.missing ? ` · ${group.missing} ${taxTranslate('retenue(s) absente(s)')}` : '';
+        return `<tr>
+            <td><div class="tax-foreign-country"><label><input type="checkbox" ${confirmed ? 'checked' : ''} aria-label="${e(taxTranslate('Confirmer le pays et la source'))}" data-tax-foreign-key="${key}" data-tax-foreign-field="confirmed"><span>${countryCode}</span></label>${countryInput}<small>${e(taxTranslate('Suggestion issue du préfixe ISIN'))}</small></div></td>
+            <td><strong>${e(taxTranslate(group.nature.label))}</strong><small>${e(taxTranslate(`${group.count} opération(s)`))}${missing}</small></td>
+            <td>${data.taxCurrencyIsEur ? e(money.format(group.net)) : '—'}</td>
+            <td>${data.taxCurrencyIsEur ? taxInput : '—'}</td>
+            <td><div class="tax-foreign-rate">${rateInput}<small>${e(taxTranslate('Crédit estimé :'))} <b>${e(creditText)}</b></small></div></td>
+        </tr>`
+    });
+    host.innerHTML = rows.join('') || `<tr><td colspan="5" class="empty">${e(taxTranslate('Aucun revenu de dividende détecté dans cet export.'))}</td></tr>`;
+    paidOutput.textContent = data.taxCurrencyIsEur
+        ? `${unresolvedWithholding ? `${taxTranslate('Partiel')} · ` : ''}${money.format(totalPaid)}`
+        : taxTranslate('Conversion EUR requise');
+    creditOutput.textContent = data.taxCurrencyIsEur ? money.format(totalCredit) : taxTranslate('Conversion EUR requise');
+    incomeOutput.textContent = data.taxCurrencyIsEur ? money.format(totalCreditIncome) : taxTranslate('Conversion EUR requise')
+}
+
 function taxData() {
     const year = document.querySelector('#taxYear').value,
         taxCurrencyIsEur = S.baseCurrency === 'EUR',
@@ -639,6 +714,7 @@ function taxData() {
             other: { net: 0, withholding: 0, gross: 0, complete: 0, missing: 0 },
             lending: { net: 0, withholding: 0, gross: 0, complete: 0, missing: 0 }
         },
+        foreignGroups = new Map(),
         excluded = 0;
     S.data.forEach(row => {
         if (!(row['Time (UTC)'] || '').startsWith(year)) return;
@@ -657,6 +733,16 @@ function taxData() {
         if (net === null) { excluded++; return }
         const bucket = income[category], taxWasExported = String(row['Withholding tax'] ?? '').trim() !== '',
             tax = taxWasExported ? taxAmount(row, 'Withholding tax') : null;
+        if (category === 'dividends') {
+            const country = dividendCountryFromIsin(row.ISIN), nature = taxDividendNature(action),
+                key = `${country.key}|${nature.key}`,
+                group = foreignGroups.get(key) || { key, country, nature, count: 0, net: 0, withholding: 0, missing: 0 };
+            group.count++;
+            group.net += net;
+            if (tax === null) group.missing++;
+            else group.withholding += Math.abs(tax);
+            foreignGroups.set(key, group)
+        }
         bucket.net += net;
         if (!taxWasExported || tax === null) {
             bucket.missing++;
@@ -681,12 +767,13 @@ function taxData() {
     });
     const totalPriorUsed = priorLossesApplied.reduce((sum, item) => sum + item.used, 0),
         totalPriorRemaining = priorLossesApplied.reduce((sum, item) => sum + item.remaining, 0),
-        totalWithholding = Object.values(income).reduce((sum, item) => sum + item.withholding, 0);
+        totalWithholding = Object.values(income).reduce((sum, item) => sum + item.withholding, 0),
+        foreignIncomeGroups = [...foreignGroups.values()].sort((left, right) => right.withholding - left.withholding || left.country.label.localeCompare(right.country.label));
     return {
         year, taxCurrency: S.baseCurrency, taxCurrencyIsEur, sales, income, gains, losses, net,
         priorLosses, priorLossesApplied, totalPriorUsed, totalPriorRemaining,
         case3VG: room, case3VH: Math.max(0, -net),
-        totalWithholding, excluded
+        totalWithholding, foreignIncomeGroups, excluded
     }
 }
 
@@ -735,6 +822,7 @@ function taxView() {
         output.classList.remove('positive', 'negative')
     }
     val('#taxWithholdingTotal', d.totalWithholding);
+    renderTaxForeignReconciliation({ ...d, foreignGroups: d.foreignIncomeGroups });
     document.querySelector('#taxDividendCoverage').textContent = divIncomplete
         ? `${knownDividendGross === null ? 'Brut non calculable' : `Sous-total partiel · ${dividends.complete} opération(s) complète(s)`} · ${dividends.missing} retenue(s) absente(s) ou non convertible(s)${d.taxCurrencyIsEur ? ` · net reçu exporté : ${money.format(dividends.net)}` : ''}`
         : dividends.complete ? 'Brut estimé · net reçu + retenues exportées' : 'Aucun montant disponible dans cet export';

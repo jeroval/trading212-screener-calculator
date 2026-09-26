@@ -23,6 +23,8 @@
  <strong id="taxPriorUsed"></strong><strong id="taxCase3VG"></strong><strong id="taxCase3VH"></strong><strong id="taxPriorRemaining"></strong>
  <span id="taxCase3VGStatus"></span><span id="taxCase3VHStatus"></span><p id="taxCapitalProcedure"></p><div id="taxCarryforwardInputs"></div>
  <strong id="taxCashInterest"></strong><strong id="taxWithholdingTotal"></strong>
+ <table><tbody id="taxForeignCountryRows"></tbody></table>
+ <strong id="taxForeignPaidTotal"></strong><strong id="taxForeignCreditTotal"></strong><strong id="taxForeignIncomeTotal"></strong>
 
  <script src="../../assets/js/translations/en-gb.js"></script>
  <script src="../../assets/js/i18n.js"></script>
@@ -73,6 +75,15 @@
     check(fiscal.income.dividends.withholding === 30 && document.querySelector('#taxWithholdingTotal').textContent.includes('30'), 'les retenues fiscales signées sont additionnées en valeur absolue');
     check(fiscal.case3VG === 0 && fiscal.case3VH === 0 && document.querySelector('#taxCase3VG').textContent.includes('—'), 'les cases de cession restent vides sans vente calculable');
     check(document.querySelector('#taxDividendGross').textContent.includes('150'), 'le brut des dividendes est reconstitué depuis net et retenue exportée');
+    check(fiscal.foreignIncomeGroups.length === 2 && document.querySelectorAll('#taxForeignCountryRows tr').length === 2, 'le rapport intégré regroupe les revenus étrangers par préfixe ISIN et nature exportée');
+    localStorage.setItem('portfolioStudio.taxForeignIncome.v1', JSON.stringify({ 2025:{
+     'US|ordinary':{ country:'États-Unis', confirmed:true, tax:20, rate:15 },
+     'IE|ordinary':{ country:'Irlande', confirmed:true, tax:10, rate:15 }
+    } }));
+    taxView();
+    check(document.querySelector('#taxForeignCreditTotal').textContent.includes('18') && document.querySelector('#taxForeignIncomeTotal').textContent.includes('120'), 'le crédit provisoire est plafonné au plus faible entre retenue et net multiplié par le taux conventionnel');
+    localStorage.removeItem('portfolioStudio.taxForeignIncome.v1');
+    taxView();
     check(fiscal.income.lending.gross === 0 && fiscal.income.lending.net === 5, 'le prêt de titres reste séparé et son brut n’est pas inventé');
     check(document.querySelector('#taxCountryRates') === null && document.querySelector('#taxWithholdingByInstrument') === null, 'la synthèse ne rend ni tableau de pays ni détail par titre');
     S.data.push({ Action:'Interest on bonds', 'Time (UTC)':'2025-03-20', ISIN:'DE0000000003', ...eur(5), 'Withholding tax':'-1', 'Currency (Withholding tax)':'EUR' });

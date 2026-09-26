@@ -293,6 +293,16 @@ document.querySelector('#taxCarryforwardInputs').addEventListener('change', even
     const input = event.target.closest('[data-tax-loss-year]');
     if (input) saveTaxPriorLoss(document.querySelector('#taxYear').value, input.dataset.taxLossYear, input.value)
 });
+document.querySelector('#taxForeignCountryRows').addEventListener('change', event => {
+    const input = event.target.closest('[data-tax-foreign-key][data-tax-foreign-field]');
+    if (!input) return;
+    saveTaxForeignInput(
+        document.querySelector('#taxYear').value,
+        input.dataset.taxForeignKey,
+        input.dataset.taxForeignField,
+        input.type === 'checkbox' ? input.checked : input.value
+    )
+});
 document.querySelector('#exportTaxPdf').onclick = () => {
     const body = document.body, previousTitle = document.title,
         year = document.querySelector('#taxYear').value || 'revenus',
@@ -306,8 +316,7 @@ document.querySelector('#exportTaxPdf').onclick = () => {
         reportDetails.forEach((item, index) => { item.open = previousDetails[index] });
     };
     body.classList.add('tax-pdf-print');
-    const hasCarryforward = [...document.querySelectorAll('[data-tax-loss-year]')].some(input => Number(input.value) > 0);
-    reportDetails.forEach((item, index) => { item.open = previousDetails[index] || hasCarryforward });
+    reportDetails.forEach(item => { item.open = true });
     document.title = `synthese-fiscale-personnelle-revenus-${year}`;
     window.addEventListener('afterprint', restorePrintState, { once: true });
     requestAnimationFrame(() => window.print())

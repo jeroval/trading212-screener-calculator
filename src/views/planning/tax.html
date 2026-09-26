@@ -61,6 +61,23 @@
   </div>
  </section>
 
+ <details class="panel tax-section tax-foreign-reconciliation">
+  <summary><span>Retenues étrangères · rapprochement 2047</span><small>À ouvrir pour qualifier chaque pays et son crédit d’impôt</small></summary>
+  <p class="tax-note">Le pays proposé vient du préfixe ISIN et doit être confirmé avec le justificatif du courtier. Renseignez le taux indiqué pour le pays et le type de revenu dans la notice 2047. Le calcul suit les lignes 203 à 207, avant le plafond de l’impôt français ; ce n’est pas un montant à recopier sans contrôle.</p>
+  <div class="scroll tax-foreign-scroll">
+   <table class="data tax-foreign-table">
+    <thead><tr><th>Pays d’origine · suggestion ISIN</th><th>Nature exportée</th><th>Revenu net · 203</th><th>Impôt étranger · 206</th><th>Taux notice · 204</th></tr></thead>
+    <tbody id="taxForeignCountryRows"><tr><td colspan="5" class="empty">Aucun revenu étranger détecté dans l’export.</td></tr></tbody>
+   </table>
+  </div>
+  <div class="tax-foreign-totals">
+   <div><span>Impôt étranger rapproché · total ligne 206</span><strong id="taxForeignPaidTotal">—</strong></div>
+   <div><span>Crédit conventionnel provisoire · ligne 207 / 8VL</span><strong id="taxForeignCreditTotal">—</strong></div>
+   <div><span>Revenus associés · 8PL</span><strong id="taxForeignIncomeTotal">—</strong></div>
+  </div>
+  <p class="tax-note">Une case cochée confirme provisoirement le pays et la nature affichée pour ce calcul. Les paiements compensatoires, les lignes « Tax exempted » et les ajustements doivent être qualifiés séparément. Les règles particulières relevant de 8TK et le plafond de l’impôt français ne sont pas calculés ici. Les saisies restent dans ce navigateur.</p>
+ </details>
+
  <details class="panel tax-section tax-carryforward">
   <summary><span>Moins-values antérieures</span><small>À ouvrir seulement si vous avez un solde confirmé sur votre suivi 2074-CMV</small></summary>
   <p>Saisissez les soldes encore disponibles par année. Le calcul impute les plus anciennes en premier, dans la limite de la plus-value estimée.</p>
