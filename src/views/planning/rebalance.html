@@ -1,50 +1,110 @@
-<section class="view" id="rebalance">
-  <article class="panel rebalance-intro">
-    <div class="head">
-      <div><h2>Simulation de rééquilibrage</h2><p>Compare mathématiquement les poids actuels aux pondérations que vous saisissez</p></div>
-      <span class="quality-status info" id="rebalanceStatus">En attente de positions</span>
+<section class="view rebalance-dashboard" id="rebalance">
+  <header class="rebalance-hero">
+    <div>
+      <span class="rebalance-eyebrow">Allocation du portefeuille</span>
+      <h2>Rééquilibrer simplement</h2>
+      <p>Définissez vos cibles, puis visualisez les ajustements utiles sans passer aucun ordre.</p>
     </div>
-    <p id="rebalanceSource">Connectez l’API ou importez un CSV.</p>
-    <aside id="rebalanceNotice">Cette simulation applique uniquement vos propres cibles. Elle ne constitue pas une recommandation personnalisée et aucun ordre n’est envoyé.</aside>
-  </article>
+    <div class="rebalance-hero-meta">
+      <span class="quality-status info" id="rebalanceStatus">En attente de positions</span>
+      <div class="rebalance-source-strip"><i aria-hidden="true"></i><p id="rebalanceSource">Connectez l’API ou importez un CSV.</p></div>
+    </div>
+  </header>
 
   <div class="rebalance-layout">
-    <aside class="panel rebalance-settings">
-      <h2>Paramètres</h2>
-      <label>Mode<select id="rebalanceMode"><option value="buy">Ajustements positifs seulement</option><option value="full">Ajustements positifs et négatifs</option></select></label>
-      <label>Nouvel apport<input id="rebalanceContribution" type="number" min="0" step="10" value="0"></label>
-      <label>Seuil minimum d’ajustement<input id="rebalanceMinimum" type="number" min="0" step="1" value="1"></label>
-      <label class="check-label"><input id="rebalanceUseCash" type="checkbox"> Utiliser les liquidités API disponibles</label>
-      <div class="rebalance-presets">
-        <button id="rebalanceCurrent" type="button">Réinitialiser aux poids actuels</button>
-      </div>
-      <small>Les cibles sont conservées pendant cette session. Leur somme doit être égale à 100 %.</small>
-    </aside>
+    <div class="rebalance-main-column">
+      <aside class="rebalance-control-card">
+        <div class="rebalance-section-title">
+          <span>1</span>
+          <div><h2>Simulation de rééquilibrage</h2><p>Choisissez l’opération : les résultats se mettent à jour immédiatement.</p></div>
+        </div>
 
-    <div>
-      <section class="realized-cards rebalance-cards">
-        <article><small>Portefeuille actuel</small><strong id="rebalanceCurrentValue">—</strong><span>Positions ouvertes</span></article>
-        <article><small>Budget ajouté</small><strong id="rebalanceBudget">—</strong><span>Apport + liquidités sélectionnées</span></article>
-        <article><small>Ajustements positifs</small><strong id="rebalanceBuys">—</strong><span>Après seuil minimum</span></article>
-        <article><small>Ajustements négatifs</small><strong id="rebalanceSells">—</strong><span>Uniquement en mode complet</span></article>
-        <article><small>Écart actuel</small><strong id="rebalanceDriftBefore">—</strong><span>Écart absolu aux cibles</span></article>
-        <article><small>Écart projeté</small><strong id="rebalanceDriftAfter">—</strong><span>Après opérations simulées</span></article>
+        <div class="rebalance-control-grid">
+          <div class="rebalance-control-row">
+            <span class="metric-label"><label for="rebalanceMode">Type d’ajustement</label><button type="button" class="metric-info-trigger" id="rebalanceModeInfo" aria-label="Explication : Type d’ajustement" aria-expanded="false" data-info="Le premier mode ne simule aucune vente.">🛈</button></span>
+            <select id="rebalanceMode" aria-describedby="rebalanceModeHelp">
+              <option value="buy">Investir uniquement</option>
+              <option value="sell">Retirer uniquement</option>
+              <option value="full">Achats et ventes</option>
+            </select>
+            <small class="sr-only" id="rebalanceModeHelp">Le premier mode ne simule aucune vente.</small>
+          </div>
+          <div class="rebalance-control-row">
+            <span class="metric-label"><label for="rebalanceContribution" id="rebalanceAmountLabel">Nouvel apport</label><button type="button" class="metric-info-trigger" id="rebalanceAmountInfo" aria-label="Explication : Nouvel apport" aria-expanded="false" data-info="Somme ajoutée aux liquidités utilisables.">🛈</button></span>
+            <span class="rebalance-input-suffix"><input id="rebalanceContribution" aria-describedby="rebalanceAmountHelp" inputmode="decimal" min="0" step="10" type="number" value="0"><i>€</i></span>
+            <small class="sr-only" id="rebalanceAmountHelp">Somme ajoutée aux liquidités utilisables.</small>
+          </div>
+          <div class="rebalance-control-row">
+            <span class="metric-label"><label for="rebalanceMinimum">Ignorer les ajustements sous</label><button type="button" class="metric-info-trigger" aria-label="Explication : Ignorer les ajustements sous" aria-expanded="false" data-info="Évite les micro-ajustements peu utiles.">🛈</button></span>
+            <span class="rebalance-input-suffix"><input id="rebalanceMinimum" aria-describedby="rebalanceMinimumHelp" inputmode="decimal" min="0" step="1" type="number" value="1"><i>€</i></span>
+            <small class="sr-only" id="rebalanceMinimumHelp">Évite les micro-ajustements peu utiles.</small>
+          </div>
+        </div>
+
+        <div class="rebalance-control-actions">
+          <label class="rebalance-cash-toggle">
+            <input id="rebalanceUseCash" type="checkbox">
+            <span><b>Inclure les liquidités disponibles</b><small>Disponible avec une connexion API.</small></span>
+            <strong class="rebalance-cash-amount" id="rebalanceCashAmount" aria-label="Liquidités disponibles">—</strong>
+          </label>
+        </div>
+      </aside>
+
+      <section class="rebalance-overview" aria-label="Synthèse du rééquilibrage">
+        <div class="rebalance-summary-grid">
+          <article><small class="metric-label"><span>Valeur actuelle</span><button type="button" class="metric-info-trigger" aria-label="Explication : Valeur actuelle" aria-expanded="false" data-info="Positions avant simulation">🛈</button></small><strong id="rebalanceCurrentValue">—</strong></article>
+          <article><small class="metric-label"><span id="rebalanceProjectedLabel">Valeur après simulation</span><button type="button" class="metric-info-trigger" id="rebalanceProjectedInfo" aria-label="Explication : Valeur après simulation" aria-expanded="false" data-info="Positions après les ajustements proposés">🛈</button></small><strong id="rebalanceProjectedValue">—</strong></article>
+          <article class="buy" id="rebalanceActionMetric"><small class="metric-label"><span id="rebalanceActionLabel">Positions renforcées</span><button type="button" class="metric-info-trigger" id="rebalanceActionInfo" aria-label="Explication : Positions renforcées" aria-expanded="false" data-info="Placements recevant un achat">🛈</button></small><strong id="rebalanceActionValue">—</strong></article>
+          <article id="rebalanceBalanceMetric"><small class="metric-label"><span id="rebalanceBalanceLabel">Reste non alloué</span><button type="button" class="metric-info-trigger" id="rebalanceBalanceInfo" aria-label="Explication : Reste non alloué" aria-expanded="false" data-info="Liquidités non affectées">🛈</button></small><strong id="rebalanceBalanceValue">—</strong></article>
+        </div>
+
+        <article class="rebalance-balance-card">
+          <div class="rebalance-section-title">
+            <span aria-hidden="true">◎</span>
+            <div>
+              <h2><span class="metric-label">Équilibre du portefeuille <button type="button" class="metric-info-trigger" aria-label="Explication : équilibre du portefeuille" aria-expanded="false" data-info="Le score vaut 100 moins l’écart total aux cibles. Cet écart représente la part du portefeuille qu’il faudrait déplacer pour atteindre exactement les poids cibles. De 98 à 100 : très bien équilibré ; de 95 à moins de 98 : bien équilibré ; de 90 à moins de 95 : légèrement déséquilibré ; de 80 à moins de 90 : déséquilibré ; sous 80 : très déséquilibré. Ce score mesure l’alignement aux cibles choisies, pas la diversification ni le risque.">🛈</button></span></h2>
+              <p id="rebalancePlanDetail">La somme des cibles doit atteindre 100 %.</p>
+            </div>
+          </div>
+          <div class="rebalance-balance-grid">
+            <div class="rebalance-balance-reading" id="rebalanceBalanceBefore" data-level="neutral">
+              <div class="rebalance-balance-reading-head">
+                <span>Équilibre actuel</span>
+                <strong><b id="rebalanceScoreBefore">—</b><small>/ 100</small></strong>
+              </div>
+              <div class="rebalance-balance-track" role="progressbar" aria-label="Score d’équilibre actuel" aria-valuemin="0" aria-valuemax="100"><i id="rebalanceDriftBeforeBar"></i></div>
+              <div class="rebalance-balance-reading-foot"><b id="rebalanceBalanceStatusBefore">À calculer</b><small>Écart aux cibles : <span id="rebalanceDriftBefore">—</span></small></div>
+            </div>
+            <div class="rebalance-balance-reading" id="rebalanceBalanceAfter" data-level="neutral">
+              <div class="rebalance-balance-reading-head">
+                <span>Après simulation</span>
+                <strong><b id="rebalanceScoreAfter">—</b><small>/ 100</small></strong>
+              </div>
+              <div class="rebalance-balance-track" role="progressbar" aria-label="Score d’équilibre après simulation" aria-valuemin="0" aria-valuemax="100"><i id="rebalanceDriftAfterBar"></i></div>
+              <div class="rebalance-balance-reading-foot"><b id="rebalanceBalanceStatusAfter">À calculer</b><small>Écart aux cibles : <span id="rebalanceDriftAfter">—</span></small></div>
+            </div>
+          </div>
+        </article>
       </section>
     </div>
+
+    <article class="panel rebalance-plan">
+      <div class="head">
+        <div class="rebalance-section-title">
+          <span>2</span>
+          <div><h2>Ajuster le portefeuille</h2><p>Modifiez uniquement la colonne « Cible ».</p></div>
+        </div>
+        <button class="rebalance-reset" id="rebalanceCurrent" type="button"><span aria-hidden="true">↺</span> Utiliser la répartition actuelle</button>
+        <span class="rebalance-target-total" id="rebalanceTargetTotal">Total : —</span>
+      </div>
+      <div class="scroll rebalance-scroll">
+        <table class="data rebalance-table">
+          <thead><tr><th>Placement</th><th>Maintenant</th><th>Cible</th><th>Ajustement simulé</th><th>Après simulation</th></tr></thead>
+          <tbody id="rebalanceRows"><tr><td colspan="5" class="empty">Aucune position ouverte disponible.</td></tr></tbody>
+        </table>
+      </div>
+    </article>
   </div>
 
-  <article class="panel">
-    <div class="head">
-      <div><h2>Résultat de la simulation</h2><p id="rebalancePlanDetail">Renseignez vos propres pondérations cibles</p></div>
-      <span class="badge" id="rebalanceTargetTotal">Cibles : —</span>
-    </div>
-    <div class="scroll mobile-long-table">
-      <table class="data rebalance-table">
-        <thead><tr><th>Position ouverte</th><th>Valeur actuelle</th><th>Poids actuel</th><th>Pondération saisie</th><th>Écart</th><th>Sens de l’écart</th><th>Montant simulé</th><th>Quantité indicative</th><th>Poids simulé</th></tr></thead>
-        <tbody id="rebalanceRows"><tr><td colspan="9" class="empty">Aucune position ouverte disponible.</td></tr></tbody>
-      </table>
-    </div>
-  </article>
-
-  <aside>Les pondérations cibles sont saisies par l’utilisateur. En mode API, le calcul utilise les valeurs de marché renvoyées par Trading 212. En mode CSV seul, le coût restant sert d’approximation. Les frais, taxes, écarts de cours et arrondis d’exécution ne sont pas estimés.</aside>
+  <aside class="rebalance-notice" id="rebalanceNotice">Simulation locale et indicative : aucun ordre n’est envoyé. Les frais, taxes, variations de cours et arrondis d’exécution ne sont pas estimés.</aside>
 </section>

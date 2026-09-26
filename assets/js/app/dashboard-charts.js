@@ -1147,18 +1147,63 @@ function positionTradeHistoryRow(line) {
     }).join('');
     return `<tr class="position-detail-row"><td colspan="10"><div class="position-detail">
         <div class="position-detail-heading"><strong>Historique des achats et ventes</strong><span>${buys} achat(s) · ${sells} vente(s) · regroupés par date</span></div>
-        <div class="scroll"><table class="position-operation-table">
+        <div class="scroll"><table class="data position-operation-table">
             <thead><tr><th>Date</th><th>Opération</th><th>Montant total</th><th>Quantité totale</th><th>Prix moyen exécuté</th><th>Résultat réalisé</th></tr></thead>
             <tbody>${rows || '<tr><td colspan="6" class="empty">Aucun achat ou vente documenté.</td></tr>'}</tbody>
         </table></div>
     </div></td></tr>`
 }
 
+function positionTableValues(line) {
+    const localized = text => window.PortfolioI18n?.translate(text) || text;
+    return [
+        `${line.ticker} ${line.name}`,
+        localized(line.status === 'open' ? 'Ouverte' : 'Clôturée'),
+        line.qty.toLocaleString(uiLocale(), { maximumFractionDigits: 6 }),
+        line.reliable && line.avg ? money.format(line.avg) : '—',
+        line.reliable ? money.format(line.cost) : '—',
+        line.reliable ? money.format(line.bought) : '—',
+        line.reliable ? money.format(line.sold) : '—',
+        line.reliable ? money.format(line.income) : '—',
+        line.reliable ? money.format(line.pnl) : '—',
+        percentOrDash(line.reliable ? line.realizedPct : null)
+    ]
+}
+
+function positionDataTable() {
+    return document.querySelector('#lines')?.closest('table.data') || null
+}
+
+function positionFilteredLines(table = positionDataTable()) {
+    if (!S.a) return [];
+    return S.a.lines.filter(line =>
+        (!S.search || `${line.ticker} ${line.name}`.toLowerCase().includes(S.search)) &&
+        (!table || dataTableMatches(table, positionTableValues(line)))
+    )
+}
+
 function positions() {
-    let lines = S.a.lines.filter(line =>
-        (S.filter === 'all' || line.status === S.filter) &&
-        (!S.search || `${line.ticker} ${line.name}`.toLowerCase().includes(S.search))
-    );
+    const table = positionDataTable(), headers = table ? [...table.tHead.rows[table.tHead.rows.length - 1].cells] : [];
+    if (table) registerDataTableAdapter(table, {
+        rows: () => (S.a?.lines || []).map(positionTableValues),
+        refresh: () => {
+            S.positionPage = 1;
+            positions()
+        },
+        sort: (columnIndex, direction) => {
+            const sortKey = headers[columnIndex]?.dataset.sort;
+            if (!sortKey) return;
+            S.sort = sortKey;
+            S.dir = direction === 'asc' ? 1 : -1;
+            S.positionPage = 1;
+            positions()
+        },
+        sortState: () => ({
+            columnIndex: headers.findIndex(header => header.dataset.sort === S.sort),
+            direction: S.dir === 1 ? 'asc' : 'desc'
+        })
+    });
+    let lines = positionFilteredLines(table);
     lines.sort((left, right) => {
         const value = typeof left[S.sort] === 'string'
             ? left[S.sort].localeCompare(right[S.sort])
@@ -1195,5 +1240,6 @@ function positions() {
     document.querySelector('#positionFirstPage').disabled = S.positionPage === 1;
     document.querySelector('#positionPreviousPage').disabled = S.positionPage === 1;
     document.querySelector('#positionNextPage').disabled = S.positionPage === pageCount;
-    document.querySelector('#positionLastPage').disabled = S.positionPage === pageCount
+    document.querySelector('#positionLastPage').disabled = S.positionPage === pageCount;
+    if (table) refreshDataTableTools(table)
 }

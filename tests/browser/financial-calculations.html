@@ -27,10 +27,13 @@
         check(close(oneYearReturn, .1, 1e-6), 'XIRR retrouve un rendement annuel de 10 %');
         check(calculations.xirr([{ date: new Date(), value: 1 }]) === null, 'XIRR refuse les flux sans changement de signe');
 
-        const projection = calculations.projection(1000, 100, 1, 0, 0, .3, 0);
+        const projection = calculations.projection(1000, 100, 1, 0);
         check(projection.length === 2, 'la projection produit une ligne par année');
         check(close(projection[1].balance, 2200), 'une projection à rendement nul conserve les apports');
-        check(close(projection[1].afterTax, projection[1].balance), 'aucun impôt fictif sans gain');
+        check(close(projection[1].gains, 0), 'les intérêts cumulés excluent les apports');
+        const compounded = calculations.projection(1000, 0, 2, 10);
+        check(close(compounded[2].balance, 1210, 1e-6), 'les intérêts sont composés chaque mois au taux annuel équivalent');
+        check(close(compounded[2].gains, 210, 1e-6), 'les intérêts cumulés restent distincts des versements');
 
         const holdings = [{ key: 'A', value: 80 }, { key: 'B', value: 20 }];
         const targets = { A: 50, B: 50 };
@@ -41,6 +44,12 @@
         const full = calculations.rebalance(holdings, targets, 0, 'full', 0);
         check(close(full.buys, full.sells), 'le mode complet conserve la valeur sans nouvel apport');
         check(close(full.rows.reduce((sum, row) => sum + row.projectedWeight, 0), 1), 'les poids projetés totalisent 100 %');
+        const withdrawalsOnly = calculations.rebalance(holdings, targets, 30, 'sell', 0);
+        check(close(withdrawalsOnly.sells, 30) && close(withdrawalsOnly.buys, 0), 'le mode retrait libère le montant demandé sans aucun achat');
+        check(close(withdrawalsOnly.finalBase, 70) && close(withdrawalsOnly.unfundedWithdrawal, 0), 'le retrait est déduit du portefeuille et entièrement financé');
+        check(withdrawalsOnly.driftAfter < withdrawalsOnly.driftBefore, 'les ventes privilégient les positions surpondérées');
+        const oversizedWithdrawal = calculations.rebalance(holdings, targets, 120, 'sell', 0);
+        check(close(oversizedWithdrawal.sells, 100) && close(oversizedWithdrawal.unfundedWithdrawal, 20), 'un retrait supérieur au portefeuille signale le montant non couvert');
 
         const day = 86_400_000;
         const risk = calculations.riskMetrics({

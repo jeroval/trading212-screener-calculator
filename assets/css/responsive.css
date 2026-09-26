@@ -219,9 +219,6 @@
         align-items: stretch
     }
 
-    .projection-settings #projectionReset {
-        min-height: 44px
-    }
 }
 
 @media(max-width:480px) {
@@ -284,10 +281,6 @@
     .head .switch button {
         flex: 1;
         min-height: 40px
-    }
-
-    .scenario-inputs {
-        grid-template-columns: 1fr
     }
 
     .projection-legend {

@@ -33,17 +33,18 @@ Ce document sert de point d’entrée aux personnes qui découvrent le projet. L
 `assets/js/shell.js` charge les modules dans cet ordre :
 
 1. `core.js` — état partagé, formats, confidentialité et journalisation navigateur ;
-2. `financial-calculations.js` — calculs financiers purs et testables, sous `domain/` ;
-3. `account-core.js` — sources, couverture et rapprochement du compte ;
-4. `trading212-api.js` — connexion locale, synchronisation et rapport API ;
-5. `portfolio-data.js` — import CSV, validation et calcul du modèle de portefeuille ;
-6. `chart-primitives.js` — primitives SVG et formatage commun des graphiques ;
-7. `dashboard-charts.js` — périodes, graphiques, positions et heatmap ;
-8. `activity-card.js` — activité générale et dashboard de la carte ;
-9. `income-tax.js` — frais, dividendes et fiscalité ;
-10. `planning.js` — projections et rééquilibrage ;
-11. `investor-profile.js` — statistiques de comportement et profil observé ;
-12. `bootstrap.js` — rendu global, événements DOM et démarrage.
+2. `table-tools.js` — tri et filtrage local commun aux grilles de données ;
+3. `financial-calculations.js` — calculs financiers purs et testables, sous `domain/` ;
+4. `account-core.js` — sources, couverture et rapprochement du compte ;
+5. `trading212-api.js` — connexion locale, synchronisation et rapport API ;
+6. `portfolio-data.js` — import CSV, validation et calcul du modèle de portefeuille ;
+7. `chart-primitives.js` — primitives SVG et formatage commun des graphiques ;
+8. `dashboard-charts.js` — périodes, graphiques, positions et heatmap ;
+9. `activity-card.js` — activité générale et dashboard de la carte ;
+10. `income-tax.js` — frais, dividendes et fiscalité ;
+11. `planning.js` — projections et rééquilibrage ;
+12. `investor-profile.js` — statistiques de comportement et profil observé ;
+13. `bootstrap.js` — rendu global, événements DOM et démarrage.
 
 Ce sont des scripts classiques, et non des modules ES, afin de rester compatibles avec `file://`. Leur ordre est donc un contrat explicite : une fonction partagée doit être définie avant le module qui l’utilise. Le tableau `APPLICATION_SCRIPTS` de `shell.js` est la source de vérité.
 

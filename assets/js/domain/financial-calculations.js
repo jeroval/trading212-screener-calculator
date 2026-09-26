@@ -25,21 +25,21 @@ window.FinancialCalculations = Object.freeze((() => {
         return (low + high) / 2
     }
 
-    function projection(initial, monthly, years, annualReturn, fees, tax, inflation) {
-        let balance = initial,
-            contributions = initial,
-            netAnnualRate = Math.max(-99, annualReturn - fees) / 100,
-            monthlyRate = Math.pow(1 + netAnnualRate, 1 / 12) - 1,
-            rows = [{ year: 0, balance, contributions, gains: 0, afterTax: balance, real: balance }];
-        for (let month = 1; month <= years * 12; month++) {
-            balance = balance * (1 + monthlyRate) + monthly;
-            contributions += monthly;
+    function projection(initial, monthly, years, annualReturn) {
+        const duration = Math.max(1, Math.min(100, Math.round(Number.isFinite(years) ? years : 1))),
+            safeReturn = Number.isFinite(annualReturn) ? Math.max(-99, Math.min(1000, annualReturn)) : 0,
+            safeMonthly = Number.isFinite(monthly) ? Math.max(0, monthly) : 0,
+            monthlyRate = Math.pow(1 + safeReturn / 100, 1 / 12) - 1;
+        let balance = Number.isFinite(initial) ? Math.max(0, initial) : 0,
+            contributions = balance,
+            rows = [{ year: 0, balance, contributions, gains: 0 }];
+        for (let month = 1; month <= duration * 12; month++) {
+            balance = balance * (1 + monthlyRate) + safeMonthly;
+            contributions += safeMonthly;
             if (month % 12 === 0) {
                 const year = month / 12,
-                    gains = balance - contributions,
-                    afterTax = balance - Math.max(0, gains) * tax,
-                    real = afterTax / Math.pow(1 + inflation / 100, year);
-                rows.push({ year, balance, contributions, gains, afterTax, real })
+                    gains = balance - contributions;
+                rows.push({ year, balance, contributions, gains })
             }
         }
         return rows
@@ -49,23 +49,31 @@ window.FinancialCalculations = Object.freeze((() => {
         const currentTotal = lines.reduce((sum, line) => sum + line.value, 0),
             targetTotal = lines.reduce((sum, line) => sum + targets[line.key], 0),
             valid = lines.length > 0 && currentTotal > 0 && lines.every(line => Number.isFinite(targets[line.key]) && targets[line.key] >= 0) && Math.abs(targetTotal - 100) <= .01,
-            finalBase = currentTotal + budget;
+            requestedAmount = Number.isFinite(budget) ? Math.max(0, budget) : 0,
+            withdrawal = mode === 'sell' ? Math.min(requestedAmount, currentTotal) : 0,
+            finalBase = Math.max(0, currentTotal + (mode === 'sell' ? -withdrawal : requestedAmount)),
+            safeMinimum = Number.isFinite(minimum) ? Math.max(0, minimum) : 0;
         const trades = new Map(lines.map(line => [line.key, 0]));
         if (valid && mode === 'full') {
             lines.forEach(line => trades.set(line.key, targets[line.key] / 100 * finalBase - line.value))
-        } else if (valid && mode === 'buy' && budget > 0) {
+        } else if (valid && mode === 'buy' && requestedAmount > 0) {
             const deficits = lines.map(line => ({ key: line.key, value: Math.max(0, targets[line.key] / 100 * finalBase - line.value) })),
                 totalDeficit = deficits.reduce((sum, item) => sum + item.value, 0),
-                scale = totalDeficit ? Math.min(1, budget / totalDeficit) : 0;
+                scale = totalDeficit ? Math.min(1, requestedAmount / totalDeficit) : 0;
             deficits.forEach(item => trades.set(item.key, item.value * scale))
+        } else if (valid && mode === 'sell' && withdrawal > 0) {
+            const surpluses = lines.map(line => ({ key: line.key, value: Math.max(0, line.value - targets[line.key] / 100 * finalBase) })),
+                totalSurplus = surpluses.reduce((sum, item) => sum + item.value, 0),
+                scale = totalSurplus ? Math.min(1, withdrawal / totalSurplus) : 0;
+            surpluses.forEach(item => trades.set(item.key, -item.value * scale))
         }
         trades.forEach((value, key) => {
-            if (Math.abs(value) < minimum) trades.set(key, 0)
+            if (Math.abs(value) < safeMinimum) trades.set(key, 0)
         });
         if (valid && mode === 'full') {
             const buys = [...trades.values()].reduce((sum, value) => sum + Math.max(0, value), 0),
                 sells = [...trades.values()].reduce((sum, value) => sum + Math.max(0, -value), 0),
-                funds = budget + sells;
+                funds = requestedAmount + sells;
             if (buys > funds && buys > 0) trades.forEach((value, key) => trades.set(key, value > 0 ? value * funds / buys : value))
         }
         const rows = lines.map(line => ({ ...line, target: targets[line.key], trade: trades.get(line.key) || 0 })),
@@ -79,8 +87,10 @@ window.FinancialCalculations = Object.freeze((() => {
         const buys = rows.reduce((sum, line) => sum + Math.max(0, line.trade), 0),
             sells = rows.reduce((sum, line) => sum + Math.max(0, -line.trade), 0),
             driftBefore = valid ? rows.reduce((sum, line) => sum + Math.abs(line.currentWeight - line.target / 100), 0) / 2 : null,
-            driftAfter = valid ? rows.reduce((sum, line) => sum + Math.abs(line.projectedWeight - line.target / 100), 0) / 2 : null;
-        return { valid, targetTotal, currentTotal, finalBase, buys, sells, residualCash: budget + sells - buys, driftBefore, driftAfter, rows }
+            driftAfter = valid && investedAfter > 0 ? rows.reduce((sum, line) => sum + Math.abs(line.projectedWeight - line.target / 100), 0) / 2 : null,
+            residualCash = mode === 'sell' ? 0 : requestedAmount + sells - buys,
+            unfundedWithdrawal = mode === 'sell' ? Math.max(0, requestedAmount - sells) : 0;
+        return { valid, targetTotal, currentTotal, finalBase, buys, sells, residualCash, requestedWithdrawal: mode === 'sell' ? requestedAmount : 0, withdrawal, unfundedWithdrawal, driftBefore, driftAfter, rows }
     }
 
     function riskMetrics(data) {

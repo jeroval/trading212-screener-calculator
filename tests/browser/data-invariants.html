@@ -41,6 +41,8 @@
         check(baseAmount(eur, 'Total', 'EUR') === 12.5, 'un montant dans la devise de base est conservé');
         check(baseAmount(usd, 'Total', 'EUR') === null, 'une devise étrangère sans taux reste inconnue');
         check(baseAmount(converted, 'Total', 'EUR') === 10, 'un taux documenté convertit le montant');
+        const withholding = { 'Withholding tax': '0.05', 'Currency (Withholding tax)': 'USD', 'Exchange rate': '0.965136' };
+        check(baseAmount(withholding, 'Withholding tax', 'EUR') === 0.05, 'une retenue étrangère est convertie puis arrondie par prélèvement');
 
         const duplicate = { Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100' };
         const duplicateKeys = occurrenceAwareKeys([duplicate, { ...duplicate }]);

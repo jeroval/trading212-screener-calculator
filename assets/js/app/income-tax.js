@@ -600,154 +600,164 @@ function dividendsView() {
     renderIncomeTimeline(Object.values(months))
 }
 
+const TAX_LOSS_STORAGE_KEY = 'portfolioStudio.taxPriorLosses.v1';
+
+function taxPriorLossBook() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(TAX_LOSS_STORAGE_KEY) || '{}');
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch (_) { return {} }
+}
+
+function taxPriorLossesFor(year) {
+    const numericYear = Number(year), book = taxPriorLossBook(), saved = book[year] || {};
+    if (!/^\d{4}$/u.test(String(year)) || !Number.isInteger(numericYear)) return [];
+    return Array.from({ length: 10 }, (_, index) => numericYear - 10 + index)
+        .map(lossYear => ({ year: lossYear, amount: Math.max(0, Number(saved[lossYear]) || 0) }))
+}
+
+function saveTaxPriorLoss(year, lossYear, value) {
+    const numeric = Number(String(value).replace(',', '.')),
+        amount = Number.isFinite(numeric) ? Math.round(Math.max(0, numeric) * 100) / 100 : 0,
+        book = taxPriorLossBook();
+    book[year] = { ...(book[year] || {}), [lossYear]: amount };
+    try { localStorage.setItem(TAX_LOSS_STORAGE_KEY, JSON.stringify(book)) } catch (_) { /* stockage local facultatif */ }
+    taxView()
+}
+
+function taxAmount(row, field) {
+    if (!String(row[field] ?? '').trim()) return null;
+    return baseAmount(row, field)
+}
+
 function taxData() {
-    let year = document.querySelector('#taxYear').value,
-        sales = [],
-        divNet = 0,
-        divTax = 0,
-        interest = 0,
-        excluded = 0,
-        withholdingCountries = {};
-    S.data.forEach(r => {
-        if (!(r['Time (UTC)'] || '').startsWith(year)) return;
-        if (r.Action === 'Market sell') {
-            let result = baseAmount(r, 'Result'),
-                proceeds = baseAmount(r, 'Total');
-            if (result === null || proceeds === null) {
-                excluded++;
-                return
-            }
-            sales.push({
-                date: r['Time (UTC)'],
-                ticker: r.Ticker || r.ISIN || 'Autres',
-                proceeds,
-                cost: Math.max(0, proceeds - result),
-                result
-            })
-        } else if (/Dividend/i.test(r.Action)) {
-            const net = baseAmount(r, 'Total'), tax = toEur(r, 'Withholding tax');
-            if (net === null || tax === null) excluded++;
-            else {
-                const withholding = Math.abs(tax), countryInfo = dividendCountryFromIsin(r.ISIN),
-                    country = withholdingCountries[countryInfo.key] ??= {
-                        ...countryInfo,
-                        gross: 0,
-                        tax: 0,
-                        count: 0
-                    };
-                divNet += net;
-                divTax += withholding;
-                country.gross += net + withholding;
-                country.tax += withholding;
-                country.count++
-            }
-        } else if (/Interest/i.test(r.Action)) {
-            const value = baseAmount(r, 'Total');
-            if (value === null) excluded++;
-            else interest += value
+    const year = document.querySelector('#taxYear').value,
+        taxCurrencyIsEur = S.baseCurrency === 'EUR',
+        sales = [], income = {
+            dividends: { net: 0, withholding: 0, gross: 0, complete: 0, missing: 0 },
+            cash: { net: 0, withholding: 0, gross: 0, complete: 0, missing: 0 },
+            other: { net: 0, withholding: 0, gross: 0, complete: 0, missing: 0 },
+            lending: { net: 0, withholding: 0, gross: 0, complete: 0, missing: 0 }
+        },
+        excluded = 0;
+    S.data.forEach(row => {
+        if (!(row['Time (UTC)'] || '').startsWith(year)) return;
+        if (row.Action === 'Market sell') {
+            const result = taxAmount(row, 'Result'), proceeds = taxAmount(row, 'Total');
+            if (result === null || proceeds === null) { excluded++; return }
+            sales.push({ result });
+            return
         }
+        const action = String(row.Action || ''), category = /Dividend/i.test(action) ? 'dividends'
+            : /Lending interest/i.test(action) ? 'lending'
+                : /Interest on cash/i.test(action) ? 'cash'
+                    : /Interest/i.test(action) ? 'other' : null;
+        if (!category) return;
+        const net = taxAmount(row, 'Total');
+        if (net === null) { excluded++; return }
+        const bucket = income[category], taxWasExported = String(row['Withholding tax'] ?? '').trim() !== '',
+            tax = taxWasExported ? taxAmount(row, 'Withholding tax') : null;
+        bucket.net += net;
+        if (!taxWasExported || tax === null) {
+            bucket.missing++;
+            if (taxWasExported) excluded++;
+            return
+        }
+        const withholding = Math.abs(tax), gross = net + withholding;
+        bucket.withholding += withholding;
+        bucket.gross += gross;
+        bucket.complete++
     });
-    let gains = sales.reduce((s, x) => s + Math.max(0, x.result), 0),
-        losses = Math.abs(sales.reduce((s, x) => s + Math.min(0, x.result), 0)),
-        countries = Object.values(withholdingCountries)
-            .filter(country => country.tax > 0)
-            .sort((left, right) => right.tax - left.tax);
+    const gains = sales.reduce((sum, sale) => sum + Math.max(0, sale.result), 0),
+        losses = Math.abs(sales.reduce((sum, sale) => sum + Math.min(0, sale.result), 0)),
+        net = gains - losses,
+        priorLosses = taxCurrencyIsEur ? taxPriorLossesFor(year) : [],
+        currentPositiveNet = Math.max(0, net);
+    let room = currentPositiveNet;
+    const priorLossesApplied = priorLosses.map(item => {
+        const used = Math.min(room, item.amount);
+        room -= used;
+        return { ...item, used, remaining: item.amount - used }
+    });
+    const totalPriorUsed = priorLossesApplied.reduce((sum, item) => sum + item.used, 0),
+        totalPriorRemaining = priorLossesApplied.reduce((sum, item) => sum + item.remaining, 0),
+        totalWithholding = Object.values(income).reduce((sum, item) => sum + item.withholding, 0);
     return {
-        year,
-        sales,
-        divNet,
-        divTax,
-        divGross: divNet + divTax,
-        interest,
-        gains,
-        losses,
-        net: gains - losses,
-        excluded,
-        withholdingCountries: countries
+        year, taxCurrency: S.baseCurrency, taxCurrencyIsEur, sales, income, gains, losses, net,
+        priorLosses, priorLossesApplied, totalPriorUsed, totalPriorRemaining,
+        case3VG: room, case3VH: Math.max(0, -net),
+        totalWithholding, excluded
     }
 }
 
-function csvDownload(name, rows) {
-    const safeCell = value => {
-        const text = String(value ?? ''), protectedText = /^[=+\-@\t\r\n＝＋－＠]/u.test(text) ? `'${text}` : text;
-        return `"${protectedText.replaceAll('"', '""')}"`
-    };
-    let text = rows.map(row => row.map(safeCell).join(';')).join('\n'),
-        blob = new Blob(['\ufeff' + text], {
-            type: 'text/csv;charset=utf-8'
-        }),
-        url = URL.createObjectURL(blob),
-        a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url)
-}
-
 function taxView() {
-    let d = taxData(),
-        declarationYear = d.year ? Number(d.year) + 1 : null,
-        campaign = document.querySelector('#taxCampaignLabel');
-    campaign.textContent = declarationYear ? `Déclaration ${declarationYear} · revenus ${d.year}` : 'Importez des opérations pour choisir une déclaration';
-    val('#taxDivGross', d.divGross);
-    val('#taxInterest', d.interest);
-    val('#taxGains', d.gains);
-    val('#taxLosses', -d.losses);
-    val('#taxNetCapital', d.net);
-    document.querySelector('#taxWithholdingTotal').textContent = money.format(d.divTax);
-    const identifiedCountryCount = d.withholdingCountries.filter(country => country.key !== 'unknown').length,
-        countryCount = document.querySelector('#taxWithholdingCountryCount');
-    countryCount.textContent = d.withholdingCountries.length
-        ? `${identifiedCountryCount}/${d.withholdingCountries.length} pays identifié(s)`
-        : 'Aucune retenue exportée';
-    countryCount.className = `quality-status ${!d.withholdingCountries.length ? 'info' : identifiedCountryCount === d.withholdingCountries.length ? 'ok' : 'warn'}`;
-    document.querySelector('#taxWithholdingByCountry').innerHTML = d.withholdingCountries.length
-        ? d.withholdingCountries.map(country => `<tr>
-            <td><b translate="no">${e(country.label)}</b><small>${country.key === 'unknown' ? 'ISIN absent ou non reconnu' : `Préfixe ISIN ${e(country.key)}`}</small></td>
-            <td>${e(money.format(country.gross))}</td>
-            <td class="negative">${e(money.format(country.tax))}</td>
-            <td>${e(P.format(country.gross ? country.tax / country.gross : 0))}</td>
-            <td>${country.count}</td>
-        </tr>`).join('')
-        : '<tr><td colspan="5" class="empty">Aucune retenue étrangère exportée pour cette année.</td></tr>';
-    let warning = document.querySelector('#taxWarning');
-    warning.innerHTML = declarationYear
-        ? `Vous préparez la <b>déclaration ${declarationYear}</b> portant sur les <b>revenus et cessions de ${d.year}</b>. Vérifiez d’abord les montants déjà préremplis et tout récapitulatif fourni par le courtier.${d.excluded ? ` <b>Calcul incomplet :</b> ${d.excluded} opération(s) sans conversion fiable sont exclues ; aucun montant concerné ne doit être recopié avant correction.` : ''} Les opérations proches du 1er janvier sont classées selon « Time (UTC) ».`
-        : 'Importez un historique pour préparer une année de déclaration.';
-    let rows = [];
-    if (d.divGross) rows.push([
-        `Dividendes nets encaissés (${S.activeSource === 'api' ? 'API' : 'CSV'})`, '2047 si revenu étranger ; report 2DC si applicable', d.divNet,
-        'Comparer au préremplissage et au relevé annuel. Ne pas confondre ce net encaissé avec le brut fiscal à déclarer.', 'À contrôler'
-    ]);
-    if (d.interest) rows.push([
-        'Intérêts', '2047 si revenu étranger ; report 2TR si applicable', d.interest,
-        'Comparer au préremplissage. Vérifier notamment les intérêts sur espèces et le prêt de titres.', 'À contrôler'
-    ]);
-    if (d.divTax) rows.push([
-        'Retenue payée à l’étranger', '2047 puis 8VL si un crédit conventionnel est applicable', d.divTax,
-        'Ne pas recopier automatiquement : contrôler le pays, la convention et le plafond du crédit d’impôt.', 'À confirmer'
-    ]);
-    if (d.sales.length) rows.push([
-        d.net >= 0 ? 'Plus-value nette de cessions' : 'Moins-value nette de cessions',
-        d.net >= 0 ? '2042-C · case 3VG' : '2042-C · case 3VH', Math.abs(d.net),
-        `${d.sales.length} cession(s) détectée(s). Contrôler le prix de revient et les opérations sur titres avant saisie.`, 'À contrôler'
-    ]);
-    rows.push([
-        'Compte détenu à l’étranger', '3916 / 3916-bis', null,
-        'Vérifier chaque année si le compte Trading 212 doit être déclaré, même sans revenu ni cession.', 'Selon situation'
-    ]);
-    if (!d.year) rows = [];
-    S.taxRows = rows;
-    document.querySelector('#taxMatrix').innerHTML = rows.map(x => `<tr><td><b>${e(x[0])}</b></td><td>${e(x[1])}</td><td>${x[2]===null?'Aucun montant':money.format(Math.round(x[2]))}</td><td>${e(x[3])}</td><td><span class="confidence ${x[4]==='À contrôler'?'medium':'low'}">${e(x[4])}</span></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune opération disponible pour cette année.</td></tr>';
-    let checks = [
-        [`Bonne année`, declarationYear ? `Je remplis la déclaration ${declarationYear} avec les opérations de ${d.year}.` : 'Je sélectionne une année de revenus importée.'],
-        ['Préremplissage', 'Je compare les dividendes et intérêts déjà affichés par impots.gouv.fr avant toute modification.'],
-        ['Document du courtier', 'Je compare le relevé fiscal ou annuel disponible, sans supposer qu’il s’agit d’un IFU français.'],
-        ['Ventes de titres', 'Je contrôle le résultat net des cessions, qui n’est normalement pas prérempli.'],
-        ['Compte étranger', 'Je vérifie l’obligation 3916 / 3916-bis selon le pays de l’entité qui tient mon compte.'],
-        ['Anomalies', d.excluded ? `${d.excluded} opération(s) sont exclues : je ne valide pas les montants avant correction.` : 'Aucune opération non convertible n’est exclue pour cette année.']
-    ];
-    document.querySelector('#taxChecklist').innerHTML = checks.map(x => `<div class="check"><b>□ ${x[0]}</b><span>${x[1]}</span></div>`).join('');
-    document.querySelector('#taxSales').innerHTML = [...d.sales].sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td>${new Date(x.date).toLocaleDateString(uiLocale())}</td><td><b>${e(x.ticker)}</b></td><td>${money.format(x.proceeds)}</td><td>${money.format(x.cost)}</td><td class="positive">${x.result>0?money.format(x.result):'—'}</td><td class="negative">${x.result<0?money.format(Math.abs(x.result)):'—'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aucune cession détectée pour cette année.</td></tr>';
-    S.taxDetail = d
+    const d = taxData(), declarationYear = d.year ? Number(d.year) + 1 : null,
+        campaign = document.querySelector('#taxCampaignLabel'),
+        incomeIncomplete = Object.values(d.income).some(bucket => bucket.missing > 0),
+        dataIncomplete = d.excluded > 0 || incomeIncomplete;
+    document.querySelector('#taxCurrencyWarning').hidden = d.taxCurrencyIsEur;
+    campaign.textContent = declarationYear ? `Déclaration ${declarationYear} · revenus ${d.year}` : 'Importez un historique pour commencer';
+    document.querySelector('#taxWarning').textContent = declarationYear
+        ? `Montants estimés depuis l’historique importé. Rapprochez-les de vos justificatifs avant déclaration.${!d.taxCurrencyIsEur ? ` Devise ${d.taxCurrency} : conversion EUR requise.` : ''}${d.excluded ? ` ${d.excluded} opération(s) non calculable(s).` : ''}${incomeIncomplete ? ' Certains revenus sont incomplets.' : ''}`
+        : 'Importez l’historique Trading 212 pour afficher une synthèse annuelle.';
+    const dataStatus = document.querySelector('#taxDataStatus');
+    dataStatus.textContent = !d.taxCurrencyIsEur ? 'Devise à convertir' : dataIncomplete ? 'Données incomplètes' : 'À rapprocher';
+    dataStatus.className = `confidence ${dataIncomplete || !d.taxCurrencyIsEur ? 'low' : 'medium'}`;
+
+    const dividends = d.income.dividends, knownDividendGross = dividends.complete > 0 ? dividends.gross : null,
+        divIncomplete = dividends.missing > 0,
+        interestCompleteCount = d.income.cash.complete + d.income.other.complete,
+        interestMissingCount = d.income.cash.missing + d.income.other.missing,
+        interestCandidate = d.income.cash.gross + d.income.other.gross;
+    const interpretation = ['Un tiret signifie « non calculable », pas 0 €.'];
+    if (d.sales.length) {
+        const saleResult = d.taxCurrencyIsEur ? money.format(d.net) : `${d.net.toLocaleString(uiLocale(), { maximumFractionDigits: 2 })} ${d.taxCurrency}`;
+        interpretation.push(`Ventes détectées : résultat net exporté estimé à ${saleResult}, à vérifier avec les justificatifs.`)
+    } else if (declarationYear) interpretation.push('Aucune vente calculable détectée pour cette année dans cet export.');
+    if (divIncomplete) interpretation.push(`Dividendes incomplets : ${dividends.missing} opération(s) sans retenue exploitable.`);
+    interpretation.push('Cette synthèse seule ne permet pas de conclure qu’il n’y a rien à déclarer.');
+    document.querySelector('#taxInterpretation').textContent = interpretation.join(' ');
+
+    val('#taxDividendGross', d.taxCurrencyIsEur ? knownDividendGross : null);
+    if (d.taxCurrencyIsEur && knownDividendGross === null) {
+        const output = document.querySelector('#taxDividendGross');
+        output.textContent = divIncomplete ? 'Incomplet' : 'Non détecté';
+        output.classList.remove('positive', 'negative')
+    }
+    val('#taxPriorUsed', d.taxCurrencyIsEur ? d.totalPriorUsed : null);
+    val('#taxCase3VG', d.taxCurrencyIsEur && d.sales.length ? d.case3VG : null);
+    val('#taxCase3VH', d.taxCurrencyIsEur && d.sales.length ? d.case3VH : null);
+    val('#taxPriorRemaining', d.taxCurrencyIsEur ? d.totalPriorRemaining : null);
+    val('#taxCashInterest', d.taxCurrencyIsEur && interestCompleteCount > 0 ? interestCandidate : null);
+    if (d.taxCurrencyIsEur && interestCompleteCount === 0) {
+        const output = document.querySelector('#taxCashInterest');
+        output.textContent = interestMissingCount ? 'Incomplet' : 'Non détecté';
+        output.classList.remove('positive', 'negative')
+    }
+    val('#taxWithholdingTotal', d.totalWithholding);
+    document.querySelector('#taxDividendCoverage').textContent = divIncomplete
+        ? `${knownDividendGross === null ? 'Brut non calculable' : `Sous-total partiel · ${dividends.complete} opération(s) complète(s)`} · ${dividends.missing} retenue(s) absente(s) ou non convertible(s)${d.taxCurrencyIsEur ? ` · net reçu exporté : ${money.format(dividends.net)}` : ''}`
+        : dividends.complete ? 'Brut estimé · net reçu + retenues exportées' : 'Aucun montant disponible dans cet export';
+    document.querySelector('#taxCashInterestStatus').textContent = interestMissingCount
+        ? `${interestCompleteCount ? `Sous-total partiel · ${interestCompleteCount} opération(s) complète(s)` : 'Montant non calculable'} · ${interestMissingCount} retenue(s) absente(s) ou non convertible(s)`
+        : interestCompleteCount ? 'Montant observé · qualification fiscale à confirmer' : 'Aucun flux détecté dans cet export · vérifier le relevé annuel';
+    document.querySelector('#taxCase3VGStatus').textContent = !d.taxCurrencyIsEur ? 'Conversion EUR requise' : d.sales.length ? 'Estimation · prix de revient à vérifier' : 'Aucune vente détectée';
+    document.querySelector('#taxCase3VHStatus').textContent = !d.taxCurrencyIsEur ? 'Conversion EUR requise' : d.case3VH > 0 ? 'Perte de l’année · report possible' : 'Aucune perte nette détectée';
+    document.querySelector('#taxCapitalProcedure').textContent = !d.taxCurrencyIsEur
+        ? `Les résultats sont exprimés en ${d.taxCurrency}. Convertissez les opérations et les soldes de pertes en euros avant d’utiliser les cases ou l’imputation.`
+        : !d.sales.length
+        ? 'Aucune vente calculable pour cette année. Si vous avez des moins-values antérieures, saisissez leurs soldes par année ci-dessus.'
+        : d.case3VH > 0
+            ? 'Le montant 3VH proposé représente seulement la perte nette estimée de l’année, sans vos reports antérieurs. Vérifiez la fiche 2074-CMV.'
+            : d.totalPriorUsed > 0
+                ? 'Les moins-values antérieures saisies ont été imputées en commençant par les plus anciennes, dans la limite du gain net estimé. Vérifiez les soldes avec votre fiche 2074-CMV.'
+                : 'Vérifiez le résultat de chaque vente, les opérations sur titres et les reports antérieurs avant toute reprise en 3VG.';
+
+    document.querySelector('#taxCarryforwardInputs').innerHTML = !d.taxCurrencyIsEur
+        ? '<p class="tax-currency-inline">La saisie des pertes reportées attend des montants en EUR.</p>'
+        : d.priorLosses.map(item => `<label class="tax-loss-entry" for="taxLoss${item.year}">
+        <span>Solde au titre de ${item.year}</span><span class="tax-loss-input"><input id="taxLoss${item.year}" type="number" min="0" step="0.01" inputmode="decimal" value="${item.amount}" data-tax-loss-year="${item.year}" aria-label="Moins-value restante pour l’année ${item.year}"><i>€</i></span>
+        <small>${item.used ? `Imputée : ${money.format(item.used)} · restante : ${money.format(item.amount - item.used)}` : item.amount ? `Disponible : ${money.format(item.amount)}` : 'Aucun solde saisi'}</small>
+    </label>`).join('');
+
 }

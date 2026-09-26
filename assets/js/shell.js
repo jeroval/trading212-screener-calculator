@@ -1,9 +1,10 @@
 'use strict';
 
-  const ASSET_VERSION = 'asset-fa82a49b24d9';
+  const ASSET_VERSION = 'asset-4884acade607';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
+  'assets/js/app/table-tools.js',
   'assets/js/domain/financial-calculations.js',
   'assets/js/app/account-core.js',
   'assets/js/app/trading212-api.js',
@@ -59,6 +60,7 @@ function activateView(viewId, updateHistory = true) {
   document.querySelector('#pageTitle').textContent = localizedTitle;
   document.title = `${localizedTitle} · Portfolio Studio`;
   document.querySelector('.toolbar').hidden = !view.usesPeriodControls;
+  document.dispatchEvent(new CustomEvent('portfolio:viewchange', { detail: { id: view.id } }));
   if (matchMedia('(max-width: 850px)').matches) {
     const sidebar = document.querySelector('.sidebar');
     const activeButton = document.querySelector(`.tab[data-view="${view.id}"]`);

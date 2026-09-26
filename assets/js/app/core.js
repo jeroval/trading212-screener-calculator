@@ -26,7 +26,6 @@ const S = {
         range: 12,
         sort: 'pnl',
         dir: -1,
-        filter: 'all',
         search: '',
         positionPage: 1,
         positionPageSize: 30,
@@ -292,7 +291,14 @@ function baseAmount(row, field, baseCurrency = S.baseCurrency) {
     if (!currency) return null;
     if (currency === baseCurrency) return value;
     const rate = n(row['Exchange rate']);
-    return rate > 0 && Math.abs(rate - 1) > 1e-8 ? value / rate : null
+    if (!(rate > 0) || Math.abs(rate - 1) <= 1e-8) return null;
+    // Trading 212 exports income withholding in its source currency and gives
+    // the conversion into the account currency for that field. Transaction
+    // totals/results instead use the inverse quote (foreign units per base
+    // unit), so keep their existing division convention. Withholdings are
+    // rounded per cash event, matching the broker's annual EUR statement.
+    if (field === 'Withholding tax') return Math.round(value * rate * 100) / 100;
+    return value / rate
 }
 
 const currencyNumberPattern = String.raw`(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)(?:[,.]\d+)?`,

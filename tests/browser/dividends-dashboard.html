@@ -17,11 +17,12 @@
  <table><tbody id="incomePaymentRows"></tbody></table>
  <svg id="incomeChart"></svg><div id="incomeChartLegend"></div>
  <select id="taxYear"><option value="2024">2024</option><option value="2025" selected>2025</option></select>
- <span id="taxCampaignLabel"></span><strong id="taxDivGross"></strong><strong id="taxInterest"></strong>
- <strong id="taxGains"></strong><strong id="taxLosses"></strong><strong id="taxNetCapital"></strong>
- <strong id="taxWithholdingTotal"></strong><span id="taxWithholdingCountryCount"></span>
- <div id="taxWarning"></div><table><tbody id="taxMatrix"></tbody></table><div id="taxChecklist"></div>
- <table><tbody id="taxWithholdingByCountry"></tbody></table><table><tbody id="taxSales"></tbody></table>
+ <span id="taxCampaignLabel"></span><span id="taxDataStatus"></span><div id="taxWarning"></div>
+ <aside id="taxCurrencyWarning" hidden></aside>
+ <strong id="taxDividendGross"></strong><span id="taxDividendCoverage"></span>
+ <strong id="taxPriorUsed"></strong><strong id="taxCase3VG"></strong><strong id="taxCase3VH"></strong><strong id="taxPriorRemaining"></strong>
+ <span id="taxCase3VGStatus"></span><span id="taxCase3VHStatus"></span><p id="taxCapitalProcedure"></p><div id="taxCarryforwardInputs"></div>
+ <strong id="taxCashInterest"></strong><strong id="taxWithholdingTotal"></strong>
 
  <script src="../../assets/js/translations/en-gb.js"></script>
  <script src="../../assets/js/i18n.js"></script>
@@ -48,7 +49,7 @@
     S.data = [
      { Action:'Market buy', 'Time (UTC)':'2025-01-01 00:00:00', ISIN:'US0000000001', Ticker:'AAA', ...eur(1000), 'No. of shares':'10' },
      { Action:'Dividend (Ordinary)', 'Time (UTC)':'2025-01-15', ISIN:'US0000000001', Ticker:'AAA', Name:'Alpha Income', ...eur(80), 'Withholding tax':'-20', 'Currency (Withholding tax)':'EUR' },
-     { Action:'Interest on cash', 'Time (UTC)':'2025-01-31', ...eur(10) },
+     { Action:'Interest on cash', 'Time (UTC)':'2025-01-31', ...eur(10), 'Withholding tax':'0', 'Currency (Withholding tax)':'EUR' },
      { Action:'Market buy', 'Time (UTC)':'2025-02-01 00:00:00', ISIN:'IE0000000002', Ticker:'BBB', ...eur(1000), 'No. of shares':'10' },
      { Action:'Card cashback', 'Time (UTC)':'2025-01-31', ...eur(500) },
      { Action:'Dividend (Ordinary)', 'Time (UTC)':'2025-02-15', ISIN:'IE0000000002', Ticker:'BBB', Name:'Beta Dividend', ...eur(40), 'Withholding tax':'10', 'Currency (Withholding tax)':'EUR' },
@@ -68,13 +69,35 @@
     check(document.querySelectorAll('#incomeChart .income-bar').length === 4 && document.querySelector('#incomeChart .chart-crosshair'), 'le graphique empilé et son survol sont rendus');
 
     taxView();
-    const fiscal = taxData(), countryRows = [...document.querySelectorAll('#taxWithholdingByCountry tr')];
-    check(fiscal.divTax === 30 && document.querySelector('#taxWithholdingTotal').textContent.includes('30'), 'les retenues fiscales signées sont additionnées en valeur absolue');
-    check(fiscal.withholdingCountries.length === 2 && countryRows.length === 2, 'les retenues fiscales sont ventilées par pays pour l’année sélectionnée');
-    check(countryRows[0].textContent.includes('(US)') && countryRows[0].textContent.includes('100') && countryRows[0].textContent.includes('20'), 'la ventilation rapproche le brut et la retenue exportée par pays');
+    const fiscal = taxData();
+    check(fiscal.income.dividends.withholding === 30 && document.querySelector('#taxWithholdingTotal').textContent.includes('30'), 'les retenues fiscales signées sont additionnées en valeur absolue');
+    check(fiscal.case3VG === 0 && fiscal.case3VH === 0 && document.querySelector('#taxCase3VG').textContent.includes('—'), 'les cases de cession restent vides sans vente calculable');
+    check(document.querySelector('#taxDividendGross').textContent.includes('150'), 'le brut des dividendes est reconstitué depuis net et retenue exportée');
+    check(fiscal.income.lending.gross === 0 && fiscal.income.lending.net === 5, 'le prêt de titres reste séparé et son brut n’est pas inventé');
+    check(document.querySelector('#taxCountryRates') === null && document.querySelector('#taxWithholdingByInstrument') === null, 'la synthèse ne rend ni tableau de pays ni détail par titre');
+    S.data.push({ Action:'Interest on bonds', 'Time (UTC)':'2025-03-20', ISIN:'DE0000000003', ...eur(5), 'Withholding tax':'-1', 'Currency (Withholding tax)':'EUR' });
+    const fiscalWithInterestTax = taxData();
+    check(fiscalWithInterestTax.income.other.gross === 6 && fiscalWithInterestTax.totalWithholding === 31, 'les intérêts divers et retenues exportées sont séparés des prêts de titres');
+    S.data.pop();
+    S.data.push({ Action:'Market sell', 'Time (UTC)':'2025-04-01', Ticker:'LOSS', Total:'500', 'Currency (Total)':'EUR', Result:'-30', 'Currency (Result)':'EUR' });
+    const fiscalWithLoss = taxData();
+    check(fiscalWithLoss.case3VG === 0 && fiscalWithLoss.case3VH === 30, 'une moins-value nette de l’année alimente 3VH sans réduction immédiate');
+    S.data.pop();
+    localStorage.setItem('portfolioStudio.taxPriorLosses.v1', JSON.stringify({ 2025:{ 2015:25, 2024:30 } }));
+    S.data.push({ Action:'Market sell', 'Time (UTC)':'2025-04-02', Ticker:'GAIN', Total:'500', 'Currency (Total)':'EUR', Result:'100', 'Currency (Result)':'EUR' });
+    const fiscalWithCarryforward = taxData();
+    check(fiscalWithCarryforward.priorLossesApplied[0].year === 2015 && fiscalWithCarryforward.priorLossesApplied[0].used === 25 && fiscalWithCarryforward.priorLossesApplied[9].used === 30 && fiscalWithCarryforward.case3VG === 45, 'les moins-values antérieures saisies sont imputées par ancienneté sans dépasser les pertes disponibles');
+    S.data.pop();
+    localStorage.removeItem('portfolioStudio.taxPriorLosses.v1');
+    S.baseCurrency = 'USD';
+    const nonEuroTax = taxData();
+    taxView();
+    check(!nonEuroTax.taxCurrencyIsEur && document.querySelector('#taxCurrencyWarning').hidden === false && document.querySelector('#taxCase3VG').textContent.includes('—'), 'les montants fiscaux et les imputations sont bloqués tant que les données ne sont pas en EUR');
+    S.baseCurrency = 'EUR';
+    taxView();
     document.querySelector('#taxYear').value = '2024';
     taxView();
-    check(document.querySelector('#taxWithholdingCountryCount').textContent.includes('Aucune') && document.querySelector('#taxWithholdingTotal').textContent.includes('0'), 'la ventilation suit strictement l’année fiscale sélectionnée');
+    check(document.querySelector('#taxWithholdingTotal').textContent.includes('0'), 'le total des retenues suit strictement l’année fiscale sélectionnée');
     document.querySelector('#taxYear').value = '2025';
     taxView();
 

@@ -106,16 +106,14 @@ function rebuildDataset(rows, name) {
     z.max = Math.max(3, max);
     z.value = Math.min(12, max);
     S.range = Math.min(12, max);
-    let years = [...new Set(rows.map(x => (x['Time (UTC)'] || '').slice(0, 4)).filter(Boolean))].sort().reverse(),
+    let years = [...new Set(rows.map(x => String(x['Time (UTC)'] || '').slice(0, 4)).filter(year => /^\d{4}$/.test(year)))].sort().reverse(),
         yearSelect = document.querySelector('#taxYear'),
         old = yearSelect.value;
     yearSelect.innerHTML = years.map(y => `<option value="${y}">Déclaration ${Number(y)+1} — revenus ${y}</option>`).join('');
     const currentIncomeYear = String(new Date().getFullYear() - 1);
     if (years.includes(old)) yearSelect.value = old;
     else if (years.includes(currentIncomeYear)) yearSelect.value = currentIncomeYear;
-    let flows = externalFlowSummary(rows);
-    if (Number.isFinite(S.a.capital)) document.querySelector('#projectionInitial').value = Math.max(0, S.a.capital).toFixed(2);
-    if (!flows.unavailable) document.querySelector('#projectionMonthly').value = Math.max(0, flows.deposits / Math.max(1, max)).toFixed(2);
+    applyProjectionDefaults(false);
     document.querySelector('#subtitle').textContent = `${rows.length.toLocaleString(uiLocale())} opérations · ${max} mois · ${S.a.lines.length} instruments`;
     document.title = 'Portfolio Studio · ' + name;
     render()
@@ -234,8 +232,13 @@ document.querySelector('#tradingChartMode').onclick = event => {
     renderTradingChart(tradingActivityData());
     maskPrivateValues()
 };
-document.querySelectorAll('#projections input').forEach(input => input.oninput = projectionView);
-document.querySelector('#projectionReset').onclick = resetProjection;
+document.querySelector('#projections').oninput = event => {
+    if (event.target.matches('input')) markProjectionInputManual(event.target)
+};
+window.addEventListener('resize', resizeProjectionChart);
+document.addEventListener('portfolio:viewchange', event => {
+    if (event.detail?.id === 'projections') requestAnimationFrame(resizeProjectionChart)
+});
 ['#rebalanceMode','#rebalanceUseCash'].forEach(selector => document.querySelector(selector).onchange = rebalanceView);
 ['#rebalanceContribution','#rebalanceMinimum'].forEach(selector => document.querySelector(selector).oninput = rebalanceView);
 document.querySelector('#rebalanceRows').onchange = event => {
@@ -251,11 +254,6 @@ document.querySelector('#rebalanceCurrent').onclick = () => setRebalanceTargets(
 });
 document.querySelector('#search').oninput = e => {
     S.search = e.target.value.toLowerCase();
-    S.positionPage = 1;
-    if (S.a) positions()
-};
-document.querySelector('#status').onchange = e => {
-    S.filter = e.target.value;
     S.positionPage = 1;
     if (S.a) positions()
 };
@@ -278,10 +276,7 @@ document.querySelector('#positionNextPage').onclick = () => {
 };
 document.querySelector('#positionLastPage').onclick = () => {
     const pageSize = [30, 50, 100].includes(S.positionPageSize) ? S.positionPageSize : 30,
-        matchingLines = S.a ? S.a.lines.filter(line =>
-            (S.filter === 'all' || line.status === S.filter) &&
-            (!S.search || `${line.ticker} ${line.name}`.toLowerCase().includes(S.search))
-        ).length : 0;
+        matchingLines = S.a ? positionFilteredLines().length : 0;
     S.positionPage = Math.max(1, Math.ceil(matchingLines / pageSize));
     if (S.a) positions()
 };
@@ -293,23 +288,30 @@ document.querySelector('#lines').onclick = event => {
     else S.expandedPositions.add(key);
     positions()
 };
-document.querySelectorAll('.data th[data-sort]').forEach(x => x.onclick = () => {
-    if (!S.a) return;
-    if (S.sort === x.dataset.sort) S.dir *= -1;
-    else {
-        S.sort = x.dataset.sort;
-        S.dir = -1
-    }
-    S.positionPage = 1;
-    positions()
-});
 document.querySelector('#taxYear').onchange = taxView;
-document.querySelector('#exportTax').onclick = () => csvDownload(`matrice-fiscale-${S.taxDetail.year}.csv`, [
-    ['Revenu ou obligation', 'Rubrique ou case à rechercher', 'Montant détecté', 'Action à effectuer', 'Fiabilité'], ...S.taxRows
-]);
-document.querySelector('#exportSales').onclick = () => csvDownload(`cessions-${S.taxDetail.year}.csv`, [
-    ['Date', 'Instrument', 'Prix de cession', 'Coût estimé', 'Résultat'], ...S.taxDetail.sales.map(x => [x.date, x.ticker, x.proceeds, x.cost, x.result])
-]);
+document.querySelector('#taxCarryforwardInputs').addEventListener('change', event => {
+    const input = event.target.closest('[data-tax-loss-year]');
+    if (input) saveTaxPriorLoss(document.querySelector('#taxYear').value, input.dataset.taxLossYear, input.value)
+});
+document.querySelector('#exportTaxPdf').onclick = () => {
+    const body = document.body, previousTitle = document.title,
+        year = document.querySelector('#taxYear').value || 'revenus',
+        reportDetails = [...document.querySelectorAll('#tax details')], previousDetails = reportDetails.map(item => item.open);
+    let restored = false;
+    const restorePrintState = () => {
+        if (restored) return;
+        restored = true;
+        body.classList.remove('tax-pdf-print');
+        document.title = previousTitle;
+        reportDetails.forEach((item, index) => { item.open = previousDetails[index] });
+    };
+    body.classList.add('tax-pdf-print');
+    const hasCarryforward = [...document.querySelectorAll('[data-tax-loss-year]')].some(input => Number(input.value) > 0);
+    reportDetails.forEach((item, index) => { item.open = previousDetails[index] || hasCarryforward });
+    document.title = `synthese-fiscale-personnelle-revenus-${year}`;
+    window.addEventListener('afterprint', restorePrintState, { once: true });
+    requestAnimationFrame(() => window.print())
+};
 document.querySelector('#file').onchange = e => {
     importCsvFiles(e.target.files).finally(() => {
         e.target.value = ''
@@ -398,7 +400,8 @@ if (clearOpeningBalanceControl) clearOpeningBalanceControl.onclick = () => {
 };
 initializeMetricInfo();
 initializePanelExpansion();
-projectionView();
+initializeDataTableTools();
+applyProjectionDefaults();
 taxView();
 renderDataManager();
 renderProfile();
