@@ -165,6 +165,27 @@
     box-shadow: 0 0 0 3px #6ea2ff33
 }
 
+@media(max-width:700px) {
+    .coverage-options {
+        grid-template-columns: minmax(0, 1fr)
+    }
+
+    .coverage-option {
+        padding: 0 0 10px
+    }
+
+    .coverage-option + .coverage-option {
+        margin-top: 2px;
+        padding: 11px 0 0;
+        border-top: 1px solid rgba(255, 255, 255, .78);
+        border-left: 0
+    }
+
+    .coverage-option > p {
+        min-height: 0
+    }
+}
+
 @media(max-width:620px) {
     main.workspace {
         padding-right: max(12px, env(safe-area-inset-right));

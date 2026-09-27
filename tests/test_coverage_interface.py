@@ -17,6 +17,7 @@ APPLICATION_MODULES = (
     "account-core.js",
     "trading212-api.js",
     "portfolio-data.js",
+    "quality-dashboard.js",
     "chart-primitives.js",
     "dashboard-charts.js",
     "activity-card.js",
@@ -207,7 +208,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("S.openingBalanceMode = 'automatic'", application)
         self.assertIn("S.openingBalanceMode = 'manual'", application)
         self.assertIn("S.openingBalanceMode = 'cleared'", application)
-        self.assertIn("Valeur initiale fixée automatiquement à 0 €", application)
+        self.assertIn("première date détectée avec un capital initial de 0 €", application)
 
     def test_translation_does_not_retranslate_text_already_in_target_language(self):
         i18n = I18N.read_text(encoding="utf-8")
@@ -216,18 +217,50 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Object.prototype.hasOwnProperty.call(REVERSE, source)", i18n)
         self.assertIn("if (alreadyTranslated) return value", i18n)
 
-    def test_data_quality_states_do_not_rely_on_colour_alone(self):
+    def test_source_import_page_is_compact_and_shows_only_actionable_issues(self):
         data_view = view_source("data")
         application = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "data-imports.css").read_text(encoding="utf-8")
-        for symbol, label in (("✔", "Conforme"), ("⚠", "À vérifier"), ("✖", "Bloquant"), ("ℹ", "Information")):
-            self.assertIn(symbol, data_view + application)
-            self.assertIn(label, data_view + application)
-        self.assertIn('role="status"', data_view)
+        self.assertIn('id="importOverview" hidden', data_view)
+        self.assertNotIn('id="qualityPanel"', data_view + application)
+        self.assertIn('<aside class="source-alert source-import-error" id="importErrorPanel" hidden role="alert"', data_view)
+        self.assertIn('id="coverageMessage" hidden', data_view)
+        self.assertIn('class="coverage-options"', data_view)
+        self.assertIn('Valider la date de départ', data_view)
+        self.assertIn('Renseigner une autre date de début', data_view)
+        self.assertIn('class="coverage-confirm-bubble"', data_view)
+        self.assertIn('border-left: 1px solid rgba(255, 255, 255, .78)', styles)
+        responsive = (ROOT / "assets" / "css" / "responsive.css").read_text(encoding="utf-8")
+        self.assertIn('@media(max-width:700px)', responsive)
+        self.assertIn('Confirmer l’import complet', application)
+        self.assertIn('L’export commence à la première opération détectée', application)
+        self.assertIn('les apports, retraits et performances antérieurs ne sont pas comptés', application)
+        self.assertIn('capital initial de 0 €', application)
+        self.assertIn('id="coveragePanel" hidden', data_view)
+        self.assertIn('id="importHistoryPanel" hidden', data_view)
+        self.assertIn('id="sourceDetails" hidden', data_view)
+        self.assertNotIn("<details", data_view)
+        self.assertIn('id="apiHistorySync"', data_view)
+        self.assertIn('id="historyComplete"', data_view)
+        self.assertIn('class="coverage-actions"', data_view)
+        self.assertNotIn("Contrôles automatiques réussis", data_view + application)
+        source_app = (APPLICATION_DIRECTORY / "account-core.js").read_text(encoding="utf-8") + (APPLICATION_DIRECTORY / "portfolio-data.js").read_text(encoding="utf-8")
+        self.assertNotIn("En attente de données", data_view + source_app)
+        self.assertIn("dataQuality(S.data, { includeRows: false }).checks", application)
+        self.assertIn("panel.hidden = !importFailures.length", application)
+        self.assertIn("summary.textContent = importFailures.length === 1", application)
+        self.assertIn("target.hidden = !error", application)
+        self.assertIn("status.hidden = true", application)
         self.assertIn('role="list"', data_view)
         self.assertIn('role="listitem"', application)
-        self.assertIn(".quality-icon", styles)
-        self.assertNotIn('<i aria-hidden="true"></i>', application)
+        self.assertIn(".source-alert", styles)
+        self.assertIn("@media(min-width:1101px) and (min-height:760px)", styles)
+        self.assertIn("main.workspace:has(#data.active)", styles)
+        self.assertIn("height: 100dvh", styles)
+        self.assertIn("@media(max-width:1100px)", styles)
+        self.assertIn("#data.active:has(#sourceDetails:not([hidden]))", styles)
+        self.assertIn("grid-template-rows: auto auto minmax(0, 1fr)", styles)
+        self.assertIn(".coverage-actions", styles)
 
     def test_ambiguous_metrics_have_hover_and_touch_explanations(self):
         summary = view_source("summary")
@@ -652,6 +685,28 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertTrue(required.issubset(identifiers))
         self.assertEqual(len(identifiers), len(set(identifiers)))
         self.assertNotRegex(report, r'Créer|Annuler|Acheter|Vendre')
+
+    def test_quality_dashboard_replaces_the_api_diagnostic_menu_and_keeps_drill_down(self):
+        report = view_source("api-report")
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        shell = SHELL.read_text(encoding="utf-8")
+        application = APPLICATION.read_text(encoding="utf-8")
+        for identifier in (
+            "qualityOverviewTitle", "qualityMetricRows", "qualityIssueList",
+            "qualityDetailDialog", "qualityDatasetScope", "qualityRecheck",
+        ):
+            self.assertIn(f'id="{identifier}"', report)
+        self.assertIn('data-quality-filter="runtime"', report)
+        self.assertIn("affectedRowCount: affectedIndexes.size", application)
+        self.assertIn("detailCheckId: issue.checkId", application)
+        self.assertIn("QUALITY_PAGE_SIZE = 40", application)
+        self.assertIn("S.rowReferences.set(row", application)
+        self.assertIn("sourceRecords", application)
+        self.assertIn("Contrôle qualité", index)
+        self.assertNotIn(">Diagnostic API</button>", index)
+        self.assertIn("title: 'Contrôle qualité'", shell)
+        self.assertEqual(report.count('<details class="panel quality-api-details">'), 1)
+        self.assertNotRegex(report, r"score\s*/\s*100|note globale")
 
     def test_every_hardcoded_id_selector_exists_in_the_assembled_interface(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8") + "\n" + "\n".join(

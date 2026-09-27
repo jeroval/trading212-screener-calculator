@@ -75,7 +75,10 @@ function render() {
     runPanelRender('tax', taxView);
     runPanelRender('projections', projectionView);
     runPanelRender('rebalance', rebalanceView);
-    runPanelRender('api-report', renderApiReport);
+    runPanelRender('api-report', () => {
+        renderApiReport();
+        renderQualityDashboard()
+    });
     runPanelRender('privacy', maskPrivateValues);
     requestAnimationFrame(validateDashboardRender)
 }
@@ -408,6 +411,7 @@ document.addEventListener('portfolio:languagechange', () => {
         renderDataManager();
         renderApiConnection();
         renderApiReport();
+        renderQualityDashboard();
         renderLivePortfolio();
         refreshCapitalView();
         renderProfile();

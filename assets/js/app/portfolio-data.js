@@ -1,12 +1,5 @@
 'use strict';
 
-const QUALITY_LEVELS = {
-    ok: { icon: '✔', label: 'Conforme' },
-    warn: { icon: '⚠', label: 'À vérifier' },
-    error: { icon: '✖', label: 'Bloquant' },
-    info: { icon: 'ℹ', label: 'Information' }
-};
-
 function validateTrading212Rows(rows) {
     if (!rows.length || !('Action' in rows[0]) || !('Time (UTC)' in rows[0])) {
         throw new Error('Format Trading 212 non reconnu')
@@ -17,6 +10,16 @@ function validateTrading212Rows(rows) {
     }).length;
     if (invalidDates) throw new Error(`${invalidDates} date(s) invalide(s) : import ignoré`);
     return rows
+}
+
+function validOperationDate(value) {
+    const text = String(value || '').trim(),
+        match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(text);
+    if (!match || Number.isNaN(Date.parse(text))) return false;
+    const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]), check = new Date(0);
+    check.setUTCHours(0, 0, 0, 0);
+    check.setUTCFullYear(year, month - 1, day);
+    return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day
 }
 
 async function importCsvFiles(fileList) {
@@ -91,48 +94,118 @@ async function importCsvFiles(fileList) {
 function renderDataManager() {
     if (!document.querySelector('#importFileCount')) return;
     const dates = S.data.map(row => row['Time (UTC)']).filter(Boolean).sort(),
-        activeImports = S.imports.filter(item => S.activeSource === 'api' ? item.source === 'api' : item.source === 'csv' || item.source === 'demo');
+        activeImports = S.imports.filter(item => S.activeSource === 'api' ? item.source === 'api' : item.source === 'csv' || item.source === 'demo'),
+        overview = document.querySelector('#importOverview'),
+        sourceDetails = document.querySelector('#sourceDetails'),
+        importHistory = document.querySelector('#importHistoryPanel');
+    if (overview) overview.hidden = !S.data.length;
+    if (sourceDetails) sourceDetails.hidden = !S.data.length;
+    if (importHistory) importHistory.hidden = !activeImports.length;
     document.querySelector('#importFileCount').textContent = activeImports.length.toLocaleString(uiLocale());
     document.querySelector('#uniqueRowCount').textContent = S.data.length.toLocaleString(uiLocale());
     document.querySelector('#duplicateRowCount').textContent = S.duplicateCount.toLocaleString(uiLocale());
     document.querySelector('#coveragePeriod').textContent = dates.length ? `${dates[0].slice(0,4)} → ${dates.at(-1).slice(0,4)}` : '—';
     document.querySelector('#coverageDetail').textContent = dates.length ? `${new Date(dates[0]).toLocaleDateString(uiLocale())} au ${new Date(dates.at(-1)).toLocaleDateString(uiLocale())}` : 'Aucune donnée';
-    document.querySelector('#importRows').innerHTML = activeImports.length ? activeImports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString(uiLocale())+' → '+new Date(item.end).toLocaleDateString(uiLocale()):'—'}</td><td>${item.total.toLocaleString(uiLocale())}</td><td class="positive">${item.added.toLocaleString(uiLocale())}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString(uiLocale())}</td><td><span class="badge">${e(item.status)}</span></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Aucun import pour la source active.</td></tr>';
+    const importHistoryCount = document.querySelector('#importHistoryCount');
+    if (importHistoryCount) importHistoryCount.textContent = activeImports.length.toLocaleString(uiLocale());
+    document.querySelector('#importRows').innerHTML = activeImports.length ? activeImports.map(item => `<tr><td><b>${e(item.name)}</b></td><td>${item.start?new Date(item.start).toLocaleDateString(uiLocale())+' → '+new Date(item.end).toLocaleDateString(uiLocale()):'—'}</td><td>${item.total.toLocaleString(uiLocale())}</td><td class="positive">${item.added.toLocaleString(uiLocale())}</td><td class="${item.duplicates?'negative':''}">${item.duplicates.toLocaleString(uiLocale())}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Aucun import pour la source active.</td></tr>';
     renderDataQuality();
     renderCoverage();
     renderAccountReconciliation();
     renderApiReport();
+    if (typeof renderQualityDashboard === 'function') renderQualityDashboard();
     setHistoryDateDefaults()
 }
 
-function dataQuality(rows) {
+function dataQuality(rows, options = {}) {
+    const includeRows = options.includeRows === true,
+        force = options.force === true,
+        detailCheckId = options.detailCheckId || '',
+        baseCurrency = datasetBaseCurrency(rows);
+    if (!force && rows === S.data && S.qualityCache?.rows === rows && S.qualityCache.baseCurrency === baseCurrency && (!includeRows || S.qualityCache.includeRows)) {
+        return S.qualityCache.report
+    }
     const positions = {},
-        baseCurrency = datasetBaseCurrency(rows),
+        affectedIndexes = new Set(),
+        detailOffset = Math.max(0, Number(options.detailOffset) || 0),
+        detailLimit = Math.max(1, Math.min(200, Number(options.detailLimit) || 40)),
+        indexed = rows.map((row, index) => ({ row, index })),
         schemas = new Set(rows.map(row => Object.keys(row).sort().join('|'))),
-        missingIds = rows.filter(row => !String(row.ID || '').trim()),
-        unreliableCurrencies = rows.filter(row => Object.keys(currencyColumns).some(field => {
-            const raw = String(row[field] || '').trim();
-            return raw && n(raw) && baseAmount(row, field, baseCurrency) === null
-        })),
-        invalidNumbers = rows.filter(row => ['Total', 'Result', 'No. of shares'].some(field => {
-            const value = String(row[field] || '').trim();
-            return value && !Number.isFinite(Number(value.replace(',', '.')))
-        })),
+        missingIds = indexed.filter(({ row }) => !String(row.ID || '').trim()),
         supported = action => action === 'Market buy' || action === 'Market sell' ||
             action === 'Deposit' || action === 'Withdrawal' || action === 'Card debit' ||
             action === 'New card cost' || action === 'Currency conversion' ||
             action === 'Stock distribution' || action === 'Stock split open' ||
             action === 'Stock split close' || /Dividend|Interest|cashback/i.test(action),
-        unsupported = rows.filter(row => !supported(row.Action || '')),
-        unreliableCurrencyLabels = unreliableCurrencies.slice(0, 8).map(row => {
-            const day = String(row['Time (UTC)'] || '').slice(0, 10), ticker = row.Ticker || row.ISIN || row.Action || 'opération';
-            return `${formatDay(day)} · ${ticker}`
-        });
+        checks = [],
+        rowDetail = ({ row, index, fields = [], reason = '' }) => {
+            const ref = S.rowReferences.get(row) || {
+                source: S.activeSource === 'api' ? 'API Trading 212' : 'Jeu de données actif',
+                file: '', record: index + 1
+            };
+            return {
+                source: ref.source,
+                file: ref.file || '',
+                record: ref.record || index + 1,
+                date: String(row['Time (UTC)'] || '').slice(0, 19).replace('T', ' '),
+                ticker: String(row.Ticker || row.ISIN || '—'),
+                action: String(row.Action || '—'),
+                id: String(row.ID || ''),
+                fields,
+                reason,
+                values: Object.fromEntries(fields.map(field => [field, String(row[field] ?? '')]))
+            }
+        },
+        addCheck = (id, title, level, detail, entries = [], impact = '', method = '', action = '') => {
+            if (level === 'warn' || level === 'error') entries.forEach(entry => affectedIndexes.add(entry.index));
+            checks.push({
+                id, title, level, detail, affectedCount: entries.length,
+                affectedRows: includeRows && (!detailCheckId || detailCheckId === id)
+                    ? entries.slice(detailOffset, detailOffset + detailLimit).map(rowDetail) : [], impact, method, action
+            })
+        },
+        invalidNumbers = indexed.map(item => ({
+            ...item,
+            fields: ['Total', 'Result', 'No. of shares'].filter(field => {
+                const value = String(item.row[field] || '').trim();
+                return value && !Number.isFinite(Number(value.replace(',', '.')))
+            })
+        })).filter(item => item.fields.length),
+        incomeRows = indexed.filter(({ row }) => /Dividend|Interest/i.test(row.Action || '')),
+        incomeAmountIssues = incomeRows.filter(({ row }) => {
+            const raw = String(row.Total || '').trim();
+            return !raw || !Number.isFinite(Number(raw.replace(',', '.')))
+        }),
+        invalidDates = indexed.filter(({ row }) => {
+            const value = String(row['Time (UTC)'] || '').trim();
+            return !validOperationDate(value)
+        }),
+        unsupported = indexed.filter(({ row }) => !supported(row.Action || '')),
+        unreliableCurrencies = indexed.map(item => ({
+            ...item,
+            fields: Object.keys(currencyColumns).filter(field => {
+                const raw = String(item.row[field] || '').trim();
+                return raw && n(raw) && baseAmount(item.row, field, baseCurrency) === null
+            })
+        })).filter(item => item.fields.length),
+        missingAmounts = indexed.map(item => {
+            const action = item.row.Action || '',
+                fields = /Market buy|Market sell/.test(action) ? ['Total']
+                    : /Dividend|Interest|cashback/i.test(action) ? ['Total'] : [],
+                missing = fields.filter(field => !String(item.row[field] || '').trim());
+            if (action === 'Market sell' && !String(item.row.Result || '').trim()) missing.push('Result');
+            return { ...item, fields: missing }
+        }).filter(item => item.fields.length),
+        invalidQuantities = indexed.filter(({ row }) => /Market buy|Market sell/.test(row.Action || '') && !(n(row['No. of shares']) > 0));
     let insufficientHistory = 0,
         zeroBasisSales = 0,
         zeroCostDisposals = 0,
-        implicitAdjustments = 0;
-    [...rows].sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)'])).forEach(row => {
+        implicitAdjustments = 0,
+        insufficientRows = [],
+        zeroBasisRows = [],
+        zeroCostRows = [],
+        implicitRows = [];
+    [...indexed].sort((a, b) => new Date(a.row['Time (UTC)']) - new Date(b.row['Time (UTC)'])).forEach(({ row, index }) => {
         const action = row.Action || '',
             ticker = row.Ticker || row.ISIN;
         if (!ticker || !/Market buy|Market sell|Stock distribution|Stock split open|Stock split close/.test(action)) return;
@@ -150,13 +223,22 @@ function dataQuality(rows) {
                 implicitFullClose = qty > position.qty + 1e-7 && position.costKnown && exportedBasis !== null && Math.abs(position.cost - exportedBasis) <= tolerance;
             if (implicitFullClose) {
                 position.qty = qty;
-                implicitAdjustments++
-            } else if (qty > position.qty + 1e-7) insufficientHistory++;
+                implicitAdjustments++;
+                implicitRows.push({ row, index, fields: ['No. of shares', 'Total', 'Result'], reason: 'Quantité vendue supérieure à la quantité reconstituée ; prix de revient exporté compatible avec une clôture complète.' })
+            } else if (qty > position.qty + 1e-7) {
+                insufficientHistory++;
+                insufficientRows.push({ row, index, fields: ['No. of shares'], reason: `Vente de ${qty} titre(s), quantité connue avant la vente : ${position.qty}.` })
+            }
             const average = position.qty ? position.cost / position.qty : 0,
                 removed = implicitFullClose ? position.cost : exportedBasis === null ? Math.min(position.cost, average * qty) : Math.min(position.cost, exportedBasis);
             if (exportedBasis !== null && exportedBasis <= .000001) {
-                if (qty <= position.qty + 1e-7) zeroCostDisposals++;
-                else zeroBasisSales++
+                if (qty <= position.qty + 1e-7) {
+                    zeroCostDisposals++;
+                    zeroCostRows.push({ row, index, fields: ['Total', 'Result'], reason: 'Prix de revient nul observé ; cela peut être légitime pour certains titres reçus.' })
+                } else {
+                    zeroBasisSales++;
+                    zeroBasisRows.push({ row, index, fields: ['Total', 'Result'], reason: 'Prix de revient de cession nul sans quantité antérieure reconstituable.' })
+                }
             }
             position.qty = Math.max(0, position.qty - qty);
             position.cost = Math.max(0, position.cost - removed);
@@ -168,46 +250,62 @@ function dataQuality(rows) {
         } else if (action === 'Stock distribution' || action === 'Stock split open') position.qty += qty;
         else if (action === 'Stock split close') position.qty = Math.max(0, position.qty - qty)
     });
-    const checks = [
-        { level: invalidNumbers.length ? 'warn' : 'ok', title: 'Valeurs numériques', detail: invalidNumbers.length ? `${invalidNumbers.length} ligne(s) contiennent une valeur illisible.` : 'Aucune valeur numérique invalide détectée.' },
-        { level: unsupported.length ? 'warn' : 'ok', title: 'Types d’opérations', detail: unsupported.length ? `${unsupported.length} opération(s) ne sont pas encore prises en charge.` : 'Tous les types d’opérations sont pris en charge.' },
-        { level: insufficientHistory ? 'warn' : 'ok', title: 'Historique des positions', detail: insufficientHistory ? `${insufficientHistory} vente(s) dépassent la quantité connue, même après prise en compte des splits et distributions. L’historique peut être incomplet.` : 'Les quantités vendues sont couvertes par l’historique importé.' },
-        { level: implicitAdjustments ? 'warn' : 'ok', title: 'Splits implicites', detail: implicitAdjustments ? `${implicitAdjustments} clôture(s) ont un prix de revient cohérent mais une quantité supérieure à l’historique. Elles sont traitées comme des ajustements de quantité implicites et restent signalées.` : 'Aucun ajustement implicite de quantité détecté.' },
-        { level: zeroBasisSales ? 'warn' : 'ok', title: 'Prix de revient fiscal', detail: zeroBasisSales ? `${zeroBasisSales} vente(s) n’ont aucun prix de revient reconstituable. Vérification fiscale nécessaire.` : 'Un prix de revient a pu être reconstitué pour chaque vente.' },
-        { level: zeroCostDisposals ? 'info' : 'ok', title: 'Titres reçus sans coût', detail: zeroCostDisposals ? `${zeroCostDisposals} cession(s) concernent une quantité reçue sans coût exporté ; elles ne sont pas assimilées à un historique manquant.` : 'Aucune cession à coût nul détectée.' },
-        { level: unreliableCurrencies.length ? 'warn' : 'ok', title: `Conversion vers ${baseCurrency}`, detail: unreliableCurrencies.length ? `${unreliableCurrencies.length} ligne(s) en devise étrangère n’ont pas de taux exploitable. Elles sont exclues des agrégats ${baseCurrency}, jamais additionnées avec un taux artificiel. ${unreliableCurrencyLabels.join(' · ')}${unreliableCurrencies.length > unreliableCurrencyLabels.length ? ' · …' : ''}` : `Tous les montants utilisés sont exprimés ou convertibles en ${baseCurrency}.` },
-        { level: 'info', title: 'Identifiants manquants', detail: `${missingIds.length} ligne(s) sans ID, dont ${missingIds.filter(row => /Dividend/i.test(row.Action || '')).length} dividende(s) ; leur empreinte complète sert au dédoublonnage.` },
-        { level: 'info', title: 'Schémas CSV', detail: `${schemas.size} variante(s) de colonnes détectée(s) et fusionnée(s).` }
-    ];
-    return { checks, warnings: checks.filter(check => check.level === 'warn').length, insufficientHistory, zeroBasisSales, zeroCostDisposals, implicitAdjustments, unreliableCurrencies: unreliableCurrencies.length }
+    const unreliableDetails = unreliableCurrencies.map(item => ({ ...item, reason: `Conversion vers ${baseCurrency} impossible sans taux exploitable.` }));
+    addCheck('invalid-dates', 'Dates invalides', invalidDates.length ? 'error' : 'ok', invalidDates.length ? `${invalidDates.length} opération(s) ont une date invalide.` : 'Toutes les dates peuvent être lues.', invalidDates, 'Toutes les mesures par période et la chronologie.', 'Date au format ISO interprétable par le navigateur.', 'Corriger la date dans la source puis réimporter le fichier.');
+    addCheck('invalid-numbers', 'Valeurs numériques illisibles', invalidNumbers.length ? 'warn' : 'ok', invalidNumbers.length ? `${invalidNumbers.length} ligne(s) contiennent des montants ou quantités illisibles.` : 'Aucune valeur numérique invalide détectée.', invalidNumbers.map(item => ({ ...item, reason: `Valeur non numérique dans : ${item.fields.join(', ')}.` })), 'Calculs utilisant le montant, le résultat ou la quantité.', 'Les champs Total, Result et No. of shares doivent contenir des nombres lisibles.', 'Vérifier le séparateur décimal et les caractères du champ signalé.');
+    addCheck('missing-amounts', 'Montants nécessaires absents', missingAmounts.length ? 'warn' : 'ok', missingAmounts.length ? `${missingAmounts.length} opération(s) n’ont pas tous les montants nécessaires.` : 'Les opérations contrôlées contiennent les montants attendus.', missingAmounts.map(item => ({ ...item, reason: `Champ(s) requis absent(s) : ${item.fields.join(', ')}.` })), 'Résultat réalisé, revenus et dépenses selon le type d’opération.', 'Vérification des champs financiers requis selon l’action exportée.', 'Comparer à l’export détaillé Trading 212 ; ne pas remplacer un montant manquant par zéro.');
+    addCheck('invalid-quantities', 'Quantités de titres absentes ou nulles', invalidQuantities.length ? 'warn' : 'ok', invalidQuantities.length ? `${invalidQuantities.length} achat(s) ou vente(s) ont une quantité nulle ou absente.` : 'Les achats et ventes ont une quantité positive.', invalidQuantities.map(item => ({ ...item, fields: ['No. of shares'], reason: 'Aucune quantité positive exploitable.' })), 'Quantités détenues et prix de revient par titre.', 'Les achats et ventes doivent avoir une quantité strictement positive.', 'Vérifier la quantité dans l’export et le type d’opération.');
+    addCheck('unsupported-actions', 'Types d’opérations non pris en charge', unsupported.length ? 'warn' : 'ok', unsupported.length ? `${unsupported.length} opération(s) ne sont pas prises en charge par les calculs.` : 'Tous les types d’opérations détectés sont pris en charge.', unsupported.map(item => ({ ...item, fields: ['Action'], reason: `Action non reconnue : ${item.row.Action || '(vide)'}.` })), 'Les indicateurs associés aux opérations concernées.', 'La liste des actions connues est comparée aux opérations importées.', 'Vérifier la catégorie dans l’export ; ne pas l’assimiler à un dépôt ou une vente sans preuve.');
+    addCheck('insufficient-history', 'Historique de quantité insuffisant', insufficientHistory ? 'warn' : 'ok', insufficientHistory ? `${insufficientHistory} vente(s) dépassent la quantité connue, même après prise en compte des splits et distributions.` : 'Les ventes sont couvertes par les quantités connues.', insufficientRows, 'Prix de revient, plus-values et mesures de performance réalisées.', 'Suivi chronologique des quantités par titre ; alerte si la quantité vendue dépasse la quantité reconstituée (tolérance 0,0000001).', 'Importer les achats ou opérations sur titres manquants ; ne confirmer l’historique qu’après vérification.');
+    addCheck('implicit-adjustments', 'Ajustements de quantité implicites', implicitAdjustments ? 'warn' : 'ok', implicitAdjustments ? `${implicitAdjustments} clôture(s) ont été rapprochées d’un ajustement implicite de quantité.` : 'Aucun ajustement implicite de quantité détecté.', implicitRows, 'Quantité historique et prix de revient par titre.', 'Une quantité excédentaire est rapprochée si le prix de revient exporté correspond au coût suivi, à 0,05 € ou 1 % près.', 'Vérifier un split, une consolidation ou un trou d’historique à la date concernée.');
+    addCheck('zero-basis-sales', 'Prix de revient non reconstituable', zeroBasisSales ? 'warn' : 'ok', zeroBasisSales ? `${zeroBasisSales} vente(s) ont un prix de revient nul sans quantité antérieure suffisante.` : 'Aucune vente à prix de revient inexpliqué détectée.', zeroBasisRows, 'Plus ou moins-values et estimation fiscale des cessions.', 'Prix de revient estimé depuis Total moins Result ; un coût nul est signalé si la quantité préalable est insuffisante.', 'Retrouver l’achat initial ou l’opération de transfert correspondante.');
+    addCheck('zero-cost-disposals', 'Cessions de titres reçus sans coût', zeroCostDisposals ? 'info' : 'ok', zeroCostDisposals ? `${zeroCostDisposals} cession(s) concernent des titres dont le coût exporté est nul ; cela peut être légitime.` : 'Aucune cession de titre reçu à coût nul.', zeroCostRows, 'Prix de revient par titre ; pas nécessairement une anomalie.', 'Un résultat égal au montant de cession peut correspondre à un titre reçu gratuitement.', 'Vérifier la nature de la distribution avant toute correction.');
+    addCheck('unreliable-currency', `Conversions non calculables vers ${baseCurrency}`, unreliableCurrencies.length ? 'warn' : 'ok', unreliableCurrencies.length ? `${unreliableCurrencies.length} ligne(s) en devise étrangère sont exclues des agrégats ${baseCurrency}, sans taux artificiel.` : `Tous les montants utilisés sont exprimés ou convertibles en ${baseCurrency}.`, unreliableDetails, 'Capital, résultat, revenus et dépenses concernés.', 'La conversion exige un taux exploitable fourni par la source ; aucun taux supposé n’est utilisé.', 'Vérifier la devise et le taux dans le relevé original.');
+    addCheck('missing-ids', 'Identifiants absents', 'info', `${missingIds.length} ligne(s) sans ID ; une empreinte des champs sert au dédoublonnage.`, [], 'Traçabilité et rapprochement de doublons.', 'Un ID stable est privilégié ; à défaut, une empreinte complète de la ligne est utilisée.', 'Aucune action requise si les opérations restent distinguables.');
+    addCheck('csv-schemas', 'Variantes de colonnes', 'info', `${schemas.size} schéma(s) de colonnes détecté(s) et fusionné(s).`, [], 'Lecture des champs importés.', 'Les colonnes sont rapprochées par nom ; les variantes restent inspectables.', 'Contrôler les changements de format si une colonne disparaît.');
+    const report = {
+        checks,
+        issues: checks.filter(check => check.level === 'warn' || check.level === 'error'),
+        warnings: checks.filter(check => check.level === 'warn').length,
+        affectedRowCount: affectedIndexes.size,
+        salesCount: indexed.filter(({ row }) => row.Action === 'Market sell').length,
+        incomeCount: incomeRows.length,
+        incomeIssueCount: incomeAmountIssues.length + unreliableCurrencies.filter(({ row }) => /Dividend|Interest/i.test(row.Action || '')).length + (S.a?.unknownIncome || 0),
+        insufficientHistory, zeroBasisSales, zeroCostDisposals,
+        implicitAdjustments, unreliableCurrencies: unreliableCurrencies.length,
+        invalidNumbers: invalidNumbers.length,
+        invalidDates: invalidDates.length,
+        unsupportedActions: unsupported.length,
+        missingAmounts: missingAmounts.length,
+        missingQuantities: invalidQuantities.length,
+        unknownRealized: S.a?.unknownRealized || 0,
+        unknownIncome: S.a?.unknownIncome || 0,
+        unknownCosts: S.a?.unknownCosts || 0,
+        excludedAmounts: S.a?.excludedAmounts || 0
+    };
+    if (!includeRows && !force && rows === S.data) S.qualityCache = { rows, baseCurrency, includeRows, report };
+    return report
 }
 
 function renderDataQuality() {
-    const container = document.querySelector('#qualityChecks'),
-        summary = document.querySelector('#qualitySummary');
-    if (!container || !summary) return;
-    if (!S.data.length) {
-        summary.textContent = 'ℹ En attente de données';
-        summary.className = 'quality-status info';
-        container.innerHTML = '<div class="empty">Importez un ou plusieurs CSV pour lancer les contrôles.</div>';
-        return
+    const panel = document.querySelector('#importErrorPanel'),
+        container = document.querySelector('#importErrorList'),
+        summary = document.querySelector('#importErrorSummary');
+    if (!panel || !container || !summary) return;
+    const activeImports = S.imports.filter(item => S.activeSource === 'api' ? item.source === 'api' : item.source === 'csv' || item.source === 'demo'),
+        latestImports = new Map(activeImports.map(item => [`${item.source}|${item.name}`, item])),
+        importFailures = [...latestImports.values()]
+            .filter(item => !['Importé', 'Synchronisé', 'Démonstration'].includes(item.status))
+            .map(item => ({ level: 'error', title: item.name, detail: item.status }));
+    if (S.data.length) {
+        dataQuality(S.data, { includeRows: false }).checks
+            .filter(check => check.level === 'warn' || check.level === 'error')
+            .forEach(check => dashboardLog('warning', 'calculation_quality_warning', `${check.title} : ${check.detail}`, `data.${S.activeSource}`));
     }
-    const quality = dataQuality(S.data), coverage = coverageDiagnostics();
-    quality.checks.unshift({
-        level: coverage.mode === 'partial' ? 'warn' : 'ok',
-        title: 'Couverture du compte',
-        detail: coverage.mode === 'complete' ? 'Historique déclaré complet depuis l’ouverture.'
-            : coverage.mode === 'baseline' ? `Valeur initiale fournie au ${formatDay(S.openingBalance.date)} ; la période suivante est calculable.`
-            : coverage.startsWithDeposit ? 'Le fichier commence par un dépôt, mais l’historique complet n’est pas confirmé.'
-            : 'La valeur initiale et le début du compte sont inconnus ; les performances globales sont masquées.'
-    });
-    quality.warnings = quality.checks.filter(check => check.level === 'warn').length;
-    quality.checks.filter(check => check.level === 'warn').forEach(check => dashboardLog('warning', 'calculation_quality_warning', `${check.title} : ${check.detail}`, `data.${S.activeSource}`));
-    summary.textContent = quality.warnings ? `⚠ ${quality.warnings} point(s) à vérifier` : '✔ Contrôles automatiques réussis';
-    summary.className = `quality-status ${quality.warnings ? 'warn' : 'ok'}`;
-    container.innerHTML = quality.checks.map(check => {
-        const presentation = QUALITY_LEVELS[check.level] || QUALITY_LEVELS.info;
-        return `<div class="quality-check ${check.level}" role="listitem"><span class="quality-icon" aria-hidden="true">${presentation.icon}</span><div class="quality-content"><div class="quality-heading"><b>${e(check.title)}</b><span class="quality-level">${presentation.label}</span></div><span class="quality-detail">${e(check.detail)}</span></div></div>`
+    panel.hidden = !importFailures.length;
+    summary.textContent = importFailures.length === 1 ? 'Échec d’import' : 'Échecs d’import';
+    container.innerHTML = importFailures.map(issue => {
+        return `<div class="source-alert-item error" role="listitem"><span aria-hidden="true">✖</span><span><b>${e(issue.title)}</b> · ${e(issue.detail)}</span></div>`
     }).join('')
 }
 

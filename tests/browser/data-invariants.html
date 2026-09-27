@@ -52,6 +52,9 @@
 
         const parsed = csv('Action,Time (UTC),Total\nDeposit,2026-01-01T12:00:00Z,100\n');
         check(parsed.length === 1 && parsed[0].Total === '100', 'le parseur conserve une ligne CSV valide');
+        const tracedCsv = csv('Action,Time (UTC),Total\r\n\r\nDeposit,2026-01-01T12:00:00Z,100\r\n"Market\nsell",2026-01-02T12:00:00Z,10\r\n');
+        check(tracedCsv.sourceRecords[0] === 3 && tracedCsv.sourceRecords[1] === 4, 'les références suivent les enregistrements CSV malgré les lignes vides et retours à la ligne cités');
+        check(validOperationDate('2026-02-28T12:00:00Z') && !validOperationDate('2026-02-31T12:00:00Z'), 'les dates ISO sont vérifiées sans accepter les jours inexistants');
         check(monthRange('2025-11', '2026-02').join(',') === '2025-11,2025-12,2026-01,2026-02', 'une plage mensuelle traverse correctement le changement d’année');
 
         S.baseCurrency = 'EUR';
@@ -60,6 +63,24 @@
           { Action: 'Market buy', 'Time (UTC)': '2026-01-02T12:00:00Z', Ticker: 'TEST', 'No. of shares': '1', Total: '50', 'Currency (Total)': 'USD' }
         ]);
         check(quality.unreliableCurrencies === 1, 'la qualité signale une conversion étrangère non documentée');
+
+        const saleWithoutPurchase = { Action: 'Market sell', 'Time (UTC)': '2026-02-01T12:00:00Z', Ticker: 'MISS', 'No. of shares': '1', Total: '100', 'Currency (Total)': 'EUR', Result: '10', 'Currency (Result)': 'EUR' };
+        S.data = [saleWithoutPurchase];
+        S.activeSource = 'csv';
+        S.rowReferences.set(saleWithoutPurchase, { source: 'CSV', file: 'qualite.csv', record: 18 });
+        S.qualityCache = null;
+        const detailedQuality = dataQuality(S.data, { includeRows: true, force: true, detailCheckId: 'insufficient-history' });
+        const saleCheck = detailedQuality.checks.find(item => item.id === 'insufficient-history');
+        check(saleCheck.affectedRows[0]?.file === 'qualite.csv' && saleCheck.affectedRows[0]?.record === 18, 'le détail qualité rattache chaque anomalie à son fichier et numéro de ligne');
+        check(detailedQuality.affectedRowCount === 1, 'le résumé qualité compte les opérations affectées sans doublonner les contrôles');
+        S.data = [{ Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100' }];
+        S.openingBalance = null;
+        S.historyConfirmed = false;
+        S.qualityCache = null;
+        const partialCoverage = coverageDiagnostics();
+        check(coverageDiagnostics() === partialCoverage, 'le diagnostic de couverture réutilise son résultat tant que la source ne change pas');
+        S.historyConfirmed = true;
+        check(coverageDiagnostics().mode === 'complete', 'le diagnostic de couverture se recalcule après une confirmation utilisateur');
 
         renderPerformanceChart({ points: [
           { month: '2026-01', label: 'Début', timestamp: 0, baseValue: 10000, cumulativeReturn: 0, monthlyReturn: 0, capital: 10000 },

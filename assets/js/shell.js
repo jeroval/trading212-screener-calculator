@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = 'asset-f2d9680c2ee5';
+  const ASSET_VERSION = 'asset-2f9de1cbee68';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -9,6 +9,7 @@ const APPLICATION_SCRIPTS = [
   'assets/js/app/account-core.js',
   'assets/js/app/trading212-api.js',
   'assets/js/app/portfolio-data.js',
+  'assets/js/app/quality-dashboard.js',
   'assets/js/app/chart-primitives.js',
   'assets/js/app/dashboard-charts.js',
   'assets/js/app/activity-card.js',
@@ -31,7 +32,7 @@ const VIEW_DEFINITIONS = [
   { id: 'rebalance', path: 'planning/rebalance.html', title: 'Calculatrice de rééquilibrage' },
   { id: 'tax', path: 'planning/tax.html', title: 'Assistant de déclaration' },
   { id: 'data', path: 'data/data.html', title: 'Sources et imports' },
-  { id: 'api-report', path: 'data/api-report.html', title: 'Diagnostic API Trading 212' },
+  { id: 'api-report', path: 'data/api-report.html', title: 'Contrôle qualité' },
   { id: 'legal', path: 'legal/legal.html', title: 'Informations légales' }
 ];
 const VIEW_BY_ID = new Map(VIEW_DEFINITIONS.map(view => [view.id, view]));

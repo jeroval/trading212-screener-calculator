@@ -7,6 +7,7 @@ function renderApiConnection() {
         environment = S.live?.environment || document.querySelector('#apiEnvironment')?.value || 'live';
     status.textContent = connected ? `Connecté · ${environment === 'demo' ? 'démo' : 'réel'}` : S.connectorAvailable ? 'Connecteur prêt' : 'Mode CSV autonome';
     status.className = `api-status ${connected ? 'online' : S.connectorAvailable ? 'ready' : 'offline'}`;
+    status.hidden = true;
     document.querySelector('#apiConnect').hidden = connected;
     document.querySelector('#apiRefresh').hidden = !connected;
     document.querySelector('#apiDisconnect').hidden = !connected;
@@ -163,9 +164,10 @@ function renderApiReport() {
     document.querySelector('#apiUnrealized').textContent = apiCurrencyOrDash(investments.unrealizedProfitLoss, currency);
     const warnings = Array.isArray(S.live.warnings) ? S.live.warnings : [];
     if (compatible) document.querySelector('#apiReportNotice').textContent = warnings.length ? `Données principales disponibles, mais ${warnings.length} enrichissement(s) indisponible(s) : ${warnings.join(' · ')}` : `Toutes les sources demandées ont répondu. Les événements récents restent séparés des agrégats de la source active (${sourceTitle()}) tant qu’ils ne sont pas rapprochés.`;
+    renderApiReconciliation(account, currency);
+    if (!document.querySelector('.quality-api-details')?.open) return;
     renderApiQuota(S.live.apiUsage);
     renderApiMetadata(positions, currency);
-    renderApiReconciliation(account, currency);
     document.querySelector('#apiPositionCoverage').textContent = `${positions.length} position(s)`;
     document.querySelector('#apiEnrichedPositionRows').innerHTML = [...positions].sort((a, b) => (finiteApiNumber(b.walletImpact?.currentValue) || 0) - (finiteApiNumber(a.walletImpact?.currentValue) || 0)).map(position => {
         const instrument = position.instrument || {}, meta = metadata.get(String(instrument.ticker || '')) || {}, wallet = position.walletImpact || {}, value = finiteApiNumber(wallet.currentValue), pnl = finiteApiNumber(wallet.unrealizedProfitLoss),
@@ -212,6 +214,7 @@ async function loadApiActivity() {
     try {
         S.apiActivity = await connectorRequest('activity');
         renderApiActivity();
+        renderQualityDashboard();
         setApiMessage('Activité API récente chargée en trois requêtes maximum.')
     } catch (error) {
         document.querySelector('#apiReportNotice').textContent = `Activité récente indisponible : ${error.message}`
@@ -233,7 +236,10 @@ function applyApiSnapshot(snapshot) {
         renderSummaryMetrics();
         refreshCapitalView();
     });
-    runPanelRender('api-report', renderApiReport);
+    runPanelRender('api-report', () => {
+        renderApiReport();
+        renderQualityDashboard()
+    });
     runPanelRender('profile', renderProfile);
     runPanelRender('rebalance', rebalanceView);
     setApiMessage(`Synchronisation réussie : ${snapshot.positions?.length || 0} position(s) ouverte(s).`);
@@ -243,6 +249,9 @@ function applyApiSnapshot(snapshot) {
 
 function mergeApiHistory(rows) {
     rows = validateTrading212Rows(rows);
+    rows.forEach((row, index) => S.rowReferences.set(row, {
+        source: 'API Trading 212', record: index + 1, id: String(row.ID || '')
+    }));
     if (rows.length > IMPORT_LIMITS.rows || S.datasets.api.length + rows.length > IMPORT_LIMITS.rows) {
         throw new Error(`Historique API trop volumineux (${IMPORT_LIMITS.rows.toLocaleString(uiLocale())} opérations maximum)`)
     }
@@ -298,10 +307,7 @@ async function pollHistorySync() {
                 merged = mergeApiHistory(Array.isArray(result.rows) ? result.rows : []);
             progress.value = 100;
             const coverage = coverageDiagnostics(), needsConfirmation = coverage.startsWithDeposit && !coverage.historyGaps && !S.historyConfirmed;
-            if (needsConfirmation) {
-                const settings = document.querySelector('.coverage-settings');
-                if (settings) settings.open = true
-            }
+            if (needsConfirmation) document.querySelector('#historyComplete')?.focus({ preventScroll: true });
             setHistoryMessage(`${result.rowCount || 0} opération(s) reçue(s) · ${merged.added} ajoutée(s) · ${merged.duplicates} doublon(s) ignoré(s).${needsConfirmation ? ' Confirmez ensuite que le premier dépôt correspond bien à l’ouverture du compte.' : ''}`)
         }
         button.disabled = !S.apiSession
@@ -368,7 +374,7 @@ async function checkConnector() {
         S.connectorAvailable = false;
         S.connectorToken = '';
         renderApiConnection();
-        setApiMessage('Ce serveur ne fournit pas le connecteur sécurisé. Utilisez le lanceur correspondant à votre système.', true)
+        setApiMessage('Ce serveur ne fournit pas le connecteur sécurisé. Utilisez le lanceur correspondant à votre système.')
     }
 }
 
@@ -421,6 +427,7 @@ async function disconnectTrading212() {
     renderCoverage();
     renderAccountReconciliation();
     renderApiReport();
+    renderQualityDashboard();
     refreshCapitalView();
     rebalanceView();
     setApiMessage('Session API déconnectée et identifiants effacés de la mémoire.');
