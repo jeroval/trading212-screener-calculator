@@ -40,7 +40,7 @@ BUNDLE = ROOT / "assets" / "js" / "generated" / "views-bundle.js"
 CONNECTOR = ROOT / "server" / "trading212_connector.py"
 ECS_LOGGING = ROOT / "server" / "ecs_logging.py"
 WINDOWS_LAUNCHER = ROOT / "ouvrir-portfolio-studio-windows.cmd"
-LINUX_LAUNCHER = ROOT / "ouvrir-portfolio-studio-linux.sh"
+LINUX_LAUNCHER = ROOT / "ouvrir-portfolio-studio-linux.desktop"
 
 
 class CombinedJavaScriptSource:
@@ -117,7 +117,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("rows: 250000", worker)
         self.assertIn("if (quoted) throw new Error", worker)
 
-    def test_only_the_two_platform_launchers_are_exposed_at_project_root(self):
+    def test_only_one_launcher_per_platform_is_exposed_at_project_root(self):
         launcher_names = {
             path.name
             for path in ROOT.iterdir()
@@ -127,13 +127,21 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertFalse((ROOT / "launchers").exists())
 
         windows_source = WINDOWS_LAUNCHER.read_text(encoding="utf-8")
-        linux_source = LINUX_LAUNCHER.read_text(encoding="utf-8")
-        for source in (windows_source, linux_source):
-            self.assertIn("server", source)
-            self.assertIn("-m server.trading212_connector", source)
-            self.assertIn("/api/trading212/status", source)
+        desktop_source = LINUX_LAUNCHER.read_text(encoding="utf-8")
+        self.assertIn("server", windows_source)
+        self.assertIn("-m server.trading212_connector", windows_source)
+        self.assertIn("/api/trading212/status", windows_source)
         self.assertIn("where py", windows_source)
-        self.assertTrue(linux_source.startswith("#!/bin/sh"))
+        self.assertTrue(LINUX_LAUNCHER.stat().st_mode & 0o111)
+        self.assertIn("[Desktop Entry]", desktop_source)
+        self.assertIn("Exec=python3 -c", desktop_source)
+        self.assertIn("runpy.run_module('server.trading212_connector'", desktop_source)
+        self.assertIn("socket", desktop_source)
+        self.assertIn("Terminal=false", desktop_source)
+        self.assertIn("Actions=Stop;", desktop_source)
+        self.assertIn("Exec=pkill -f server.trading212_connector", desktop_source)
+        self.assertIn("Path=/home/jeroval/Github/trading212-calculator", desktop_source)
+        self.assertFalse((ROOT / "ouvrir-portfolio-studio-linux.sh").exists())
 
     def test_project_layout_and_javascript_module_order_are_explicit(self):
         shell = SHELL.read_text(encoding="utf-8")
@@ -325,6 +333,24 @@ class CoverageInterfaceTests(unittest.TestCase):
         for path in VIEWS.rglob("*.html"):
             self.assertEqual(views[path.stem], path.read_text(encoding="utf-8"))
 
+    def test_expandable_sections_use_left_chevrons_with_hover_and_keyboard_highlight(self):
+        responsive = (ROOT / "assets" / "css" / "responsive.css").read_text(encoding="utf-8")
+        features = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        data_styles = (ROOT / "assets" / "css" / "data-imports.css").read_text(encoding="utf-8")
+        styles = responsive + features + data_styles
+
+        self.assertIn("#viewHost details > summary::before", responsive)
+        self.assertIn("content: '›'", responsive)
+        self.assertIn("#viewHost details[open] > summary::before", responsive)
+        self.assertIn("details > summary:hover::before", responsive)
+        self.assertIn("details > summary:focus-visible::before", responsive)
+        self.assertIn(".reconciliation-group > summary", responsive)
+        self.assertIn(".coverage-settings > summary", responsive)
+        self.assertIn(".tax-audit-details > summary::before", responsive)
+        self.assertNotIn("content: '+'", styles)
+        self.assertNotIn("content: '−'", styles)
+        self.assertIn(".position-line-toggle:hover .position-chevron", responsive)
+
     def test_projection_calculator_has_four_inputs_two_curves_and_no_tax_or_fees(self):
         view = view_source("projections")
         planning = (APPLICATION_DIRECTORY / "planning.js").read_text(encoding="utf-8")
@@ -349,6 +375,13 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("'performance-capped'", planning)
         self.assertIn("function syncProjectionAutoValues()", planning)
         self.assertIn("returnInput.dataset.projectionSource !== 'manual'", planning)
+        self.assertIn("function projectionMonthlyDepositDefaults()", planning)
+        self.assertIn("projectionCalendarMonthCount(startDate, coverage.last)", planning)
+        self.assertIn("amount > 0) deposits += amount", planning)
+        self.assertIn("monthlyInput.dataset.projectionSource !== 'manual'", planning)
+        self.assertIn("input.id === 'projectionMonthly') input.dataset.projectionSource = 'manual'", planning)
+        self.assertIn('id="projectionMonthlySource"', view)
+        self.assertIn("Moyenne partielle des dépôts observés", planning)
         self.assertIn("applyProjectionDefaults(false)", bootstrap)
         self.assertNotIn("afterTax", planning)
         self.assertNotIn("q.fees", planning)
@@ -1254,52 +1287,82 @@ class CoverageInterfaceTests(unittest.TestCase):
     def test_tax_report_is_preparatory_explicit_about_limits_and_uses_official_references(self):
         tax = view_source("tax")
         application = APPLICATION.read_text(encoding="utf-8")
+        tax_logic = (ROOT / "assets" / "js" / "app" / "income-tax.js").read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         self.assertIn('id="taxYear"', tax)
         self.assertIn('id="taxCampaignLabel"', tax)
-        self.assertIn('id="taxInterpretation"', tax)
-        self.assertIn('Un tiret signifie « non calculable », pas 0 €.', tax)
-        self.assertIn('Cette synthèse seule ne permet pas de conclure qu’il n’y a rien à déclarer.', tax)
-        self.assertIn('Résultat positif des ventes estimé', tax)
+        self.assertIn('id="taxCurrencyWarning"', tax)
+        self.assertIn('CTO Trading 212', tax)
+        self.assertIn('Déclarer en 3 étapes', tax)
+        self.assertNotIn('id="taxInterpretation"', tax)
+        self.assertNotIn('taxGuideDividendAmount', tax + tax_logic)
         for identifier in (
             "taxDividendGross", "taxCashInterest", "taxCase3VG", "taxCase3VH", "taxWithholdingTotal",
-            "taxPriorUsed", "taxPriorRemaining", "taxCarryforwardInputs", "taxForeignCountryRows",
-            "taxForeignPaidTotal", "taxForeignCreditTotal", "taxForeignIncomeTotal",
+            "taxLendingRow", "taxLendingInterest", "taxLendingStatus", "taxCountryTaxRows",
+            "taxCountryTaxTotals", "taxCountryTaxesStatus", "taxWithholdingDetail",
         ):
             self.assertIn(f'id="{identifier}"', tax)
         for case in ("2DC", "2TS", "2TR", "3VG", "3VH", "2047", "2074-CMV"):
             self.assertIn(case, tax)
         self.assertEqual(tax.count('class="tax-statement-line"'), 5)
         for safeguard in (
-            "ce n’est pas un IFU officiel 2561",
-            "Rapprochez les estimations",
-            "Ne pas reporter tel quel en 8VL",
+            "Document de travail non officiel",
+            "À vérifier sur le relevé annuel",
+            "pas les taux conventionnels",
+            "Taxes et retenues observées par pays",
+            "Le crédit 8VL se calcule selon la convention",
+            "avant de reporter en 3VG ou 3VH",
         ):
             self.assertIn(safeguard, tax)
         for removed_detail in ("taxCountryRates", "taxWithholdingByInstrument", "taxCaseReference", "taxSales"):
             self.assertNotIn(removed_detail, tax + application)
-        self.assertIn("class=\"panel tax-section tax-foreign-reconciliation\"", tax)
+        self.assertIn('class="panel tax-section tax-audit-details"', tax)
+        self.assertNotIn("tax-property-guide", tax)
+        self.assertNotIn("tax-property-grid", styles)
+        for out_of_scope_reference in ("4BE", "4BA", "4BB", "4BC", "4BD", "5NG", "5NH", "5NI", "2048-IMM", "3VZ"):
+            self.assertNotIn(out_of_scope_reference, tax)
+        self.assertIn("lending.operations", tax_logic)
+        for column in (
+            "Taxes de transaction", "Taxes sur dividendes", "Total taxes", "Pays estimé*",
+        ):
+            self.assertIn(column, tax)
         self.assertNotIn("TAX_COUNTRY_RATES_2026", application)
         self.assertNotIn("Mon IFU personnel", tax)
-        self.assertIn("const TAX_LOSS_STORAGE_KEY", application)
-        self.assertIn("priorLossesApplied", application)
-        self.assertIn("case3VG: room", application)
+        self.assertNotIn("priorLossesApplied", application)
+        self.assertNotIn("taxForeignInputBook", application)
+        self.assertNotIn("taxPriorLossBook", application)
+        self.assertNotIn("<input", tax)
+        self.assertNotIn('type="checkbox"', tax)
+        self.assertIn("case3VG: Math.max(0, net)", application)
         self.assertIn("case3VH: Math.max(0, -net)", application)
-        tax_logic = (ROOT / "assets" / "js" / "app" / "income-tax.js").read_text(encoding="utf-8")
         self.assertIn("knownDividendGross = dividends.complete > 0 ? dividends.gross : null", tax_logic)
         self.assertIn("output.textContent = divIncomplete ? 'Incomplet' : 'Non détecté'", tax_logic)
-        self.assertIn("Ventes détectées : résultat net exporté estimé à", tax_logic)
-        self.assertIn("Math.min(taxValue, Math.max(0, group.net) * rate / 100)", tax_logic)
-        self.assertIn("item.amount - used", application)
+        self.assertIn("Estimations à vérifier sur le relevé annuel Trading 212.", tax_logic)
+        self.assertIn("Stamp duty reserve tax", tax_logic)
+        self.assertIn("French transaction tax", tax_logic)
+        self.assertIn("renderTaxCountryTaxes", tax_logic)
+        self.assertIn("group.transactionTax / group.transactionBase", tax_logic)
+        self.assertIn("group.dividendTax / group.dividendGross", tax_logic)
+        self.assertIn("group.transactionOperations > 0", tax_logic)
+        self.assertIn("taxReturnFlow", tax)
+        self.assertIn("tax-return-flow", styles)
         self.assertIn("Lending interest", application)
         self.assertIn("/Lending interest/i.test(action) ? 'lending'", application)
         self.assertIn("document.querySelector('#taxYear').onchange = taxView", application)
         self.assertIn("Math.abs(tax)", application)
-        self.assertIn("TAX_FOREIGN_INPUTS_KEY", application)
-        self.assertIn("lignes 203 à 207", tax)
-        self.assertIn("Les saisies restent dans ce navigateur", tax)
+        self.assertNotIn("taxForeignCountryRows", application)
+        self.assertNotIn("data-tax-foreign-field", application)
         self.assertIn("www.impots.gouv.fr/formulaire/2047/", tax)
         self.assertIn("www.impots.gouv.fr/formulaire/2074-cmv/", tax)
+        self.assertIn("d.totalWithholding", tax_logic)
+        self.assertIn("d.totalTransactionTaxes", tax_logic)
+        self.assertIn("taxCountryTaxRows", tax)
+        self.assertIn("tax-audit-details", tax)
+        for column in ("Taxes de transaction", "Taxes sur dividendes", "Total taxes", "Pays estimé*"):
+            self.assertIn(column, tax)
+        self.assertIn("P.format(rate)", tax_logic)
+        self.assertIn("Taux —", tax_logic)
+        self.assertEqual(tax.count("<details"), 2)
         self.assertIn("tax-dashboard.tax-v2", styles)
         self.assertIn("@media(max-width:500px)", styles)
 

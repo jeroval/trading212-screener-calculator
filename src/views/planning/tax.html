@@ -1,106 +1,90 @@
 <section class="view tax-dashboard tax-v2" id="tax">
  <header class="tax-hero">
   <div>
-   <span class="tax-eyebrow">Compte-titres · aide à la déclaration</span>
-   <h2>Synthèse fiscale</h2>
-   <p>Les principaux montants de l’année, sans liste de transactions ni de titres.</p>
+   <span class="tax-eyebrow">CTO Trading 212</span>
+   <h2>Préparer ma déclaration</h2>
+   <p>Revenus, ventes et prélèvements de votre compte.</p>
   </div>
   <div class="tax-hero-actions">
    <label for="taxYear"><span>Année des revenus</span><select id="taxYear"></select></label>
-   <div class="tax-pdf-control"><button id="exportTaxPdf" type="button">Exporter le relevé en PDF</button><small>Fond blanc · prêt à imprimer ou enregistrer</small></div>
+   <button id="exportTaxPdf" type="button">Exporter le relevé en PDF</button>
   </div>
  </header>
 
  <aside class="tax-scope" role="status" aria-live="polite">
-  <span class="tax-document-badge">Synthèse personnelle</span>
-  <div><strong id="taxCampaignLabel">Importez un historique pour commencer</strong><p id="taxWarning">Cette synthèse reconstitue les montants disponibles dans l’historique Trading 212 ; vérifiez-les avant de déclarer.</p></div>
-  <span id="taxDataStatus" class="confidence low">À vérifier</span>
+  <div><strong id="taxCampaignLabel">Importez un historique pour commencer</strong><p id="taxWarning">Estimations à rapprocher du relevé annuel Trading 212.</p></div>
  </aside>
- <aside class="tax-interpretation" role="status" aria-live="polite">
-  <strong>À retenir</strong>
-  <span id="taxInterpretation">Un tiret signifie « non calculable », pas 0 €. Cette synthèse seule ne permet pas de conclure qu’il n’y a rien à déclarer.</span>
- </aside>
- <aside id="taxCurrencyWarning" class="tax-currency-warning" role="alert" hidden>Les montants ne sont pas en euros. Ne les reportez pas dans la déclaration avant conversion vérifiée.</aside>
+ <aside id="taxCurrencyWarning" class="tax-currency-warning" role="alert" hidden>La devise de l’export n’est pas l’euro : ne reportez pas ces montants sans conversion vérifiée.</aside>
 
- <section class="panel tax-section tax-statement" aria-label="Synthèse fiscale annuelle">
+ <section class="panel tax-section tax-statement" aria-labelledby="taxAmountsTitle">
   <div class="tax-statement-group">
-   <h3>Revenus de capitaux mobiliers <small>Déclaration 2042 · montants à rapprocher</small></h3>
+   <h3 id="taxAmountsTitle">Montants à rapprocher <small>Export Trading 212</small></h3>
    <article class="tax-statement-line">
     <span class="tax-statement-case">2DC / 2TS</span>
-    <div class="tax-statement-copy"><strong>Dividendes bruts estimés <button type="button" class="metric-info-trigger" aria-label="Explication : Dividendes bruts estimés" aria-expanded="false" data-info="Net reçu + retenue présente dans l’export. La ventilation fiscale reste à confirmer.">🛈</button></strong><small id="taxDividendCoverage">Ventilation à confirmer</small></div>
+    <div class="tax-statement-copy"><strong>Dividendes bruts</strong><small id="taxDividendCoverage">À rapprocher du relevé annuel</small></div>
     <output class="tax-statement-value" id="taxDividendGross">—</output>
    </article>
    <article class="tax-statement-line">
-    <span class="tax-statement-case">2TR ?</span>
-    <div class="tax-statement-copy"><strong>Intérêts estimés <button type="button" class="metric-info-trigger" aria-label="Explication : Intérêts estimés" aria-expanded="false" data-info="Le total exclut le prêt de titres. Vérifiez la catégorie sur vos justificatifs.">🛈</button></strong><small id="taxCashInterestStatus">À vérifier sur le relevé annuel</small></div>
+    <span class="tax-statement-case">2TR</span>
+    <div class="tax-statement-copy"><strong>Intérêts</strong><small id="taxCashInterestStatus">À vérifier sur le relevé annuel</small></div>
     <output class="tax-statement-value" id="taxCashInterest">—</output>
    </article>
-  </div>
-
-  <div class="tax-statement-group">
-   <h3>Plus-values et moins-values <small>Déclaration 2042-C · estimation à contrôler</small></h3>
    <article class="tax-statement-line">
-    <span class="tax-statement-case">3VG ?</span>
-    <div class="tax-statement-copy"><strong>Résultat positif des ventes estimé <button type="button" class="metric-info-trigger" aria-label="Explication : Résultat positif des ventes estimé" aria-expanded="false" data-info="Calcul indicatif depuis la colonne Result du fichier. Ce n’est pas un calcul certifié de plus-value imposable ; le prix de revient et les opérations sur titres restent à vérifier.">🛈</button></strong><small id="taxCase3VGStatus">À contrôler</small></div>
+    <span class="tax-statement-case">3VG</span>
+    <div class="tax-statement-copy"><strong>Plus-value estimée</strong><small id="taxCase3VGStatus">À vérifier avec le prix de revient</small></div>
     <output class="tax-statement-value" id="taxCase3VG">—</output>
    </article>
    <article class="tax-statement-line">
     <span class="tax-statement-case">3VH</span>
-    <div class="tax-statement-copy"><strong>Moins-value de l’année <button type="button" class="metric-info-trigger" aria-label="Explication : Moins-value de l’année" aria-expanded="false" data-info="Une moins-value n’est pas une réduction immédiate d’impôt.">🛈</button></strong><small id="taxCase3VHStatus">Suivi des reports</small></div>
+    <div class="tax-statement-copy"><strong>Moins-value estimée</strong><small id="taxCase3VHStatus">Reports antérieurs non inclus</small></div>
     <output class="tax-statement-value" id="taxCase3VH">—</output>
    </article>
-  </div>
-
-  <div class="tax-statement-group">
-   <h3>Retenues d’impôt visibles dans l’export <small>Origine et traitement à vérifier</small></h3>
-   <article class="tax-statement-line">
+   <article class="tax-statement-line" id="taxLendingRow" hidden>
     <span class="tax-statement-case">À qualifier</span>
-    <div class="tax-statement-copy"><strong>Total des retenues détectées <button type="button" class="metric-info-trigger" aria-label="Explication : Retenues d’impôt détectées" aria-expanded="false" data-info="Ce montant ne correspond pas automatiquement au crédit d’impôt à déclarer.">🛈</button></strong><small>Ne pas reporter tel quel en 8VL · vérifier avec la notice 2047</small></div>
-    <output class="tax-statement-value" id="taxWithholdingTotal">—</output>
+    <div class="tax-statement-copy"><strong>Prêt de titres</strong><small id="taxLendingStatus">Catégorie fiscale à vérifier</small></div>
+    <output class="tax-statement-value" id="taxLendingInterest">—</output>
    </article>
   </div>
  </section>
 
- <details class="panel tax-section tax-foreign-reconciliation">
-  <summary><span>Retenues étrangères · rapprochement 2047</span><small>À ouvrir pour qualifier chaque pays et son crédit d’impôt</small></summary>
-  <p class="tax-note">Le pays proposé vient du préfixe ISIN et doit être confirmé avec le justificatif du courtier. Renseignez le taux indiqué pour le pays et le type de revenu dans la notice 2047. Le calcul suit les lignes 203 à 207, avant le plafond de l’impôt français ; ce n’est pas un montant à recopier sans contrôle.</p>
-  <div class="scroll tax-foreign-scroll">
-   <table class="data tax-foreign-table">
-    <thead><tr><th>Pays d’origine · suggestion ISIN</th><th>Nature exportée</th><th>Revenu net · 203</th><th>Impôt étranger · 206</th><th>Taux notice · 204</th></tr></thead>
-    <tbody id="taxForeignCountryRows"><tr><td colspan="5" class="empty">Aucun revenu étranger détecté dans l’export.</td></tr></tbody>
-   </table>
-  </div>
-  <div class="tax-foreign-totals">
-   <div><span>Impôt étranger rapproché · total ligne 206</span><strong id="taxForeignPaidTotal">—</strong></div>
-   <div><span>Crédit conventionnel provisoire · ligne 207 / 8VL</span><strong id="taxForeignCreditTotal">—</strong></div>
-   <div><span>Revenus associés · 8PL</span><strong id="taxForeignIncomeTotal">—</strong></div>
-  </div>
-  <p class="tax-note">Une case cochée confirme provisoirement le pays et la nature affichée pour ce calcul. Les paiements compensatoires, les lignes « Tax exempted » et les ajustements doivent être qualifiés séparément. Les règles particulières relevant de 8TK et le plafond de l’impôt français ne sont pas calculés ici. Les saisies restent dans ce navigateur.</p>
- </details>
-
- <details class="panel tax-section tax-carryforward">
-  <summary><span>Moins-values antérieures</span><small>À ouvrir seulement si vous avez un solde confirmé sur votre suivi 2074-CMV</small></summary>
-  <p>Saisissez les soldes encore disponibles par année. Le calcul impute les plus anciennes en premier, dans la limite de la plus-value estimée.</p>
-  <div id="taxCarryforwardInputs" class="tax-carryforward-grid"></div>
-  <div class="tax-carryforward-result"><span>Moins-values antérieures utilisées</span><strong id="taxPriorUsed">—</strong></div>
-  <div class="tax-carryforward-result"><span>Solde restant estimé</span><strong id="taxPriorRemaining">—</strong></div>
-  <p id="taxCapitalProcedure" class="tax-note">Les montants de cession restent à contrôler avec vos justificatifs.</p>
- </details>
-
- <section class="panel tax-section tax-checks">
-  <h3>À vérifier avant de déclarer</h3>
-  <ul>
-   <li><strong>Dividendes :</strong> confirmer la ventilation 2DC / 2TS à partir du relevé fiscal ou de la qualification des revenus.</li>
-   <li><strong>Retenues étrangères :</strong> utiliser la 2047 ; une retenue exportée ne donne pas automatiquement droit à un crédit 8VL.</li>
-   <li><strong>Cessions :</strong> contrôler le prix de revient et les reports avec les formulaires 2074 / 2074-CMV.</li>
-   <li><strong>Option 2OP et compte à l’étranger :</strong> vérifier selon la situation du foyer et l’entité qui tient le compte.</li>
-  </ul>
-  <nav class="tax-official-links" aria-label="Formulaires fiscaux utiles">
-   <a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener">2042 / 2042-C</a>
-   <a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener">2047 · revenus étrangers</a>
-   <a href="https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values" target="_blank" rel="noopener">2074-CMV · moins-values</a>
-  </nav>
+ <section class="panel tax-section tax-return-flow" aria-labelledby="taxReturnFlowTitle">
+  <h3 id="taxReturnFlowTitle">Déclarer en 3 étapes</h3>
+  <ol>
+   <li><b>Compte à l’étranger</b><small>Si le compte est déclarable : formulaire 3916 et case 8UU. Vérifiez l’entité Trading 212 sur vos documents.</small></li>
+   <li><b>Revenus</b><small>Ventilez sur la 2047, puis reportez en 2DC / 2TS ou 2TR. Le crédit 8VL se calcule selon la convention, pas depuis le total des retenues.</small></li>
+   <li><b>Ventes</b><small>Vérifiez le calcul et les pertes antérieures sur 2074 / 2074-CMV avant de reporter en 3VG ou 3VH.</small></li>
+  </ol>
  </section>
 
- <aside class="tax-disclaimer">Relevé de travail reconstitué depuis l’historique importé ; ce n’est pas un IFU officiel 2561. Rapprochez les estimations des montants préremplis, justificatifs et formulaires DGFiP avant de déclarer. Aucun ordre ni aucune déclaration ne sont envoyés.</aside>
+ <details class="panel tax-section tax-audit-details" aria-labelledby="taxCountryTaxesTitle">
+  <summary><span id="taxCountryTaxesTitle">Taxes et retenues observées par pays</span><small><output id="taxWithholdingTotal">—</output></small></summary>
+  <div class="tax-detail-body">
+   <p id="taxWithholdingDetail">Retenues sur revenus et taxes de transaction détectées dans l’export.</p>
+   <div class="tax-country-taxes-heading"><small id="taxCountryTaxesStatus" role="status">En attente des données</small></div>
+   <div class="scroll tax-country-taxes-scroll">
+    <table class="data tax-country-taxes-table">
+     <colgroup><col><col><col><col></colgroup>
+     <thead>
+      <tr><th>Pays estimé*</th><th>Taxes de transaction</th><th>Taxes sur dividendes</th><th>Total taxes</th></tr>
+     </thead>
+     <tbody id="taxCountryTaxRows"><tr><td colspan="4" class="empty">Aucune taxe détectée dans l’export.</td></tr></tbody>
+     <tfoot id="taxCountryTaxTotals"></tfoot>
+    </table>
+   </div>
+   <p class="tax-note tax-country-taxes-note">* Pays des dividendes estimé depuis l’ISIN. Les taux exportés ne sont pas les taux conventionnels. Vérifiez l’éventuel crédit 8VL avec la notice 2047 ; les taxes de transaction ne sont pas un crédit.</p>
+  </div>
+ </details>
+
+ <details class="panel tax-section tax-audit-details">
+  <summary><span>Formulaires officiels</span><small>Sources DGFiP</small></summary>
+  <nav class="tax-official-links" aria-label="Formulaires fiscaux officiels">
+   <a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener">2042 / 2042-C</a>
+   <a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener">2047 · revenus étrangers</a>
+   <a href="https://www.impots.gouv.fr/formulaire/2074/declaration-des-plus-ou-moins-values-realisee" target="_blank" rel="noopener">2074 · ventes de titres</a>
+   <a href="https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values" target="_blank" rel="noopener">2074-CMV · suivi des pertes</a>
+   <a href="https://www.impots.gouv.fr/formulaire/3916/declaration-par-un-resident-dun-compte-letranger-ou-dun-contrat-de-capitalisation-o" target="_blank" rel="noopener">3916 · compte étranger</a>
+  </nav>
+ </details>
+
+ <aside class="tax-disclaimer">Document de travail non officiel · aucun envoi aux impôts n’est effectué.</aside>
 </section>

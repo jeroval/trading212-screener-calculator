@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = 'asset-cd5065017ad0';
+  const ASSET_VERSION = 'asset-f2d9680c2ee5';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',

@@ -24,7 +24,7 @@ Ce document sert de point d’entrée aux personnes qui découvrent le projet. L
 ├── tests/                        # tests unitaires et d’intégration
 ├── tools/                        # outils de développement
 ├── index.html                    # point d’entrée technique du navigateur
-├── ouvrir-portfolio-studio-linux.sh
+├── ouvrir-portfolio-studio-linux.desktop  # raccourci Linux à double-clic
 └── ouvrir-portfolio-studio-windows.cmd
 ```
 

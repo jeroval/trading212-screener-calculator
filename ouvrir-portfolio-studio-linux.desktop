@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Portfolio Studio
+Comment=Lancer Portfolio Studio dans le navigateur
+Exec=python3 -c "import runpy, socket, webbrowser; probe=socket.socket(); active=probe.connect_ex(('127.0.0.1', 8000)) == 0; probe.close(); webbrowser.open('http://127.0.0.1:8000/#data') if active else runpy.run_module('server.trading212_connector', run_name='__main__')"
+Path=/home/jeroval/Github/trading212-calculator
+Icon=applications-internet
+Terminal=false
+Categories=Office;
+StartupNotify=true
+Actions=Stop;
+
+[Desktop Action Stop]
+Name=Arrêter le connecteur Portfolio Studio
+Exec=pkill -f server.trading212_connector

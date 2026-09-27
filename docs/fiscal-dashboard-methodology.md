@@ -1,56 +1,59 @@
-# Méthode de la synthèse fiscale personnelle
+# Préparer sa déclaration annuelle : CTO Trading 212
 
-## À quoi sert ce document
+## But de la page
 
-Le dashboard donne une vue annuelle courte pour préparer la déclaration française à partir de l’historique importé de Trading 212. Les rapports eToro et Scalable Capital fournis montrent la même hiérarchie utile : une synthèse des montants par rubrique/case fiscale, puis des annexes détaillées. Seule cette hiérarchie inspire l’écran ; ni leurs montants personnels, ni leur classement fiscal, ni leurs annexes ne sont repris.
+Cette page couvre exclusivement les revenus et cessions du compte-titres Trading 212 reconstituables depuis les données importées. Elle ne calcule pas la déclaration complète du foyer. Les documents Trading 212 et les montants préremplis restent à rapprocher avant de reporter un montant.
 
-Le PDF produit par Portfolio Studio est un relevé de travail, pas un IFU. La DGFiP définit l’IFU 2561 comme une déclaration récapitulative établie et transmise par l’établissement payeur. Un relevé reconstitué localement ne peut pas remplacer ce document, ni certifier les cases à déclarer. Les règles et cases dépendent aussi du millésime et de la situation du foyer.
+Les relevés annuels et formulaires officiels servent à contrôler les opérations exportées. Les valeurs personnelles de documents de référence ne sont ni copiées ni préremplies.
 
-## Contenu de l’écran
+Le PDF de l’application est un relevé de travail, pas un IFU officiel 2561. Il ne transmet rien à l’administration. Le relevé Trading 212 et les montants préremplis demeurent les pièces de rapprochement.
 
-- Année de revenus sélectionnée.
-- Dividendes bruts estimés à rapprocher des cases 2DC / 2TS ; l’export ne permet pas de ventiler les deux cases.
-- Intérêts candidats à 2TR, hors prêt de titres.
-- Plus-value nette estimée (3VG), moins-value de l’année (3VH) et détail repliable des reports antérieurs.
-- Total des retenues visibles dans l’export, clairement signalé comme différent d’un crédit d’impôt à reporter en 8VL.
-- Annexe repliable de rapprochement 2047, intégrée à cette même page : revenus de dividendes groupés par préfixe ISIN et nature exportée, pays à confirmer, retenue à rapprocher et taux à saisir depuis la notice officielle.
-- Quelques vérifications et liens vers les formulaires officiels.
+## Parcours suggéré
 
-La page ne liste ni les transactions ni les titres. Le pays affiché est une suggestion dérivée du préfixe ISIN, pas une preuve du pays de source fiscale : il doit être confirmé avec le justificatif. Le PDF est imprimé en A4 portrait, fond blanc, texte sombre et traits légers ; les annexes repliables sont ouvertes pendant l’impression.
+1. Sélectionner l’année de revenus et vérifier que l’historique importé couvre toute cette année.
+2. Vérifier la résidence fiscale et l’entité qui tient chaque compte étranger ; ajouter le 3916 et la case 8UU si le compte entre dans le champ déclaratif.
+3. Sur la 2047, qualifier les revenus de source étrangère par pays et catégorie, en rapprochant le brut et la retenue du relevé du payeur.
+4. Reporter chaque revenu sur la case 2042 de même nature ; examiner séparément l’éligibilité et le plafond des crédits 8PL/8VL.
+5. Calculer les cessions et les compensations avant de reporter 3VG ou 3VH ; suivre les pertes antérieures sur 2074 ou 2074-CMV selon la situation.
+6. Examiner l’option 2OP à l’échelle de la déclaration complète du foyer ; cette page reste limitée au CTO Trading 212.
 
-## Calculs affichés et limites
+## Montants boursiers et limites de reconstitution
 
-| Indicateur | Reconstitution | Limite principale |
+| Affichage | Règle utilisée | Ce qui reste à vérifier |
 | --- | --- | --- |
-| Dividendes bruts | Net reçu + retenue exportée en valeur absolue | Estimable seulement si les retenues nécessaires sont présentes et convertibles ; l’export ne classe pas l’éligibilité 2DC / 2TS ni le pays fiscal de source. |
-| Intérêts | Somme des intérêts sur espèces et des autres intérêts dont le brut est reconstituable | Candidat de rapprochement seulement ; la catégorie fiscale doit être vérifiée. Les intérêts de prêt de titres restent exclus de ce total. |
-| Retenues | Somme des retenues exportées pour les catégories de revenus suivies | Ce n’est pas un montant automatiquement déductible de l’impôt. L’annexe propose un regroupement indicatif par ISIN, à confirmer avant tout rapprochement par pays. |
-| Rapprochement 2047 | Par groupe pays suggéré/nature exportée, le crédit provisoire est le plus faible entre l’impôt étranger saisi et le revenu net multiplié par le taux saisi | Le taux, le pays, la nature et le montant doivent être confirmés avec le relevé et la notice du millésime. Les groupes avec retenues manquantes ne produisent pas de crédit avant rapprochement manuel. Le plafond de l’impôt français, les règles 8TK et les paiements compensatoires ne sont pas calculés. |
-| 3VG / 3VH indicatives | Résultats `Market sell` exportés, compensés au niveau annuel ; les soldes antérieurs saisis sont imputés du plus ancien au plus récent sur un gain net positif | `Result` ne certifie pas le prix de revient fiscal ni le traitement des opérations sur titres. Contrôler avec les justificatifs et la 2074 / 2074-CMV. |
+| Dividendes bruts estimés | Montant `Total` encaissé + retenue exportée, pour les actions classées comme dividendes ordinaires et seulement lorsque les deux montants sont exploitables. | Le CSV ne prouve pas la nature juridique du revenu, l’éligibilité 2DC, la ventilation 2DC / 2TS ni le pays fiscal de source. Comparer au relevé fiscal annuel. |
+| Flux de dividendes spéciaux | Les paiements compensatoires, ajustements et lignes exonérées sont comptés comme flux à qualifier, pas incorporés au brut ordinaire estimé. Leurs retenues visibles restent dans le total général des retenues. | Ne pas les reclasser sans le relevé annuel et la notice fiscale. Ces flux ne sont pas ventilés dans le tableau géographique des dividendes ordinaires. |
+| Intérêts sur espèces / autres intérêts | Montant brut reconstitué à partir du net exporté et de la retenue disponible. Le prêt de titres est séparé. | Nature fiscale, brut, retenue et case de déclaration à confirmer avec le justificatif. |
+| Rémunération du prêt de titres | Montant net reçu observé dans le CSV. | Le brut et la catégorie fiscale ne sont pas inventés ; ne pas l’ajouter automatiquement aux intérêts de la case 2TR. |
+| Cessions de titres | Somme annuelle des champs `Result` des ventes calculables, compensée entre gains et pertes pour produire un indicateur de résultat net. | Ce n’est pas une plus-value imposable certifiée. Contrôler prix de revient, frais, opérations sur titres, devise, reports et nécessité de la 2074 / 2074-CMV. Les moins-values antérieures ne sont pas saisies ni imputées par cette page. |
+| Prélèvements | Total des retenues sur revenus plus les taxes sur transactions présentes dans le CSV. Les deux catégories restent séparées dans le détail par pays associé. | Une retenue affichée n’est pas automatiquement un crédit d’impôt. Une taxe sur transaction n’est pas automatiquement un crédit imputable. |
 
-Les calculs bloquent l’affichage des montants proposés pour la déclaration lorsque la devise de base n’est pas l’EUR. Aucune conversion fiscale n’est inventée. Les montants incomplets restent signalés comme tels.
+Le tableau par pays est en lecture seule. Les taxes de transaction sont attribuées d’après les libellés Trading 212 documentés (SDRT : Royaume-Uni ; French transaction tax : France). Pour les retenues de dividendes, le pays est estimé depuis le préfixe ISIN : il identifie un pays d’émission indicatif, pas nécessairement la source du revenu ni l’État qui a prélevé l’impôt. Les taux présentés sont des rapports effectifs montant/assiette exportée ; ils ne sont ni des taux légaux, ni les limites d’une convention fiscale, ni des montants déclarables.
 
-## Points importants avant de déclarer
+Le PDF utilise un fond blanc, texte sombre et traits légers afin de rester lisible à l’impression tout en limitant l’usage d’encre.
 
-- Comparer avec les montants préremplis et les justificatifs de Trading 212 ; ne pas recopier une estimation automatiquement.
-- Confirmer les cases de dividendes et d’intérêts selon la nature réelle des revenus et le formulaire du millésime.
-- Pour des revenus étrangers, la 2047 demande de qualifier les revenus et leur pays de source. Une retenue exportée ne suffit pas à calculer un crédit 8VL : la convention, l’impôt effectivement supporté et les plafonds doivent être vérifiés.
-- La case de confirmation, le taux 2047 et la retenue saisis dans l’annexe ne sont pas des données certifiées automatiquement par l’application. Le calcul fourni est un outil de rapprochement, pas un montant définitif à recopier.
-- Une moins-value n’est pas une réduction immédiate d’impôt : vérifier compensation et reports avec la 2074-CMV.
-- Vérifier séparément toute obligation liée à un compte détenu à l’étranger, selon l’entité juridique qui tient le compte et la situation du contribuable.
+Les opérations sans montant ou conversion exploitable restent signalées comme incomplètes. Le tableau n’invente pas de taux de change, d’assiette ni de crédit d’impôt. Si la devise de base n’est pas l’euro, les montants proposés pour rapprochement sont bloqués.
 
-## Formulaires de référence
+## Principales cases et formulaires du CTO à contrôler
 
-- [IFU 2561 — formulaire et notices](https://www.impots.gouv.fr/formulaire/2561/declaration-recapitulative-des-operations-sur-valeurs-mobilieres-et-revenus-de-capi)
-- [Déclaration 2042 et annexes](https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus)
-- [Déclaration 2047 — revenus encaissés à l’étranger](https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger)
-- [Notice 2047 des revenus 2025 — millésime 2026](https://www.impots.gouv.fr/sites/default/files/formulaires/2047/2026/2047_5490.pdf)
-- [Déclaration 2074 — plus et moins-values](https://www.impots.gouv.fr/formulaire/2074/declaration-des-plus-ou-moins-values-realisee)
-- [Fiche 2074-CMV — compensation et suivi des moins-values](https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values)
-- [Déclaration 3916 / 3916-bis — comptes détenus à l’étranger](https://www.impots.gouv.fr/formulaire/3916/declaration-par-un-resident-dun-compte-letranger-ou-dun-contrat-de-capitalisation-o)
+- **2047 puis 2DC / 2TS / 2TR** : déclarer les revenus étrangers imposables en France par nature et pays. 2DC concerne les dividendes éligibles ; 2TS, les autres revenus distribués ; 2TR, les intérêts et produits de placement à revenu fixe. Reprendre le montant brut fiscal du justificatif et non le seul net crédité.
+- **8PL / 8VL sur 2042-C** : 8PL reçoit les revenus nets de capitaux mobiliers et plus-values étrangers ouvrant droit à crédit ; 8VL reçoit le crédit calculé sur la 2047 conformément à la convention, dans sa limite. Une retenue étrangère peut dépasser le crédit imputable ; un taux exporté ou le total des retenues ne suffit pas.
+- **2AB** : crédit concernant certains revenus de valeurs mobilières étrangères lorsque l’établissement payeur est établi en France et que la convention permet l’imputation. Ce n’est pas le total des retenues d’un courtier étranger.
+- **2CK** : prélèvement forfaitaire non libératoire déjà versé à la source en France, à reprendre depuis l’IFU ou le montant prérempli lorsqu’il existe. Ce n’est pas une case pour les retenues étrangères sur dividendes.
+- **2074 puis 3VG / 3VH sur 2042-C** : calculer le solde imposable après prix de revient, frais admissibles, opérations sur titres et compensation. La fiche **2074-CMV** sert aux compensations/suivi dans les cas où la notice dispense de déposer la 2074 ; elle ne remplace pas automatiquement la déclaration détaillée. Les moins-values nettes peuvent être reportées sur les plus-values de même nature des dix années suivantes ; elles ne diminuent pas directement l’impôt de l’année.
+- **Frais et taxes de transaction** : pas de case de crédit d’impôt dédiée. Selon leur nature, les frais et taxes admissibles sont intégrés au prix de cession net ou au prix d’acquisition dans le calcul 2074 ; contrôler les justificatifs et la notice au lieu de déduire le total des taxes du CSV.
+- **8UU / 3916** : pour un résident fiscal de France, vérifier si le compte détenu auprès de l’établissement étranger entre dans le champ déclaratif, puis cocher 8UU et déclarer les informations du compte sur le 3916. Le 3916-bis vise d’autres contrats/placements couverts par le formulaire ; ne pas le joindre automatiquement à tout compte-titres.
+- **2OP** : option globale du foyer pour le barème progressif des revenus et gains concernés ; comparer les conséquences sur l’ensemble du foyer, pas sur ce seul portefeuille.
 
-Les formulaires et notices doivent être revérifiés à chaque campagne. Cette page ne constitue ni une validation fiscale complète ni un service de conseil fiscal.
+## Sources officielles DGFiP
 
-## Confidentialité
+Ces références concernent principalement la campagne 2026 pour les revenus 2025. Reprendre les formulaires et notices du millésime correspondant à l’année choisie dans l’application.
 
-Les calculs ont lieu dans le navigateur. Les reports de moins-values et les rapprochements de retenues saisis sont conservés dans le stockage local du navigateur ; aucune déclaration ou aucun ordre n’est transmis.
+- [Brochure pratique 2026 — revenus 2025](https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_integral/Brochure-IR-2026.pdf)
+- [Formulaire 2042 et annexes](https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus)
+- [Formulaire 2047 — revenus encaissés à l’étranger](https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger)
+- [Notice 2047 du millésime 2026 — revenus 2025](https://www.impots.gouv.fr/sites/default/files/formulaires/2047/2026/2047_5490.pdf)
+- [Formulaire 2074 — plus ou moins-values mobilières](https://www.impots.gouv.fr/formulaire/2074/declaration-des-plus-ou-moins-values-realisee)
+- [Formulaire 2074-CMV — compensation et suivi des moins-values](https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values)
+- [Formulaire 3916 / 3916-bis — comptes à l’étranger](https://www.impots.gouv.fr/formulaire/3916/declaration-par-un-resident-dun-compte-letranger-ou-dun-contrat-de-capitalisation-o)
+Cette aide est un outil de préparation et de rapprochement, pas un avis fiscal personnalisé. Vérifier les formulaires, règles et justificatifs du bon millésime avant l’envoi de la déclaration.

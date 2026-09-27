@@ -1,5 +1,6 @@
 import http.client
 import json
+import os
 import threading
 import tempfile
 import unittest
@@ -8,7 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from server.ecs_logging import ALL_LOGGERS, ECS_VERSION, log_frontend_event
+from server import trading212_connector
+from server.ecs_logging import (
+    ALL_LOGGERS,
+    ECS_VERSION,
+    configure_ecs_logging as configure_real_ecs_logging,
+    log_frontend_event,
+)
 from server.trading212_connector import (
     ConnectorServer,
     MAX_UPSTREAM_JSON_BYTES,
@@ -33,6 +40,36 @@ from server.trading212_connector import (
 
 
 class StructuredLoggingTests(unittest.TestCase):
+    def test_logging_falls_back_to_user_state_if_project_logs_are_unwritable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project_logs = root / "project-logs"
+            state_home = root / "user-state"
+
+            def configure_with_permission_error(log_directory, debug, version):
+                if log_directory == project_logs:
+                    raise PermissionError("project logs are not writable")
+                return configure_real_ecs_logging(log_directory, debug, version)
+
+            with (
+                patch.object(trading212_connector, "LOG_DIR", project_logs),
+                patch.dict(os.environ, {"XDG_STATE_HOME": str(state_home)}),
+                patch.object(
+                    trading212_connector,
+                    "configure_ecs_logging",
+                    side_effect=configure_with_permission_error,
+                ),
+            ):
+                paths = configure_logging(debug=False)
+
+            self.assertEqual(paths["errors"], state_home / "portfolio-studio" / "logs" / "errors.ndjson")
+            self.assertTrue(paths["errors"].exists())
+            handlers = {handler for logger in ALL_LOGGERS for handler in logger.handlers}
+            for logger in ALL_LOGGERS:
+                logger.handlers.clear()
+            for handler in handlers:
+                handler.close()
+
     def test_access_log_is_ecs_json_and_contains_no_credentials(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

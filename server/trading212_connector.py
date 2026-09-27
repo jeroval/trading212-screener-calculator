@@ -13,6 +13,7 @@ import csv
 import ipaddress
 import io
 import json
+import os
 import secrets
 import socket
 import threading
@@ -998,7 +999,17 @@ def history_worker(
 
 def configure_logging(debug: bool) -> dict[str, Path]:
     """Façade conservée pour le lanceur et les intégrations existantes."""
-    return configure_ecs_logging(LOG_DIR, debug, CONNECTOR_VERSION)
+    try:
+        return configure_ecs_logging(LOG_DIR, debug, CONNECTOR_VERSION)
+    except OSError:
+        state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        fallback_log_dir = state_home / "portfolio-studio" / "logs"
+        paths = configure_ecs_logging(fallback_log_dir, debug, CONNECTOR_VERSION)
+        LOGGER.warning(
+            "Le dossier de journaux du projet est inaccessible ; journaux déplacés vers %s",
+            fallback_log_dir,
+        )
+        return paths
 
 
 def run_server(port: int = 8000, open_browser: bool = True, debug: bool = False) -> None:

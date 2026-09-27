@@ -13,22 +13,61 @@ function simulateProjection(initial, monthly, years, annualReturn) {
     return FinancialCalculations.projection(initial, monthly, years, annualReturn)
 }
 
+function projectionCalendarMonthCount(firstDate, lastDate) {
+    const first = String(firstDate || '').slice(0, 7).split('-').map(Number),
+        last = String(lastDate || '').slice(0, 7).split('-').map(Number);
+    if (first.length !== 2 || last.length !== 2 || !first[0] || first[1] < 1 || first[1] > 12 || !last[0] || last[1] < 1 || last[1] > 12) return 0;
+    const count = (last[0] - first[0]) * 12 + last[1] - first[1] + 1;
+    return Math.max(0, count)
+}
+
+function projectionMonthlyDepositDefaults() {
+    const coverage = coverageDiagnostics(), startDate = S.openingBalance?.date || coverage.first,
+        months = projectionCalendarMonthCount(startDate, coverage.last);
+    if (!months) return { monthly: 0, source: 'fallback', months: 0 };
+    let deposits = 0, unavailable = 0;
+    S.data.forEach(row => {
+        if (row.Action !== 'Deposit' || String(row['Time (UTC)'] || '').slice(0, 10) < startDate) return;
+        const amount = signedExternalFlow(row);
+        if (amount === null) unavailable++;
+        else if (amount > 0) deposits += amount
+    });
+    if (unavailable && deposits === 0) return { monthly: null, source: 'unavailable', months };
+    return {
+        monthly: deposits / months,
+        source: unavailable ? 'partial' : deposits ? 'history' : 'none',
+        months
+    }
+}
+
 function projectionPortfolioDefaults() {
     const liveCapital = S.activeSource === 'api' && S.live?.connected ? finiteApiNumber(accountTotalValue()) : null,
         reconstructedCapital = finiteApiNumber(S.a?.capital),
         initial = liveCapital !== null ? Math.max(0, liveCapital) : reconstructedCapital !== null ? Math.max(0, reconstructedCapital) : 0,
         performance = typeof performanceIndexData === 'function' ? performanceIndexData() : null,
         performanceReturn = Number.isFinite(performance?.xirr) ? performance.xirr * 100 : null,
-        annualReturn = performanceReturn === null ? 5 : Math.max(-99, Math.min(1000, performanceReturn));
+        annualReturn = performanceReturn === null ? 5 : Math.max(-99, Math.min(1000, performanceReturn)),
+        monthlyDefaults = projectionMonthlyDepositDefaults();
     return {
         initial,
         annualReturn,
+        monthly: monthlyDefaults.monthly,
+        monthlySource: monthlyDefaults.source,
+        monthlyMonths: monthlyDefaults.months,
         capitalSource: liveCapital !== null ? 'api' : reconstructedCapital !== null ? 'portfolio' : 'fallback',
         returnSource: performanceReturn === null ? 'fallback' : annualReturn === performanceReturn ? 'performance' : 'performance-capped'
     }
 }
 
 function projectionSourceText(kind, source) {
+    if (kind === 'monthly') {
+        if (source === 'history') return `Moyenne des dépôts observés sur ${document.querySelector('#projectionMonthly').dataset.projectionMonths || 0} mois`;
+        if (source === 'partial') return `Moyenne partielle des dépôts observés sur ${document.querySelector('#projectionMonthly').dataset.projectionMonths || 0} mois`;
+        if (source === 'unavailable') return 'Moyenne indisponible · conversion de dépôt requise';
+        if (source === 'none') return 'Aucun dépôt observé';
+        if (source === 'manual') return 'Valeur personnalisée';
+        return 'En attente de l’historique'
+    }
     if (kind === 'capital') {
         if (source === 'api') return 'Valeur actuelle API';
         if (source === 'portfolio') return 'Capital reconstitué';
@@ -42,13 +81,14 @@ function projectionSourceText(kind, source) {
 }
 
 function updateProjectionSourceLabels() {
-    const capitalInput = document.querySelector('#projectionInitial'), returnInput = document.querySelector('#returnBase');
+    const capitalInput = document.querySelector('#projectionInitial'), returnInput = document.querySelector('#returnBase'), monthlyInput = document.querySelector('#projectionMonthly');
     document.querySelector('#projectionCapitalSource').textContent = projectionSourceText('capital', capitalInput.dataset.projectionSource || 'fallback');
-    document.querySelector('#projectionReturnSource').textContent = projectionSourceText('return', returnInput.dataset.projectionSource || 'fallback')
+    document.querySelector('#projectionReturnSource').textContent = projectionSourceText('return', returnInput.dataset.projectionSource || 'fallback');
+    document.querySelector('#projectionMonthlySource').textContent = projectionSourceText('monthly', monthlyInput.dataset.projectionSource || 'fallback')
 }
 
 function syncProjectionAutoValues() {
-    const defaults = projectionPortfolioDefaults(), capitalInput = document.querySelector('#projectionInitial'), returnInput = document.querySelector('#returnBase');
+    const defaults = projectionPortfolioDefaults(), capitalInput = document.querySelector('#projectionInitial'), returnInput = document.querySelector('#returnBase'), monthlyInput = document.querySelector('#projectionMonthly');
     if (capitalInput.dataset.projectionSource !== 'manual') {
         capitalInput.value = defaults.initial.toFixed(2);
         capitalInput.dataset.projectionSource = defaults.capitalSource
@@ -57,22 +97,29 @@ function syncProjectionAutoValues() {
         returnInput.value = defaults.annualReturn.toFixed(2);
         returnInput.dataset.projectionSource = defaults.returnSource
     }
+    if (monthlyInput.dataset.projectionSource !== 'manual') {
+        monthlyInput.value = defaults.monthly === null ? '' : defaults.monthly.toFixed(2);
+        monthlyInput.dataset.projectionSource = defaults.monthlySource;
+        monthlyInput.dataset.projectionMonths = String(defaults.monthlyMonths)
+    }
 }
 
 function applyProjectionDefaults(shouldRender = true) {
-    const defaults = projectionPortfolioDefaults(), capitalInput = document.querySelector('#projectionInitial'), returnInput = document.querySelector('#returnBase');
+    const defaults = projectionPortfolioDefaults(), capitalInput = document.querySelector('#projectionInitial'), returnInput = document.querySelector('#returnBase'), monthlyInput = document.querySelector('#projectionMonthly');
     capitalInput.value = defaults.initial.toFixed(2);
     capitalInput.dataset.projectionSource = defaults.capitalSource;
     returnInput.value = defaults.annualReturn.toFixed(2);
     returnInput.dataset.projectionSource = defaults.returnSource;
-    document.querySelector('#projectionMonthly').value = '0';
+    monthlyInput.value = defaults.monthly === null ? '' : defaults.monthly.toFixed(2);
+    monthlyInput.dataset.projectionSource = defaults.monthlySource;
+    monthlyInput.dataset.projectionMonths = String(defaults.monthlyMonths);
     document.querySelector('#projectionYears').value = '20';
     updateProjectionSourceLabels();
     if (shouldRender) projectionView(false)
 }
 
 function markProjectionInputManual(input) {
-    if (input.id === 'projectionInitial' || input.id === 'returnBase') input.dataset.projectionSource = 'manual';
+    if (input.id === 'projectionInitial' || input.id === 'returnBase' || input.id === 'projectionMonthly') input.dataset.projectionSource = 'manual';
     projectionView(false)
 }
 

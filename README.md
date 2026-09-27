@@ -13,12 +13,12 @@ L'architecture est volontairement locale : les calculs et le parsing borné des 
 
 ## Ouvrir l'application
 
-Deux lanceurs clairement identifiés sont disponibles à la racine :
+Les lanceurs sont disponibles à la racine :
 
 - **Windows** : double-cliquez sur `ouvrir-portfolio-studio-windows.cmd` ;
-- **Linux** : lancez `ouvrir-portfolio-studio-linux.sh`.
+- **Linux** : double-cliquez sur `ouvrir-portfolio-studio-linux.desktop`.
 
-Ils démarrent le connecteur local puis ouvrent automatiquement Portfolio Studio dans le navigateur. S’il fonctionne déjà, le lanceur ouvre simplement l’application sans démarrer un deuxième serveur.
+Ils démarrent le connecteur local puis ouvrent automatiquement Portfolio Studio dans le navigateur. Sous Linux, le raccourci fonctionne sans fenêtre de terminal ; s’il est déjà actif, il ouvre simplement l’application existante.
 
 ### Windows
 
@@ -34,11 +34,12 @@ Le lanceur trouve automatiquement `py`, `python` ou `python3`, vérifie la versi
 
 ### Linux
 
-Autorisez une première fois l’exécution, puis ouvrez le lanceur :
+Double-cliquez sur `ouvrir-portfolio-studio-linux.desktop`. Si KDE demande une confirmation, choisissez **Lancer** ou **Faire confiance et lancer**. Pour arrêter le connecteur, faites un clic droit sur le fichier puis choisissez **Actions → Arrêter le connecteur Portfolio Studio**.
+
+Pour le démarrer depuis un terminal :
 
 ```sh
-chmod +x ouvrir-portfolio-studio-linux.sh
-./ouvrir-portfolio-studio-linux.sh
+python3 -u -m server.trading212_connector
 ```
 
 ## Mode développement facultatif
@@ -56,7 +57,7 @@ Ouvrir ensuite <http://localhost:8000>. Ce mode sert uniquement au développemen
 Le mode CSV continue à fonctionner par simple double-clic. Pour activer les positions et valorisations actuelles, lancez le connecteur local :
 
 ```sh
-./ouvrir-portfolio-studio-linux.sh
+python3 -u -m server.trading212_connector
 ```
 
 Sous Windows :
@@ -72,7 +73,7 @@ Après une mise à jour du connecteur, fermez la fenêtre ou le terminal actif a
 Pour activer les diagnostics détaillés :
 
 ```sh
-./ouvrir-portfolio-studio-linux.sh --debug
+python3 -u -m server.trading212_connector --debug
 ```
 
 Sous Windows :
@@ -93,7 +94,7 @@ Les journaux sont séparés par domaine, limités à 5 Mo par fichier et conserv
 
 Chaque ligne est un document JSON conforme aux conventions ECS 9.4.0, prêt à être lu par Elastic Agent ou Filebeat. Les champs HTTP, événements, erreurs et durées sont structurés ; consultez [`docs/logging.md`](docs/logging.md) pour le schéma et des exemples PowerShell.
 
-Le dossier `logs/` est ignoré par Git. Les corps des requêtes API, les lignes financières, les clés, les secrets, les cookies et les en-têtes d’authentification ne sont jamais journalisés. Pour suivre tous les journaux :
+Le dossier `logs/` est ignoré par Git. S’il n’est pas inscriptible, les journaux basculent dans `$XDG_STATE_HOME/portfolio-studio/logs` (ou `~/.local/state/portfolio-studio/logs`). Les corps des requêtes API, les lignes financières, les clés, les secrets, les cookies et les en-têtes d’authentification ne sont jamais journalisés. Pour suivre les journaux du dépôt :
 
 ```sh
 tail -F logs/*.ndjson
@@ -170,7 +171,7 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 - `tools/` : génération des vues et audit des exports.
 - `tests/` : tests d’interface, de données et d’intégration du connecteur.
 - `ouvrir-portfolio-studio-windows.cmd` : lanceur Windows à ouvrir par double-clic.
-- `ouvrir-portfolio-studio-linux.sh` : lanceur Linux.
+- `ouvrir-portfolio-studio-linux.desktop` : lanceur graphique Linux à double-clic ; il démarre le connecteur et ouvre le navigateur.
 
 La description des responsabilités, de l’ordre de chargement et des conventions de nommage se trouve dans [`docs/architecture.md`](docs/architecture.md).
 
@@ -194,7 +195,7 @@ La page **Calculatrice de rééquilibrage** guide l’utilisateur en trois étap
 
 La page **Projections** (`#projections`) est une calculatrice d’intérêts composés compacte et responsive. Elle contient uniquement quatre paramètres : placement initial, versement mensuel, performance annuelle et nombre d’années. Le placement initial est prérempli depuis la valeur actuelle de l’API ou le capital reconstitué de la source active ; la performance reprend le XIRR affiché dans **Performance** lorsqu’il est calculable. La synthèse distingue le capital placé des intérêts générés ; le graphique compare le capital placé au capital total composé, qui inclut ces intérêts. Aucun frais ni impôt n’est déduit et aucune projection ne vaut promesse de rendement.
 
-La page **Déclaration fiscale** présente un relevé préparatoire inspiré d’un IFU de compte-titres, sans se faire passer pour un IFU officiel : ce dernier est normalement établi par l’établissement payeur. Elle distingue les montants calculables des classifications à confirmer et des informations absentes de l’export. Le parcours couvre les principales cases pertinentes du CTO (`2DC`, `2TS`, `2TR`, `2CK`, `2AB`, `2BH`, `2CA`, `2OP`, `3VG`, `3VH`, `3SG`, `8VL` et `8UU`), les annexes `2047`, `2074`, `2074-CMV` et `3916 / 3916-bis`, le report décennal des moins-values et le plafonnement des crédits d’impôt étrangers. Les références intégrées sont celles de la campagne 2026 pour les revenus 2025 ; les autres millésimes sont explicitement signalés comme à revérifier. Les calculs, limites et sources officielles sont documentés dans [`docs/fiscal-dashboard-methodology.md`](docs/fiscal-dashboard-methodology.md).
+La page **Fiscalité** regroupe les estimations boursières de l’historique, une ventilation indicative des retenues et taxes visibles, et un guide des rubriques immobilières (location nue, meublée et vente). Les opérations spéciales liées aux dividendes ne sont pas assimilées automatiquement à des dividendes ordinaires ; leurs retenues restent toutefois dans le total observé. Le tableau par pays est en lecture seule et distingue pays d’émission estimé et véritable source fiscale. Les repères officiels couvrent notamment 2DC / 2TS, 2TR, 2AB, 2047, 2074 / 2074-CMV, 3916, 4BE, 2044, 2042-C-PRO, 2048-IMM et 3VZ. Les chiffres immobiliers doivent être rapprochés des justificatifs : ils ne figurent pas dans le CSV boursier et ne sont pas calculés par la page. Les références présentées sont celles de la campagne 2026 pour les revenus 2025 ; les autres millésimes sont à revérifier. Les limites et sources officielles sont documentées dans [`docs/fiscal-dashboard-methodology.md`](docs/fiscal-dashboard-methodology.md).
 
 Les graphiques temporels disposent d’une accroche au point le plus proche. Faites glisser horizontalement sur un graphique pour dessiner une zone et appliquer cette période à l’ensemble du tableau de bord. Le bouton **Retour** restaure la plage précédente. L’intervalle peut être regroupé par mois, trimestre ou année depuis la barre supérieure.
 

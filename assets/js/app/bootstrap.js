@@ -289,20 +289,6 @@ document.querySelector('#lines').onclick = event => {
     positions()
 };
 document.querySelector('#taxYear').onchange = taxView;
-document.querySelector('#taxCarryforwardInputs').addEventListener('change', event => {
-    const input = event.target.closest('[data-tax-loss-year]');
-    if (input) saveTaxPriorLoss(document.querySelector('#taxYear').value, input.dataset.taxLossYear, input.value)
-});
-document.querySelector('#taxForeignCountryRows').addEventListener('change', event => {
-    const input = event.target.closest('[data-tax-foreign-key][data-tax-foreign-field]');
-    if (!input) return;
-    saveTaxForeignInput(
-        document.querySelector('#taxYear').value,
-        input.dataset.taxForeignKey,
-        input.dataset.taxForeignField,
-        input.type === 'checkbox' ? input.checked : input.value
-    )
-});
 document.querySelector('#exportTaxPdf').onclick = () => {
     const body = document.body, previousTitle = document.title,
         year = document.querySelector('#taxYear').value || 'revenus',
