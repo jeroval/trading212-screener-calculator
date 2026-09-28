@@ -37,11 +37,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Installer Chrome pour les tests navigateur
+      - name: Installer Chrome Headless Shell pour les tests navigateur
         id: setup_chrome
-        uses: browser-actions/setup-chrome@v2
-        with:
-          chrome-version: stable
+        run: python tools/install_chrome_headless_shell.py
 
       - name: Diagnostiquer l’environnement
         run: python -c "import platform, sys; print('Système:', platform.platform()); print('Python:', sys.version)"
@@ -66,6 +64,7 @@ jobs:
         id: browser_tests
         env:
           BROWSER_BINARY: ${{ steps.setup_chrome.outputs.chrome-path }}
+          BROWSER_VERSION: ${{ steps.setup_chrome.outputs.chrome-version }}
         run: python -X faulthandler tools/run_browser_tests.py
 
       - name: Résumé du job

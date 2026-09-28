@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import unittest
 from html.parser import HTMLParser
@@ -133,7 +134,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("-m server.trading212_connector", windows_source)
         self.assertIn("/api/trading212/status", windows_source)
         self.assertIn("where py", windows_source)
-        self.assertTrue(LINUX_LAUNCHER.stat().st_mode & 0o111)
+        if os.name != "nt":
+            self.assertTrue(LINUX_LAUNCHER.stat().st_mode & 0o111)
         self.assertIn("[Desktop Entry]", desktop_source)
         self.assertIn("Exec=python3 -c", desktop_source)
         self.assertIn("runpy.run_module('server.trading212_connector'", desktop_source)
@@ -239,7 +241,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn('id="coveragePanel" hidden', data_view)
         self.assertIn('id="importHistoryPanel" hidden', data_view)
         self.assertIn('id="sourceDetails" hidden', data_view)
-        self.assertNotIn("<details", data_view)
+        self.assertEqual(data_view.count("<details"), 1)
+        self.assertIn('<details class="panel api-diagnostics-details">', data_view)
         self.assertIn('id="apiHistorySync"', data_view)
         self.assertIn('id="historyComplete"', data_view)
         self.assertIn('class="coverage-actions"', data_view)
@@ -687,8 +690,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotRegex(data, r'Créer|Annuler|Acheter|Vendre')
 
     def test_quality_dashboard_keeps_api_diagnostics_in_data_and_keeps_drill_down(self):
-        report = view_source("api-report")
         data = view_source("data")
+        report = view_source("api-report")
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
         application = APPLICATION.read_text(encoding="utf-8")
@@ -755,7 +758,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         summary = view_source("summary")
         performance = view_source("performance")
         activity = view_source("activity")
-        report = view_source("api-report")
+        data = view_source("data")
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertNotIn('id="accountXirr"', summary)
         self.assertNotIn('id="accountResidual"', summary)
@@ -768,8 +771,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Aucune perte sur la période", application)
         self.assertIn("Valeur totale API", application)
         self.assertIn("Résultat réalisé API", application)
-        self.assertIn("Sur demande", report)
-        self.assertIn("1 requête API", report)
+        self.assertIn("Sur demande", data)
+        self.assertIn("1 requête API", data)
         self.assertIn("Confirmez ensuite que le premier dépôt correspond bien à l’ouverture du compte", application)
 
     def test_period_filtered_funding_and_results_are_explicit(self):

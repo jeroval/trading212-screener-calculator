@@ -2766,6 +2766,7 @@ Object.assign(window.PORTFOLIO_TRANSLATIONS['en-GB'], {
     'Montants à vérifier': 'Amounts to check',
     'Montants à rapprocher': 'Amounts to reconcile',
     'Export Trading 212': 'Trading 212 export',
+    '2042-C': '2042-C',
     'Formulaires :': 'Forms:',
     '(si applicable) →': '(where applicable) →',
     'ou': 'or',

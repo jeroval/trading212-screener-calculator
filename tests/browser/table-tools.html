@@ -14,6 +14,19 @@
   </table>
  </div>
 
+ <script>
+  let testFrameId = 0;
+  const testFrames = new Map();
+  window.requestAnimationFrame = callback => {
+   const frameId = ++testFrameId;
+   queueMicrotask(() => {
+    if (testFrames.delete(frameId)) callback(performance.now())
+   });
+   testFrames.set(frameId, true);
+   return frameId
+  };
+  window.cancelAnimationFrame = frameId => testFrames.delete(frameId);
+ </script>
  <script src="../../assets/js/translations/en-gb.js"></script>
  <script src="../../assets/js/i18n.js"></script>
  <script src="../../assets/js/app/core.js"></script>
