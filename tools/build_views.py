@@ -41,7 +41,8 @@ def main() -> None:
             )
         print("Paquet de vues à jour")
         return
-    OUTPUT.write_text(content, encoding="utf-8")
+    with OUTPUT.open("w", encoding="utf-8", newline="") as output:
+        output.write(content)
     print(f"Paquet de vues écrit dans {OUTPUT.name}")
 
 

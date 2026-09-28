@@ -15,6 +15,7 @@ SHELL = ROOT / "assets" / "js" / "shell.js"
 ASSET_DIRECTORIES = (ROOT / "assets" / "css", ROOT / "assets" / "js", ROOT / "src" / "views")
 SHELL_VERSION_PATTERN = re.compile(r"(const ASSET_VERSION = ')[^']+(';)")
 QUERY_VERSION_PATTERN = re.compile(r"(\?v=)[^\"']+")
+TEXT_SUFFIXES = {".css", ".html", ".js"}
 
 
 def source_files() -> list[Path]:
@@ -30,6 +31,8 @@ def expected_version() -> str:
     digest = hashlib.sha256()
     for path in source_files():
         content = path.read_bytes()
+        if path.suffix.lower() in TEXT_SUFFIXES:
+            content = content.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         if path == SHELL:
             content = SHELL_VERSION_PATTERN.sub(r"\1<fingerprint>\2", content.decode("utf-8")).encode("utf-8")
         digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
