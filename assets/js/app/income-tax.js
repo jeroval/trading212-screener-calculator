@@ -716,8 +716,8 @@ function taxData() {
         ],
         isinByTicker = new Map((S.live?.metadata?.instruments || [])
             .filter(item => item?.ticker && item?.isin)
-            .map(item => [String(item.ticker).toUpperCase(), String(item.isin)])),
-        excluded = 0;
+            .map(item => [String(item.ticker).toUpperCase(), String(item.isin)]));
+    let excluded = 0;
     const countryGroup = code => {
         const country = dividendCountryFromIsin(code), existing = countryTaxes.get(country.key);
         if (existing) return existing;

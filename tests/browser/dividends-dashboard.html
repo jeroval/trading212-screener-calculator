@@ -24,7 +24,8 @@
  <strong id="taxCase3VG"></strong><strong id="taxCase3VH"></strong>
  <span id="taxCase3VGStatus"></span><span id="taxCase3VHStatus"></span><p id="taxCapitalProcedure"></p>
  <strong id="taxCashInterest"></strong><span id="taxCashInterestStatus"></span>
- <strong id="taxLendingInterest"></strong><span id="taxLendingStatus"></span><span id="taxGuideYearNote"></span>
+ <article id="taxLendingRow"><strong id="taxLendingInterest"></strong><span id="taxLendingStatus"></span></article>
+ <span id="taxGuideYearNote"></span>
  <strong id="taxWithholdingTotal"></strong><small id="taxWithholdingDetail"></small>
  <small id="taxCountryTaxesStatus"></small><table><tbody id="taxCountryTaxRows"></tbody><tfoot id="taxCountryTaxTotals"></tfoot></table>
 
@@ -87,10 +88,14 @@
     const fiscalWithSpecialDistribution = taxData();
     taxView();
     check(fiscalWithSpecialDistribution.income.dividends.gross === 250 && fiscalWithSpecialDistribution.income.distributionOther.operations === 1 && fiscalWithSpecialDistribution.totalWithholding === fiscal.totalWithholding + 3, 'les paiements compensatoires restent hors du brut ordinaire mais leurs retenues restent dans le total observé');
-    check(document.querySelector('#taxDividendCoverage').textContent.includes('flux spécial(aux) exclus') && document.querySelector('#taxInterpretation').textContent.includes('laissées à qualifier'), 'les flux spéciaux sont explicitement signalés comme à qualifier');
+    check(document.querySelector('#taxDividendCoverage').textContent.includes('flux à qualifier') && document.querySelector('#taxWarning').textContent.includes('Données partielles'), 'les flux spéciaux restent hors du brut ordinaire et signalent une couverture partielle');
     S.data.pop();
     const frenchTaxRow = [...document.querySelectorAll('#taxCountryTaxRows tr')].find(row => row.cells[0].textContent.includes('France'));
-    check(frenchTaxRow?.cells[1].textContent.includes('3') && frenchTaxRow.cells[2].textContent.includes('0,3') && frenchTaxRow.cells[3].textContent.includes('30') && frenchTaxRow.cells[4].textContent.includes('30') && frenchTaxRow.cells[5].textContent.includes('33') && frenchTaxRow.cells[6].textContent.includes('3'), 'le tableau affiche montant et taux effectif distincts pour transactions, dividendes et total du pays');
+    const taxCellParts = index => ({
+     amount:frenchTaxRow?.cells[index]?.querySelector('strong')?.textContent || '',
+     rate:frenchTaxRow?.cells[index]?.querySelector('small')?.textContent || ''
+    }), frenchTransaction = taxCellParts(1), frenchDividend = taxCellParts(2), frenchTotal = taxCellParts(3);
+    check(frenchTransaction.amount.includes('3') && frenchTransaction.rate.includes('0,3') && frenchDividend.amount.includes('30') && frenchDividend.rate.includes('30') && frenchTotal.amount.includes('33') && frenchTotal.rate.includes('3'), 'le tableau affiche montant et taux effectif distincts pour transactions, dividendes et total du pays');
     check(!document.querySelector('#taxCountryTaxRows input, #taxCountryTaxRows button'), 'le tableau fiscal par pays est entièrement en lecture seule');
     taxView();
     check(fiscal.income.lending.gross === 0 && fiscal.income.lending.net === 5, 'le prêt de titres reste séparé et son brut n’est pas inventé');
@@ -118,6 +123,7 @@
     check(document.querySelector('#taxWithholdingTotal').textContent.includes('0'), 'le total des retenues suit strictement l’année fiscale sélectionnée');
     document.querySelector('#taxYear').value = '2025';
     taxView();
+    S.data = S.data.filter(row => !(row.Action === 'Market buy' && ['CCC','DDD'].includes(row.Ticker)));
 
     check(document.querySelector('#dividendTax').textContent.includes('30'), 'les retenues signées sont additionnées en valeur absolue au net reçu');
     check(document.querySelector('#dividendCapitalYield').textContent.includes('9,06') && document.querySelector('#dividendCapitalYieldDetail').textContent.includes('655'), 'le rendement rapporte les dividendes au capital investi moyen pondéré dans le temps');

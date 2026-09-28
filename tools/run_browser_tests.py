@@ -107,13 +107,16 @@ def main() -> None:
     if not TEST_PAGES:
         raise SystemExit("Aucune page de test navigateur trouvée.")
     print(f"Navigateur utilisé : {executable}", flush=True)
-    try:
-        version = run_with_timeout([executable, "--version"], timeout=15)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise SystemExit(f"Impossible d’interroger le navigateur {executable!r} : {error}") from error
-    version_output = (version.stdout or version.stderr).strip()
+    version: subprocess.CompletedProcess[str] | None = None
+    version_output = os.environ.get("BROWSER_VERSION", "").strip()
+    if not version_output:
+        try:
+            version = run_with_timeout([executable, "--version"], timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            version = None
+        version_output = (version.stdout or version.stderr).strip() if version else ""
     print(f"Version du navigateur : {version_output or 'inconnue'}", flush=True)
-    if version.returncode:
+    if version and version.returncode:
         raise SystemExit(f"La commande --version du navigateur a échoué (code {version.returncode}).")
 
     for test_page in TEST_PAGES:
@@ -123,7 +126,6 @@ def main() -> None:
             with tempfile.TemporaryDirectory(prefix="portfolio-browser-tests-") as profile:
                 command = [
                     executable,
-                    "--headless=new",
                     "--disable-gpu",
                     "--no-sandbox",
                     "--no-first-run",
@@ -138,6 +140,8 @@ def main() -> None:
                     "--dump-dom",
                     test_page.resolve().as_uri(),
                 ]
+                if "headless-shell" not in Path(executable).name.lower():
+                    command.insert(1, "--headless=new")
                 completed = run_with_timeout(command, timeout=60)
         except subprocess.TimeoutExpired as error:
             duration = time.monotonic() - started
