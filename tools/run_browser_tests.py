@@ -6,6 +6,7 @@ from __future__ import annotations
 import html
 import os
 import re
+import signal
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,66 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_PAGES = tuple(sorted((ROOT / "tests" / "browser").glob("*.html")))
+
+
+def run_with_timeout(command: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
+    options: dict[str, object] = {"cwd": ROOT}
+    if os.name == "nt":
+        options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        options["start_new_session"] = True
+
+    with (
+        tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as stdout_file,
+        tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as stderr_file,
+    ):
+        process = subprocess.Popen(command, stdout=stdout_file, stderr=stderr_file, **options)
+        try:
+            returncode = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            if os.name == "nt":
+                try:
+                    subprocess.run(
+                        ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                        capture_output=True,
+                        timeout=10,
+                        check=False,
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            else:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+            if process.poll() is None:
+                process.kill()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            stdout_file.seek(0)
+            stderr_file.seek(0)
+            error.stdout = stdout_file.read()
+            error.stderr = stderr_file.read()
+            raise
+
+        stdout_file.seek(0)
+        stderr_file.seek(0)
+        return subprocess.CompletedProcess(
+            command,
+            returncode,
+            stdout_file.read(),
+            stderr_file.read(),
+        )
+
+
+def captured_text(output: str | bytes | None) -> str:
+    if isinstance(output, bytes):
+        return output.decode("utf-8", errors="replace")
+    return output or ""
 
 
 def browser_binary() -> str:
@@ -47,16 +108,7 @@ def main() -> None:
         raise SystemExit("Aucune page de test navigateur trouvée.")
     print(f"Navigateur utilisé : {executable}", flush=True)
     try:
-        version = subprocess.run(
-            [executable, "--version"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=15,
-            check=False,
-        )
+        version = run_with_timeout([executable, "--version"], timeout=15)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise SystemExit(f"Impossible d’interroger le navigateur {executable!r} : {error}") from error
     version_output = (version.stdout or version.stderr).strip()
@@ -76,30 +128,26 @@ def main() -> None:
                     "--no-sandbox",
                     "--no-first-run",
                     "--no-default-browser-check",
+                    "--disable-background-networking",
+                    "--disable-component-update",
+                    "--disable-extensions",
+                    "--disable-sync",
+                    "--disable-background-mode",
                     "--allow-file-access-from-files",
                     f"--user-data-dir={profile}",
                     "--dump-dom",
                     test_page.resolve().as_uri(),
                 ]
-                completed = subprocess.run(
-                    command,
-                    cwd=ROOT,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=60,
-                    check=False,
-                )
+                completed = run_with_timeout(command, timeout=60)
         except subprocess.TimeoutExpired as error:
             duration = time.monotonic() - started
             print(f"Délai dépassé pour {test_page.name} après {duration:.2f} s (limite : 60 s).")
             if error.stdout:
                 print("Sortie partielle du navigateur :")
-                print(error.stdout[:12000])
+                print(captured_text(error.stdout)[:12000])
             if error.stderr:
                 print("Sortie d’erreur partielle du navigateur :")
-                print(error.stderr[:12000])
+                print(captured_text(error.stderr)[:12000])
             raise SystemExit(1) from error
         output = completed.stdout
         duration = time.monotonic() - started
