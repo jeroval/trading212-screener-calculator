@@ -6728,6 +6728,40 @@ nav {
     line-height: 1.4
 }
 
+.tax-dashboard.tax-v2 .tax-statement-forms {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px 5px;
+    margin-top: 4px;
+    color: #91a5c1;
+    font-size: 10px;
+    line-height: 1.4
+}
+
+.tax-dashboard.tax-v2 .tax-statement-forms a {
+    color: #9bc8ff;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: #567aa7;
+    text-underline-offset: 2px
+}
+
+.tax-dashboard.tax-v2 .tax-statement-forms a:hover {
+    color: #d1e6ff;
+    text-decoration-color: currentColor
+}
+
+.tax-dashboard.tax-v2 .tax-statement-forms a:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid #9bc8ff;
+    outline-offset: 2px
+}
+
+.tax-dashboard.tax-v2 .tax-statement-forms-pending {
+    color: #c4ad7a
+}
+
 .tax-dashboard.tax-v2 .tax-statement-value {
     grid-area: value;
     color: #f0f4fc;
