@@ -177,7 +177,7 @@ body.privacy-mode .privacy-value {
     user-select: none
 }
 
-body.privacy-mode :is(#openingValue, #projectionInitial, #projectionMonthly, #projectionTarget, #heatMinCapital, #rebalanceContribution, #rebalanceMinimum) {
+body.privacy-mode :is(#openingValue, #projectionInitial, #projectionMonthly, #heatMinCapital, #rebalanceContribution, #rebalanceMinimum) {
     color: transparent;
     text-shadow: none;
     caret-color: transparent;
@@ -333,6 +333,10 @@ nav {
 }
 
 .view {
+    display: none
+}
+
+.view:not(.active) {
     display: none
 }
 
@@ -1026,7 +1030,8 @@ aside {
     color: var(--muted);
     font-size: 11px;
     font-weight: 500;
-    cursor: pointer
+    cursor: default;
+    vertical-align: middle
 }
 
 .data td {
@@ -1036,6 +1041,198 @@ aside {
 .data th:first-child,
 .data td:first-child {
     text-align: left
+}
+
+.table-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1px;
+    min-width: max-content;
+    white-space: nowrap
+}
+
+.data th:first-child .table-column-header {
+    justify-content: flex-start
+}
+
+.table-column-label {
+    min-width: 0
+}
+
+.table-sort-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    min-width: 0;
+    height: 24px;
+    padding: 0 2px;
+    border-color: transparent;
+    border-radius: 6px;
+    color: var(--muted);
+    background: transparent;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1
+}
+
+.table-sort-symbol {
+    min-width: 11px;
+    color: inherit;
+    font-size: 10px;
+    text-align: center
+}
+
+.table-column-action {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 24px;
+    padding: 0 2px;
+    border-radius: 6px;
+    color: var(--muted);
+    background: transparent;
+    border-color: transparent;
+    font-size: 10px;
+    line-height: 1
+}
+
+.table-filter-icon {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: currentColor
+}
+
+.table-sort-action:hover,
+.table-sort-action:focus-visible,
+.table-sort-action.active,
+.table-column-action:hover,
+.table-column-action:focus-visible,
+.table-column-action.active {
+    color: var(--blue);
+    border-color: #6ea2ff66;
+    background: #6ea2ff17
+}
+
+.table-sort-action.active,
+.table-column-action.active {
+    box-shadow: inset 0 0 0 1px #6ea2ff38
+}
+
+.table-filter-popover {
+    position: fixed;
+    z-index: 1450;
+    max-height: min(520px, calc(100vh - 24px));
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 20px 55px #000a
+}
+
+.table-filter-heading,
+.table-filter-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px
+}
+
+.table-filter-heading {
+    margin-bottom: 12px
+}
+
+.table-filter-heading strong {
+    font-size: 13px
+}
+
+.table-filter-close {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex: 0 0 auto;
+    font-size: 20px;
+    line-height: 1
+}
+
+.table-filter-search {
+    display: grid;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.table-filter-search input {
+    width: 100%;
+    color: var(--text)
+}
+
+.table-filter-popover fieldset {
+    min-width: 0;
+    margin: 12px 0;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px
+}
+
+.table-filter-popover legend {
+    padding: 0 5px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.table-filter-popover fieldset p {
+    padding: 7px 2px
+}
+
+.table-filter-choices {
+    display: grid;
+    gap: 3px;
+    max-height: 230px;
+    overflow: auto
+}
+
+.table-filter-choices label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    overflow-wrap: anywhere
+}
+
+.table-filter-choices label:hover {
+    background: #6ea2ff12
+}
+
+.table-filter-choices input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    padding: 0;
+    flex: 0 0 auto;
+    accent-color: var(--blue)
+}
+
+.table-filter-actions {
+    justify-content: flex-end
+}
+
+.table-filter-actions button.primary {
+    border-color: #6ea2ffaa;
+    background: #294b7d
+}
+
+@media print {
+    .table-sort-symbol,
+    .table-filter-action,
+    .table-filter-popover {
+        display: none !important
+    }
 }
 
 .ticker {

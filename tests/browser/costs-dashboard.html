@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests du dashboard frais et change</title></head>
+<body>
+ <pre id="results">Tests en cours…</pre>
+ <input id="zoom" value="24">
+ <span id="costPeriod"></span><span id="costQualityStatus"></span>
+ <strong id="allCosts"></strong><small id="allCostsDetail"></small>
+ <strong id="taxCosts"></strong><small id="taxCostsDetail"></small>
+ <table><tbody id="costComponentRows">
+  <tr data-cost-component="withholding"><td><input type="checkbox" value="withholding" data-cost-series checked><strong id="withholdingCosts"></strong><small id="withholdingCostsDetail"></small></td></tr>
+  <tr data-cost-component="taxes"><td><input type="checkbox" value="taxes" data-cost-series checked><strong id="transactionTaxCosts"></strong><small id="transactionTaxCostsDetail"></small></td></tr>
+  <tr data-cost-component="fx"><td><input type="checkbox" value="fx" data-cost-series checked><strong id="fxCosts"></strong><small id="fxCostsDetail"></small></td></tr>
+  <tr data-cost-component="other"><td><input type="checkbox" value="other" data-cost-series checked><strong id="otherCosts"></strong><small id="otherCostsDetail"></small></td></tr>
+ </tbody></table>
+ <strong id="totalCostRate"></strong><small id="totalCostRateDetail"></small>
+ <strong id="peakCostPeriod"></strong><small id="peakCostDetail"></small>
+ <span id="currencyCount"></span><table><tbody id="currencyRows"></tbody></table>
+ <svg id="costChart"></svg>
+
+ <script src="../../assets/js/translations/en-gb.js"></script>
+ <script src="../../assets/js/i18n.js"></script>
+ <script src="../../assets/js/app/core.js"></script>
+ <script src="../../assets/js/app/chart-primitives.js"></script>
+ <script src="../../assets/js/app/dashboard-charts.js"></script>
+ <script src="../../assets/js/app/income-tax.js"></script>
+ <script>
+  (() => {
+   const results = [], check = (condition, label) => results.push(`${condition ? 'PASS' : 'FAIL'} ${label}`),
+    eur = value => ({ Total:String(value), 'Currency (Total)':'EUR' });
+   try {
+    S.baseCurrency = 'EUR';
+    S.range = 'max';
+    S.interval = 'month';
+    S.customRange = null;
+    S.a = { months:[{ month:'2025-01' }, { month:'2025-02' }] };
+    S.data = [
+     { Action:'Market buy', 'Time (UTC)':'2025-01-10', 'Currency (Price / share)':'USD', 'Exchange rate':'1.1', ...eur(1000), 'Currency conversion fee':'2', 'Currency (Currency conversion fee)':'EUR', 'French transaction tax':'1', 'Currency (French transaction tax)':'EUR' },
+     { Action:'Dividend (Ordinary)', 'Time (UTC)':'2025-01-15', ...eur(80), 'Withholding tax':'-20', 'Currency (Withholding tax)':'EUR' },
+     { Action:'Market sell', 'Time (UTC)':'2025-02-10', 'Currency (Price / share)':'GBP', 'Exchange rate':'0.85', ...eur(500), 'Currency conversion fee':'1', 'Currency (Currency conversion fee)':'EUR', 'Stamp duty reserve tax':'2', 'Currency (Stamp duty reserve tax)':'EUR' },
+     { Action:'New card cost', 'Time (UTC)':'2025-02-12', ...eur(-5) },
+     { Action:'Deposit', 'Time (UTC)':'2025-02-14', ...eur(100), 'Deposit fee':'3', 'Currency (Deposit fee)':'EUR' },
+     { Action:'Deposit', 'Time (UTC)':'2025-02-16', ...eur(100), 'Deposit fee':'5', 'Currency (Deposit fee)':'USD' }
+    ];
+
+    costsView();
+    check(document.querySelector('#allCosts').textContent.includes('34'), 'le total additionne uniquement les quatre composantes documentées');
+    check(document.querySelector('#taxCosts').textContent.includes('23') && document.querySelector('#taxCostsDetail').textContent.includes('20') && document.querySelector('#taxCostsDetail').textContent.includes('3'), 'toutes les taxes regroupent retenues sur revenus et taxes de transaction');
+    check(document.querySelector('#withholdingCosts').textContent.includes('20') && document.querySelector('#transactionTaxCosts').textContent.includes('3'), 'les deux familles de taxes sont détaillées sans double comptage');
+    check(document.querySelector('#fxCosts').textContent.includes('3') && document.querySelector('#otherCosts').textContent.includes('8'), 'les frais de change et frais annexes restent séparés des taxes');
+    check([...document.querySelectorAll('#costComponentRows tr')].map(row => row.dataset.costComponent).join(',') === 'withholding,other,taxes,fx', 'les composantes sont triées du montant le plus élevé au plus faible');
+    check(document.querySelector('#totalCostRate').textContent.includes('0,4') && document.querySelector('#totalCostRateDetail').textContent.includes('40'), 'le taux de friction exclut retenues sur revenus et frais annexes');
+    check(document.querySelector('#peakCostPeriod').textContent && document.querySelector('#peakCostDetail').textContent.includes('23'), 'le mois le plus coûteux est identifié');
+    check(document.querySelectorAll('#costChart .cost-stack-segment').length === 6 && document.querySelector('#costChart .chart-crosshair'), 'le graphique empilé et son survol sont rendus');
+    check([...document.querySelectorAll('#costChart .cost-stack-segment')].every(rect => rect.getAttribute('fill').startsWith('#')), 'les barres utilisent des aplats de couleur sans motif');
+    const longTimeline = Array.from({ length:40 }, (_, index) => {
+     const date = new Date(Date.UTC(2023, index, 1));
+     return { month:`${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`, fx:1, taxes:0, withholding:0, other:0 }
+    });
+    renderCostTimeline(longTimeline);
+    check(document.querySelectorAll('#costChart .cost-axis-label').length === 8, 'une longue période limite automatiquement le nombre de dates affichées');
+    costsView();
+    document.querySelector('[data-cost-series="withholding"], [data-cost-series][value="withholding"]').checked = false;
+    costsView();
+    check(document.querySelectorAll('#costChart .cost-stack-segment').length === 5, 'une case décochée masque uniquement sa série du graphique');
+    check(document.querySelector('#allCosts').textContent.includes('34') && document.querySelector('#withholdingCosts').textContent.includes('20'), 'le filtre visuel ne modifie ni le total ni la décomposition');
+    document.querySelectorAll('[data-cost-series]').forEach(input => { input.checked = false });
+    costsView();
+    check(document.querySelector('#costChart').textContent.includes('Cochez au moins un coût'), 'un état explicite est affiché lorsque toutes les séries sont masquées');
+    document.querySelectorAll('[data-cost-series]').forEach(input => { input.checked = true });
+    costsView();
+    check(document.querySelectorAll('#currencyRows tr').length === 2 && document.querySelector('#currencyRows').textContent.includes('USD') && document.querySelector('#currencyRows').textContent.includes('GBP'), 'le tableau par devise reste compact et complet');
+    check(document.querySelector('#currencyRows').textContent.includes('1.1000') && document.querySelector('#currencyRows').textContent.includes('0.8500'), 'les taux exportés sont pondérés et affichés par devise');
+    check(document.querySelector('#costQualityStatus').textContent.includes('⚠') && document.querySelector('#costQualityStatus').textContent.includes('1'), 'un coût sans conversion fiable est signalé et exclu');
+
+    S.customRange = { start:'2025-02', end:'2025-02' };
+    costsView();
+    check(document.querySelector('#allCosts').textContent.includes('11') && document.querySelectorAll('#currencyRows tr').length === 1, 'tous les montants et devises suivent la période sélectionnée');
+    check(document.querySelector('#totalCostRate').textContent.includes('0,6'), 'le taux de friction est recalculé sur la période sélectionnée');
+    S.customRange = null;
+
+    const sourceData = S.data;
+    S.data = [];
+    costsView();
+    check(document.querySelector('#costQualityStatus').textContent.includes('Données requises'), 'l’état vide ne prétend pas que les montants sont convertibles');
+    S.data = sourceData;
+
+    PortfolioI18n.setLocale('en-GB');
+    costsView();
+    PortfolioI18n.refresh(document.body);
+    const english = [document.querySelector('#allCostsDetail').textContent, document.querySelector('#taxCostsDetail').textContent, document.querySelector('#fxCostsDetail').textContent, document.querySelector('#currencyCount').textContent].join(' ');
+    check(english.includes('component(s)') && english.includes('Withholding on income') && english.includes('transaction(s) charged') && english.includes('traded currency'), 'les libellés dynamiques sont traduits en anglais');
+    PortfolioI18n.setLocale('fr');
+   } catch (error) {
+    results.push(`FAIL ${error.stack || error}`)
+   }
+   const failures = results.filter(line => line.startsWith('FAIL')).length;
+   results.push(`${failures} failure(s)`);
+   document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+   document.querySelector('#results').textContent = results.join('\n')
+  })();
+ </script>
+</body>
+</html>

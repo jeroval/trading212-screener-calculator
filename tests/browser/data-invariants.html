@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Tests des invariants de données</title>
+</head>
+<body>
+  <pre id="results">Tests en cours…</pre>
+  <button class="active" data-performance-mode="performance" aria-pressed="true">Performance</button>
+  <svg id="performanceChart"></svg>
+  <div id="performanceChartLegend"></div>
+  <table><tbody id="lines"></tbody></table>
+  <span id="positionRangeStart">0</span>
+  <span id="positionRangeEnd">0</span>
+  <span id="positionResultCount">0</span>
+  <span id="positionCurrentPage">1</span>
+  <span id="positionPageCount">1</span>
+  <select id="positionPageSize"><option value="30">30</option><option value="50">50</option><option value="100">100</option></select>
+  <button id="positionFirstPage"></button>
+  <button id="positionPreviousPage"></button>
+  <button id="positionNextPage"></button>
+  <button id="positionLastPage"></button>
+  <script src="../../assets/js/app/core.js"></script>
+  <script src="../../assets/js/domain/financial-calculations.js"></script>
+  <script src="../../assets/js/app/account-core.js"></script>
+  <script src="../../assets/js/app/portfolio-data.js"></script>
+  <script src="../../assets/js/app/chart-primitives.js"></script>
+  <script src="../../assets/js/app/dashboard-charts.js"></script>
+  <script>
+    (() => {
+      const lines = [];
+      let failures = 0;
+      const check = (condition, label) => {
+        lines.push(`${condition ? 'PASS' : 'FAIL'} ${label}`);
+        if (!condition) failures++;
+      };
+      try {
+        const eur = { Total: '12.50', 'Currency (Total)': 'EUR' };
+        const usd = { Total: '12.50', 'Currency (Total)': 'USD' };
+        const converted = { ...usd, 'Exchange rate': '1.25' };
+        check(baseAmount(eur, 'Total', 'EUR') === 12.5, 'un montant dans la devise de base est conservé');
+        check(baseAmount(usd, 'Total', 'EUR') === null, 'une devise étrangère sans taux reste inconnue');
+        check(baseAmount(converted, 'Total', 'EUR') === 10, 'un taux documenté convertit le montant');
+        const withholding = { 'Withholding tax': '0.05', 'Currency (Withholding tax)': 'USD', 'Exchange rate': '0.965136' };
+        check(baseAmount(withholding, 'Withholding tax', 'EUR') === 0.05, 'une retenue étrangère est convertie puis arrondie par prélèvement');
+
+        const duplicate = { Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100' };
+        const duplicateKeys = occurrenceAwareKeys([duplicate, { ...duplicate }]);
+        check(new Set(duplicateKeys).size === 2, 'deux lignes sans ID identiques gardent leurs occurrences distinctes');
+        const identified = { ...duplicate, ID: 'stable-id' };
+        check(occurrenceAwareKeys([identified, identified])[0] === occurrenceAwareKeys([identified])[0], 'un ID exporté produit une clé stable');
+
+        const parsed = csv('Action,Time (UTC),Total\nDeposit,2026-01-01T12:00:00Z,100\n');
+        check(parsed.length === 1 && parsed[0].Total === '100', 'le parseur conserve une ligne CSV valide');
+        const tracedCsv = csv('Action,Time (UTC),Total\r\n\r\nDeposit,2026-01-01T12:00:00Z,100\r\n"Market\nsell",2026-01-02T12:00:00Z,10\r\n');
+        check(tracedCsv.sourceRecords[0] === 3 && tracedCsv.sourceRecords[1] === 4, 'les références suivent les enregistrements CSV malgré les lignes vides et retours à la ligne cités');
+        check(validOperationDate('2026-02-28T12:00:00Z') && !validOperationDate('2026-02-31T12:00:00Z'), 'les dates ISO sont vérifiées sans accepter les jours inexistants');
+        check(monthRange('2025-11', '2026-02').join(',') === '2025-11,2025-12,2026-01,2026-02', 'une plage mensuelle traverse correctement le changement d’année');
+
+        S.baseCurrency = 'EUR';
+        const quality = dataQuality([
+          { Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100', 'Currency (Total)': 'EUR' },
+          { Action: 'Market buy', 'Time (UTC)': '2026-01-02T12:00:00Z', Ticker: 'TEST', 'No. of shares': '1', Total: '50', 'Currency (Total)': 'USD' }
+        ]);
+        check(quality.unreliableCurrencies === 1, 'la qualité signale une conversion étrangère non documentée');
+
+        const saleWithoutPurchase = { Action: 'Market sell', 'Time (UTC)': '2026-02-01T12:00:00Z', Ticker: 'MISS', 'No. of shares': '1', Total: '100', 'Currency (Total)': 'EUR', Result: '10', 'Currency (Result)': 'EUR' };
+        S.data = [saleWithoutPurchase];
+        S.activeSource = 'csv';
+        S.rowReferences.set(saleWithoutPurchase, { source: 'CSV', file: 'qualite.csv', record: 18 });
+        S.qualityCache = null;
+        const detailedQuality = dataQuality(S.data, { includeRows: true, force: true, detailCheckId: 'insufficient-history' });
+        const saleCheck = detailedQuality.checks.find(item => item.id === 'insufficient-history');
+        check(saleCheck.affectedRows[0]?.file === 'qualite.csv' && saleCheck.affectedRows[0]?.record === 18, 'le détail qualité rattache chaque anomalie à son fichier et numéro de ligne');
+        check(detailedQuality.affectedRowCount === 1, 'le résumé qualité compte les opérations affectées sans doublonner les contrôles');
+        S.data = [{ Action: 'Deposit', 'Time (UTC)': '2026-01-01T12:00:00Z', Total: '100' }];
+        S.openingBalance = null;
+        S.historyConfirmed = false;
+        S.qualityCache = null;
+        const partialCoverage = coverageDiagnostics();
+        check(coverageDiagnostics() === partialCoverage, 'le diagnostic de couverture réutilise son résultat tant que la source ne change pas');
+        S.historyConfirmed = true;
+        check(coverageDiagnostics().mode === 'complete', 'le diagnostic de couverture se recalcule après une confirmation utilisateur');
+
+        renderPerformanceChart({ points: [
+          { month: '2026-01', label: 'Début', timestamp: 0, baseValue: 10000, cumulativeReturn: 0, monthlyReturn: 0, capital: 10000 },
+          { month: '2026-02', label: 'févr. 26', timestamp: 1, baseValue: 15000, cumulativeReturn: .5, monthlyReturn: .5, capital: 15000 }
+        ] });
+        const finalLabel = document.querySelector('#performanceChart .performance-end-label text');
+        check(finalLabel && finalLabel.textContent.includes('50'), 'le dernier point affiche sa performance en bout de courbe');
+
+        S.a = { lines: Array.from({ length: 125 }, (_, index) => ({
+          ticker: `TEST${String(index + 1).padStart(3, '0')}`,
+          name: `Position ${index + 1}`,
+          status: index % 2 ? 'closed' : 'open',
+          qty: 1,
+          avg: 10,
+          cost: 10,
+          bought: 10,
+          sold: 0,
+          income: 0,
+          pnl: index,
+          realizedPct: index / 100,
+          reliable: true
+        })) };
+        S.positionPageSize = 30;
+        S.positionPage = 1;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 30 && document.querySelector('#positionPageCount').textContent === '5', 'la pagination affiche 30 lignes sur 5 pages');
+        check(document.querySelector('#positionFirstPage').disabled && !document.querySelector('#positionNextPage').disabled, 'les boutons reflètent la première page');
+        S.positionPage = 5;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 5 && document.querySelector('#positionLastPage').disabled, 'la dernière page contient les 5 lignes restantes');
+        S.positionPageSize = 50;
+        S.positionPage = 2;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 50 && document.querySelector('#positionRangeStart').textContent === '51', 'le sélecteur permet 50 lignes par page');
+        S.positionPageSize = 100;
+        S.positionPage = 2;
+        positions();
+        check(document.querySelectorAll('#lines .position-summary-row').length === 25 && document.querySelector('#positionPageCount').textContent === '2', 'le sélecteur est plafonné à 100 lignes par page');
+      } catch (error) {
+        failures++;
+        lines.push(`ERROR ${error.stack || error}`);
+      }
+      lines.push(`${failures} failure(s)`);
+      document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+      document.querySelector('#results').textContent = lines.join('\n');
+    })();
+  </script>
+</body>
+</html>

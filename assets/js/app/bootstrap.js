@@ -68,17 +68,14 @@ function render() {
         heat()
     });
     runPanelRender('activity', () => {
-        activity();
-        bars('#performanceActivityChart', document.querySelector('#perfMetric').value);
-        stats();
-        realizedInsights()
+        renderTradingDashboard()
     });
     runPanelRender('costs', costsView);
     runPanelRender('dividends', dividendsView);
     runPanelRender('tax', taxView);
     runPanelRender('projections', projectionView);
     runPanelRender('rebalance', rebalanceView);
-    runPanelRender('api-report', renderApiReport);
+    runPanelRender('api-report', renderQualityDashboard);
     runPanelRender('privacy', maskPrivateValues);
     requestAnimationFrame(validateDashboardRender)
 }
@@ -109,16 +106,14 @@ function rebuildDataset(rows, name) {
     z.max = Math.max(3, max);
     z.value = Math.min(12, max);
     S.range = Math.min(12, max);
-    let years = [...new Set(rows.map(x => (x['Time (UTC)'] || '').slice(0, 4)).filter(Boolean))].sort().reverse(),
+    let years = [...new Set(rows.map(x => String(x['Time (UTC)'] || '').slice(0, 4)).filter(year => /^\d{4}$/.test(year)))].sort().reverse(),
         yearSelect = document.querySelector('#taxYear'),
         old = yearSelect.value;
     yearSelect.innerHTML = years.map(y => `<option value="${y}">Déclaration ${Number(y)+1} — revenus ${y}</option>`).join('');
     const currentIncomeYear = String(new Date().getFullYear() - 1);
     if (years.includes(old)) yearSelect.value = old;
     else if (years.includes(currentIncomeYear)) yearSelect.value = currentIncomeYear;
-    let flows = externalFlowSummary(rows);
-    if (Number.isFinite(S.a.capital)) document.querySelector('#projectionInitial').value = Math.max(0, S.a.capital).toFixed(2);
-    if (!flows.unavailable) document.querySelector('#projectionMonthly').value = Math.max(0, flows.deposits / Math.max(1, max)).toFixed(2);
+    applyProjectionDefaults(false);
     document.querySelector('#subtitle').textContent = `${rows.length.toLocaleString(uiLocale())} opérations · ${max} mois · ${S.a.lines.length} instruments`;
     document.title = 'Portfolio Studio · ' + name;
     render()
@@ -151,10 +146,6 @@ function load(text, name) {
     S.demoLoaded = true;
     rebuildDataset(rows, name)
 }
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === b.dataset.view))
-});
 document.querySelectorAll('#periods button').forEach(b => b.onclick = () => {
     if (!S.a && !rawSnapshotPoints().length) return;
     S.customRange = null;
@@ -212,17 +203,12 @@ document.querySelector('#rangeBack').onclick = () => {
     if (S.a) render();
     else refreshCapitalView()
 };
-document.querySelectorAll('#taxMode button').forEach(b => b.onclick = () => {
-    if (!S.a) return;
-    S.taxMode = b.dataset.tax;
-    document.querySelectorAll('#taxMode button').forEach(x => x.classList.toggle('active', x === b));
-    dividendsView()
-});
-document.querySelector('#taxRate').oninput = () => S.a && dividendsView();
-document.querySelector('#dividendTicker').onchange = () => S.a && dividendsView();
-document.querySelector('#costMetric').onchange = () => S.a && costsView();
+document.querySelector('#incomePaymentType').onchange = () => S.a && dividendsView();
 document.querySelector('#lineMetrics').onchange = event => {
     if (event.target.matches('[data-capital-series]')) refreshCapitalView()
+};
+document.querySelector('#costComponentRows').onchange = event => {
+    if (event.target.matches('[data-cost-series]') && S.a) costsView()
 };
 document.querySelector('#performanceChartMode').onclick = event => {
     const button = event.target.closest('[data-performance-mode]');
@@ -235,14 +221,24 @@ document.querySelector('#performanceChartMode').onclick = event => {
     renderPerformanceDashboard();
     maskPrivateValues()
 };
-document.querySelector('#perfMetric').onchange = event => S.a && bars('#performanceActivityChart', event.target.value);
 document.querySelector('#heatMetric').onchange = () => S.a && heat();
 document.querySelector('#heatStatus').onchange = () => S.a && heat();
 document.querySelector('#heatMinCapital').oninput = () => S.a && heat();
 document.querySelector('#heatLimit').onchange = () => S.a && heat();
-document.querySelector('#flowMetric').onchange = () => S.a && activity();
-document.querySelectorAll('#projections input').forEach(input => input.oninput = projectionView);
-document.querySelector('#projectionReset').onclick = resetProjection;
+document.querySelector('#tradingChartMode').onclick = event => {
+    const button = event.target.closest('[data-trading-chart-mode]');
+    if (!button || !S.a) return;
+    S.tradingChartMode = button.dataset.tradingChartMode;
+    renderTradingChart(tradingActivityData());
+    maskPrivateValues()
+};
+document.querySelector('#projections').oninput = event => {
+    if (event.target.matches('input')) markProjectionInputManual(event.target)
+};
+window.addEventListener('resize', resizeProjectionChart);
+document.addEventListener('portfolio:viewchange', event => {
+    if (event.detail?.id === 'projections') requestAnimationFrame(resizeProjectionChart)
+});
 ['#rebalanceMode','#rebalanceUseCash'].forEach(selector => document.querySelector(selector).onchange = rebalanceView);
 ['#rebalanceContribution','#rebalanceMinimum'].forEach(selector => document.querySelector(selector).oninput = rebalanceView);
 document.querySelector('#rebalanceRows').onchange = event => {
@@ -258,10 +254,30 @@ document.querySelector('#rebalanceCurrent').onclick = () => setRebalanceTargets(
 });
 document.querySelector('#search').oninput = e => {
     S.search = e.target.value.toLowerCase();
+    S.positionPage = 1;
     if (S.a) positions()
 };
-document.querySelector('#status').onchange = e => {
-    S.filter = e.target.value;
+document.querySelector('#positionPageSize').onchange = event => {
+    S.positionPageSize = Number(event.target.value);
+    S.positionPage = 1;
+    if (S.a) positions()
+};
+document.querySelector('#positionFirstPage').onclick = () => {
+    S.positionPage = 1;
+    if (S.a) positions()
+};
+document.querySelector('#positionPreviousPage').onclick = () => {
+    S.positionPage = Math.max(1, S.positionPage - 1);
+    if (S.a) positions()
+};
+document.querySelector('#positionNextPage').onclick = () => {
+    S.positionPage++;
+    if (S.a) positions()
+};
+document.querySelector('#positionLastPage').onclick = () => {
+    const pageSize = [30, 50, 100].includes(S.positionPageSize) ? S.positionPageSize : 30,
+        matchingLines = S.a ? positionFilteredLines().length : 0;
+    S.positionPage = Math.max(1, Math.ceil(matchingLines / pageSize));
     if (S.a) positions()
 };
 document.querySelector('#lines').onclick = event => {
@@ -272,22 +288,25 @@ document.querySelector('#lines').onclick = event => {
     else S.expandedPositions.add(key);
     positions()
 };
-document.querySelectorAll('.data th[data-sort]').forEach(x => x.onclick = () => {
-    if (!S.a) return;
-    if (S.sort === x.dataset.sort) S.dir *= -1;
-    else {
-        S.sort = x.dataset.sort;
-        S.dir = -1
-    }
-    positions()
-});
 document.querySelector('#taxYear').onchange = taxView;
-document.querySelector('#exportTax').onclick = () => csvDownload(`matrice-fiscale-${S.taxDetail.year}.csv`, [
-    ['Revenu ou obligation', 'Rubrique ou case à rechercher', 'Montant détecté', 'Action à effectuer', 'Fiabilité'], ...S.taxRows
-]);
-document.querySelector('#exportSales').onclick = () => csvDownload(`cessions-${S.taxDetail.year}.csv`, [
-    ['Date', 'Instrument', 'Prix de cession', 'Coût estimé', 'Résultat'], ...S.taxDetail.sales.map(x => [x.date, x.ticker, x.proceeds, x.cost, x.result])
-]);
+document.querySelector('#exportTaxPdf').onclick = () => {
+    const body = document.body, previousTitle = document.title,
+        year = document.querySelector('#taxYear').value || 'revenus',
+        reportDetails = [...document.querySelectorAll('#tax details')], previousDetails = reportDetails.map(item => item.open);
+    let restored = false;
+    const restorePrintState = () => {
+        if (restored) return;
+        restored = true;
+        body.classList.remove('tax-pdf-print');
+        document.title = previousTitle;
+        reportDetails.forEach((item, index) => { item.open = previousDetails[index] });
+    };
+    body.classList.add('tax-pdf-print');
+    reportDetails.forEach(item => { item.open = true });
+    document.title = `synthese-fiscale-personnelle-revenus-${year}`;
+    window.addEventListener('afterprint', restorePrintState, { once: true });
+    requestAnimationFrame(() => window.print())
+};
 document.querySelector('#file').onchange = e => {
     importCsvFiles(e.target.files).finally(() => {
         e.target.value = ''
@@ -376,7 +395,8 @@ if (clearOpeningBalanceControl) clearOpeningBalanceControl.onclick = () => {
 };
 initializeMetricInfo();
 initializePanelExpansion();
-projectionView();
+initializeDataTableTools();
+applyProjectionDefaults();
 taxView();
 renderDataManager();
 renderProfile();
@@ -388,6 +408,7 @@ document.addEventListener('portfolio:languagechange', () => {
         renderDataManager();
         renderApiConnection();
         renderApiReport();
+        renderQualityDashboard();
         renderLivePortfolio();
         refreshCapitalView();
         renderProfile();

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests du dashboard carte</title></head>
+<body>
+ <pre id="results">Tests en cours…</pre>
+ <input id="zoom" value="24">
+ <section id="card">
+  <span id="cardPeriod"></span><span id="cardDataStatus"></span><p id="cardDataMessage"></p>
+  <strong id="cardNetCost"></strong><small id="cardNetCostDetail"></small>
+  <strong id="cardSpend"></strong><small id="cardSpendCount"></small>
+  <strong id="cardFees"></strong><small id="cardFeeCount"></small>
+  <strong id="cardCashback"></strong><small id="cardCashbackCount"></small>
+  <strong id="cardCashbackRate"></strong><small id="cardCashbackRateDetail"></small>
+  <strong id="cardAverageSpend"></strong><small id="cardAverageSpendDetail"></small>
+  <strong id="cardPeakPeriod"></strong><small id="cardPeakDetail"></small>
+  <svg id="cardMonthlyChart"></svg>
+  <span id="cardCategoryStatus"></span><div id="cardCategories"></div>
+  <span id="cardTransactionCount"></span><table><tbody id="cardTransactionRows"></tbody></table>
+ </section>
+
+ <script src="../../assets/js/translations/en-gb.js"></script>
+ <script src="../../assets/js/i18n.js"></script>
+ <script src="../../assets/js/app/core.js"></script>
+ <script src="../../assets/js/app/chart-primitives.js"></script>
+ <script src="../../assets/js/app/dashboard-charts.js"></script>
+ <script src="../../assets/js/app/activity-card.js"></script>
+ <script>
+  (() => {
+   const results = [], check = (condition, label) => results.push(`${condition ? 'PASS' : 'FAIL'} ${label}`),
+    eur = value => ({ Total:String(value), 'Currency (Total)':'EUR' });
+   try {
+    S.baseCurrency = 'EUR';
+    S.range = 'max';
+    S.interval = 'month';
+    S.customRange = null;
+    S.a = { months:[{ month:'2025-01' }, { month:'2025-02' }, { month:'2025-03' }] };
+    const completeRows = [
+     { Action:'Card debit', 'Time (UTC)':'2025-01-05', 'Merchant name':'Market Plus', 'Merchant category':'RETAIL_STORES', ...eur(-100) },
+     { Action:'Card debit', 'Time (UTC)':'2025-01-10', 'Merchant name':'Café Central', ...eur(-50) },
+     { Action:'Spending cashback', 'Time (UTC)':'2025-01-31', ...eur(3) },
+     { Action:'New card cost', 'Time (UTC)':'2025-01-20', ...eur(-5) },
+     { Action:'Card debit', 'Time (UTC)':'2025-02-12', 'Merchant name':'Alpha Conseil', 'Merchant category':'BUSINESS_SERVICES', ...eur(-200) }
+    ];
+    S.data = completeRows;
+
+    renderCardDashboard();
+    check(document.querySelector('#cardSpend').textContent.includes('350') && document.querySelector('#cardFees').textContent.includes('5'), 'les dépenses et frais documentés restent séparés');
+    check(document.querySelector('#cardCashback').textContent.includes('3') && document.querySelector('#cardNetCost').textContent.includes('352'), 'la dépense nette applique dépenses plus frais moins cashback');
+    check(document.querySelector('#cardCashbackRate').textContent.includes('0,86') && document.querySelector('#cardAverageSpend').textContent.includes('116,67'), 'le taux de cashback et le paiement moyen utilisent une base complète');
+    check(document.querySelector('#cardPeakPeriod').textContent && document.querySelector('#cardPeakDetail').textContent.includes('200'), 'le pic identifie l’intervalle au coût net le plus élevé');
+    check(document.querySelectorAll('#cardMonthlyChart .card-spend-bar').length === 2 && document.querySelectorAll('#cardMonthlyChart .card-fee-bar').length === 1 && document.querySelectorAll('#cardMonthlyChart .card-cashback-point').length === 1, 'le graphique sépare visuellement dépenses, frais et cashback sans dupliquer le net');
+    check(document.querySelector('#cardMonthlyChart .chart-crosshair'), 'le graphique permet le survol et la sélection de période');
+    check(document.querySelector('#cardCategoryStatus').textContent.includes('2 exportée') && document.querySelector('#cardCategoryStatus').textContent.includes('1 estimée'), 'la provenance des catégories est comptée explicitement');
+    check(document.querySelectorAll('.card-category-row').length === 3 && document.querySelector('#cardCategories').textContent.includes('Commerces') && document.querySelector('#cardCategories').textContent.includes('Restaurants'), 'la catégorie exportée est prioritaire et l’estimation ne sert que de repli');
+    check(document.querySelectorAll('#cardTransactionRows tr').length === 5 && document.querySelector('#cardTransactionRows').textContent.includes('Market Plus'), 'les opérations récentes permettent de vérifier le détail exporté');
+    check(document.querySelector('#cardDataStatus').textContent.includes('Données disponibles'), 'un historique complet est signalé comme disponible');
+
+    S.data = [...completeRows, { Action:'Card debit', 'Time (UTC)':'2025-02-20', 'Merchant name':'Devise inconnue', 'Merchant category':'RETAIL_STORES', Total:'25', 'Currency (Total)':'USD' }];
+    renderCardDashboard();
+    check(document.querySelector('#cardNetCost').textContent.includes('Non calculable') && document.querySelector('#cardDataStatus').textContent.includes('Données partielles'), 'un montant sans conversion invalide le net au lieu de produire un total trompeur');
+    check(document.querySelector('#cardSpend').textContent.includes('350') && document.querySelector('#cardSpendCount').textContent.includes('3/4'), 'le sous-total documenté reste visible avec sa couverture');
+
+    S.data = completeRows;
+    PortfolioI18n.setLocale('en-GB');
+    renderCardDashboard();
+    PortfolioI18n.refresh(document.body);
+    const english = [document.querySelector('#cardSpendCount').textContent, document.querySelector('#cardAverageSpendDetail').textContent, document.querySelector('#cardCategoryStatus').textContent, document.querySelector('#cardDataMessage').textContent].join(' ');
+    check(english.includes('payment(s)') && english.includes('Calculated from') && english.includes('exported') && english.includes('Card purchases only'), 'les libellés dynamiques du dashboard sont traduits en anglais');
+    check(document.querySelector('#cardTransactionRows').textContent.includes('Market Plus'), 'les noms de commerçants ne sont jamais traduits');
+    PortfolioI18n.setLocale('fr');
+   } catch (error) {
+    results.push(`FAIL ${error.stack || error}`)
+   }
+   const failures = results.filter(line => line.startsWith('FAIL')).length;
+   results.push(`${failures} failure(s)`);
+   document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+   document.querySelector('#results').textContent = results.join('\n')
+  })();
+ </script>
+</body>
+</html>

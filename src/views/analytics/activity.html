@@ -1,122 +1,62 @@
-<section class="view" id="activity">
+<section class="view trading-dashboard" id="activity">
  <p class="view-period">Période affichée : <b id="activityPeriod">—</b></p>
- <section class="activity-cards">
-  <article>
-   <small>
-    Volume négocié
-   </small>
-   <strong id="turnover">
-    —
-   </strong>
-   <span>
-    Achats + ventes
-   </span>
-  </article>
-  <article>
-   <small>
-    Frais et taxes
-   </small>
-   <strong id="fees">
-    —
-   </strong>
-   <span id="feeRate">
-    —
-   </span>
-  </article>
-  <article>
-   <small>
-    Nombre d’ordres
-   </small>
-   <strong id="orders">
-    —
-   </strong>
-   <span id="buySellCount">
-    —
-   </span>
-  </article>
-  <article>
-   <small>
-    Devises utilisées
-   </small>
-   <strong id="currencies">
-    —
-   </strong>
-   <span>
-    Selon les instruments négociés
-   </span>
-  </article>
- </section>
- <div class="grid">
-  <article class="panel wide">
-   <div class="head">
+
+ <aside class="trading-scope-note" id="tradingQualityNote" role="status" aria-live="polite">
+  Résultats réalisés sur les ventes de titres uniquement. Un achat ne produit ni gain ni perte avant sa vente.
+ </aside>
+
+ <div class="trading-main-grid">
+  <article class="panel trading-chart-panel">
+   <div class="head trading-chart-head">
     <div>
-     <h2>
-      Flux mensuels
-     </h2>
-     <p>
-      Dépôts, retraits, achats, ventes et revenus
-     </p>
+     <h2 id="tradingChartTitle">Résultat réalisé dans le temps</h2>
+     <p id="tradingChartSubtitle">Gains et pertes mensuels · cumul net en ligne</p>
     </div>
-    <select id="flowMetric">
-     <option value="external">
-      Flux externes nets
-     </option>
-     <option value="trades">
-      Achats / ventes nets
-     </option>
-     <option value="income">
-      Revenus
-     </option>
-     <option value="fees">
-      Frais et taxes
-     </option>
-    </select>
+    <div class="trading-chart-mode" id="tradingChartMode" role="group" aria-label="Mesure affichée sur le graphique">
+     <button type="button" class="active" data-trading-chart-mode="result" aria-pressed="true">Résultat réalisé</button>
+     <button type="button" data-trading-chart-mode="volume" aria-pressed="false">Achats / ventes</button>
+    </div>
    </div>
-   <svg id="flowChart">
-   </svg>
+   <svg id="tradingChart" aria-label="Graphique des résultats réalisés"></svg>
+   <div class="trading-chart-legend" id="tradingChartLegend"></div>
   </article>
-  <article class="panel">
-   <h2>
-    Répartition de l’activité
-   </h2>
-   <p>
-    Nombre d’opérations par catégorie
-   </p>
-   <div id="actionsBreakdown">
+
+  <article class="panel trading-reading-panel">
+   <div class="head">
+    <div><h2>Indicateurs des ventes</h2><p>Résultat, efficacité et régularité des ventes</p></div>
    </div>
+   <table class="trading-metrics-table">
+    <caption class="sr-only">Indicateurs calculés à partir des ventes de titres</caption>
+    <tbody>
+     <tr class="primary-metric"><th scope="row">Résultat réalisé net</th><td><strong id="tradingNetResult">—</strong><small id="tradingNetResultDetail">Ventes documentées sur la période</small></td></tr>
+     <tr class="primary-metric"><th scope="row">Rendement réalisé pondéré</th><td><strong id="tradingWeightedReturn">—</strong><small>Résultat ÷ coût des titres vendus</small></td></tr>
+     <tr class="primary-metric"><th scope="row">Ventes gagnantes</th><td><strong id="tradingWinRate">—</strong><small id="tradingWinRateDetail">Ventes positives ÷ ventes calculables</small></td></tr>
+     <tr><th scope="row">Profit factor</th><td><strong id="tradingProfitFactor">—</strong><small id="tradingProfitFactorDetail">Gains bruts ÷ pertes brutes</small></td></tr>
+     <tr><th scope="row">Gains / pertes bruts</th><td><strong class="trading-metric-pair"><span id="tradingGrossGains">—</span><i>/</i><span id="tradingGrossLosses">—</span></strong></td></tr>
+     <tr><th scope="row">Gain / perte moyenne</th><td><strong class="trading-metric-pair"><span id="tradingAverageWin">—</span><i>/</i><span id="tradingAverageLoss">—</span></strong></td></tr>
+     <tr><th scope="row">Espérance par vente</th><td><strong id="tradingExpectancy">—</strong><small>Résultat net ÷ ventes calculables</small></td></tr>
+    </tbody>
+   </table>
   </article>
  </div>
 
- <section class="panel performance-secondary realized-analysis-section">
-  <div class="performance-secondary-heading"><strong>Plus-values et moins-values</strong><small>Ventes clôturées et résultats documentés dans l’historique</small></div>
-  <div class="performance-secondary-content">
-   <div class="grid">
-    <article class="performance-inner-panel wide">
-     <div class="head"><div><h2>Résultats réalisés mois par mois</h2><p>Ventes, revenus et frais documentés sur la période</p></div>
-      <select id="perfMetric"><option value="pct">Performance réalisée (%)</option><option value="eur">Résultat (€)</option><option value="income">Revenus (€)</option><option value="realized">Plus / moins-values (€)</option></select>
-     </div>
-     <svg id="performanceActivityChart"></svg>
-    </article>
-    <article class="performance-inner-panel">
-     <h2>Statistiques documentées</h2>
-     <div class="stats">
-      <div><small>Meilleur mois</small><strong id="best">—</strong></div><div><small>Pire mois</small><strong id="worst">—</strong></div>
-      <div><small>Mois positifs</small><strong id="wins">—</strong></div><div><small>Profit factor</small><strong id="factor">—</strong><span id="factorDetail" class="stat-detail">Gains ÷ pertes</span></div>
-     </div>
-    </article>
+ <div class="trading-bottom-grid">
+  <article class="panel trading-attribution-panel">
+   <div class="head">
+    <div><h2>Contribution par instrument</h2><p>Principales contributions positives et négatives · noms complets</p></div>
    </div>
-   <section class="realized-cards performance-trading-cards">
-    <article><small>Gain réalisé pondéré</small><strong id="realizedPct">—</strong><span>Résultat ÷ coût des titres vendus</span></article>
-    <article><small>Ventes gagnantes</small><strong id="tradeWinRate">—</strong><span id="tradeCount">—</span></article>
-    <article><small>Gain moyen</small><strong id="avgWin">—</strong><span>Par vente gagnante</span></article>
-    <article><small>Perte moyenne</small><strong id="avgLoss">—</strong><span>Par vente perdante</span></article>
-    <article><small>Ratio gain / perte</small><strong id="payoff">—</strong><span>Gain moyen ÷ perte moyenne</span></article>
-    <article><small>Espérance par vente</small><strong id="expectancy">—</strong><span>Résultat moyen observé</span></article>
-   </section>
-   <div class="grid">
-    <article class="performance-inner-panel wide"><h2>Attribution des résultats réalisés</h2><p>Contribution de chaque instrument aux plus-values et moins-values</p><div id="realizedAttribution"></div></article>
-    <article class="performance-inner-panel"><h2>Extrêmes</h2><p>Meilleure et moins bonne vente individuelle</p><div class="stats"><div><small>Meilleure vente</small><strong id="bestTrade">—</strong></div><div><small>Pire vente</small><strong id="worstTrade">—</strong></div></div></article>
+   <div id="realizedAttribution" class="trading-attribution"></div>
+  </article>
+
+  <article class="panel trading-distribution-panel">
+   <div class="head">
+    <div><h2>Distribution des ventes</h2><p>Rendement de chaque vente clôturée</p></div>
    </div>
-  </div>
- </section>
+   <div id="tradeDistribution" class="trade-distribution"></div>
+   <div class="trading-extremes">
+    <div><small>Meilleure vente</small><strong id="bestTrade">—</strong></div>
+    <div><small>Pire vente</small><strong id="worstTrade">—</strong></div>
+   </div>
+  </article>
+ </div>
 </section>

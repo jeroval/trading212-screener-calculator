@@ -1,5 +1,6 @@
 import http.client
 import json
+import os
 import threading
 import tempfile
 import unittest
@@ -8,11 +9,18 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from server.ecs_logging import ALL_LOGGERS, ECS_VERSION, log_frontend_event
+from server import trading212_connector
+from server.ecs_logging import (
+    ALL_LOGGERS,
+    ECS_VERSION,
+    configure_ecs_logging as configure_real_ecs_logging,
+    log_frontend_event,
+)
 from server.trading212_connector import (
     ConnectorServer,
     MAX_UPSTREAM_JSON_BYTES,
     RATE_LIMIT_STATE,
+    SNAPSHOT_SCHEMA_VERSION,
     SafeReportRedirectHandler,
     Trading212Error,
     configure_logging,
@@ -32,6 +40,36 @@ from server.trading212_connector import (
 
 
 class StructuredLoggingTests(unittest.TestCase):
+    def test_logging_falls_back_to_user_state_if_project_logs_are_unwritable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project_logs = root / "project-logs"
+            state_home = root / "user-state"
+
+            def configure_with_permission_error(log_directory, debug, version):
+                if log_directory == project_logs:
+                    raise PermissionError("project logs are not writable")
+                return configure_real_ecs_logging(log_directory, debug, version)
+
+            with (
+                patch.object(trading212_connector, "LOG_DIR", project_logs),
+                patch.dict(os.environ, {"XDG_STATE_HOME": str(state_home)}),
+                patch.object(
+                    trading212_connector,
+                    "configure_ecs_logging",
+                    side_effect=configure_with_permission_error,
+                ),
+            ):
+                paths = configure_logging(debug=False)
+
+            self.assertEqual(paths["errors"], state_home / "portfolio-studio" / "logs" / "errors.ndjson")
+            self.assertTrue(paths["errors"].exists())
+            handlers = {handler for logger in ALL_LOGGERS for handler in logger.handlers}
+            for logger in ALL_LOGGERS:
+                logger.handlers.clear()
+            for handler in handlers:
+                handler.close()
+
     def test_access_log_is_ecs_json_and_contains_no_credentials(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -532,8 +570,58 @@ class LocalSnapshotTests(unittest.TestCase):
                 records = load_snapshots()
                 raw = (root / "portfolio-snapshots.json").read_text(encoding="utf-8")
         self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["schemaVersion"], SNAPSHOT_SCHEMA_VERSION)
         self.assertEqual(records[0]["totalValue"], 1250)
         self.assertNotIn("MUST_NOT_BE_STORED", raw)
+
+    def test_legacy_snapshot_is_migrated_and_future_schema_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "portfolio-snapshots.json"
+            path.write_text(json.dumps([
+                {"date": "2026-09-19", "totalValue": 100},
+                {"schemaVersion": 999, "date": "2026-09-20", "totalValue": 200},
+            ]), encoding="utf-8")
+            with patch("server.trading212_connector.SNAPSHOT_FILE", path):
+                records = load_snapshots()
+        self.assertEqual(records, [{
+            "schemaVersion": SNAPSHOT_SCHEMA_VERSION,
+            "date": "2026-09-19",
+            "totalValue": 100,
+        }])
+
+    def test_concurrent_snapshot_writes_do_not_lose_days(self):
+        errors = []
+        errors_lock = threading.Lock()
+
+        def write_snapshot(day):
+            try:
+                save_daily_snapshot({
+                    "syncedAt": f"2026-09-{day:02d}T12:00:00+00:00",
+                    "account": {"currency": "EUR", "totalValue": day},
+                    "positions": [],
+                })
+            except Exception as error:  # pragma: no cover - diagnostic de thread
+                with errors_lock:
+                    errors.append(error)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "portfolio-snapshots.json"
+            with patch("server.trading212_connector.LOCAL_DATA_DIR", root), patch("server.trading212_connector.SNAPSHOT_FILE", path):
+                threads = [threading.Thread(target=write_snapshot, args=(day,)) for day in range(1, 13)]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join(timeout=5)
+                records = load_snapshots()
+                raw = json.loads(path.read_text(encoding="utf-8"))
+
+        self.assertFalse(errors)
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(len(records), 12)
+        self.assertEqual(len(raw), 12)
+        self.assertEqual([item["date"] for item in records], sorted(item["date"] for item in records))
 
 
 if __name__ == "__main__":

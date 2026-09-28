@@ -12,17 +12,6 @@
   </div>
   <div class="filters">
    <input id="search" placeholder="Rechercher un ticker ou une société…"/>
-   <select id="status">
-    <option value="all">
-     Toutes les lignes
-    </option>
-    <option value="open">
-     Positions ouvertes
-    </option>
-    <option value="closed">
-     Positions clôturées
-    </option>
-   </select>
   </div>
   <div class="scroll mobile-long-table">
    <table class="data">
@@ -63,6 +52,26 @@
     <tbody id="lines">
     </tbody>
    </table>
+  </div>
+  <div class="position-pagination">
+   <p class="position-pagination-summary" aria-live="polite">
+    <span id="positionRangeStart">0</span>–<span id="positionRangeEnd">0</span>
+    <span>sur</span> <span id="positionResultCount">0</span> <span>lignes</span>
+   </p>
+   <label class="position-page-size">Lignes par page
+    <select id="positionPageSize">
+     <option value="30">30</option>
+     <option value="50">50</option>
+     <option value="100">100</option>
+    </select>
+   </label>
+   <div class="position-page-navigation" role="navigation" aria-label="Pagination du screener">
+    <button id="positionFirstPage" type="button" aria-label="Première page" title="Première page">«</button>
+    <button id="positionPreviousPage" type="button" aria-label="Page précédente" title="Page précédente">‹</button>
+    <span class="position-page-status" aria-live="polite">Page <strong id="positionCurrentPage">1</strong> <span>sur</span> <strong id="positionPageCount">1</strong></span>
+    <button id="positionNextPage" type="button" aria-label="Page suivante" title="Page suivante">›</button>
+    <button id="positionLastPage" type="button" aria-label="Dernière page" title="Dernière page">»</button>
+   </div>
   </div>
  </article>
  <article class="panel portfolio-heatmap-panel">

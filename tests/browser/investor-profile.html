@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests du profil investisseur</title></head>
+<body>
+ <pre id="results">Tests en cours…</pre>
+ <span id="profilePeriod"></span><span id="profileDataStatus"></span><p id="profileSummary"></p><div id="profileTraits"></div>
+ <span id="profileRiskBehaviorStatus"></span><svg id="profileRiskBehaviorChart"></svg><strong id="profileRiskBehaviorSummary"></strong>
+ <strong id="profileTradesPerMonth"></strong><small id="profileTradeCount"></small>
+ <strong id="profileActiveWeeks"></strong><small id="profileActiveWeeksDetail"></small>
+ <strong id="profileClosedHolding"></strong><small id="profileClosedHoldingDetail"></small>
+ <strong id="profileOpenHolding"></strong><small id="profileOpenHoldingDetail"></small>
+ <strong id="profileTurnover"></strong><small id="profileTurnoverDetail"></small>
+ <strong id="profileProfitFactor"></strong><small id="profileProfitFactorDetail"></small>
+ <strong id="profileVolatility"></strong><small id="profileVolatilityDetail"></small>
+ <strong id="profileMaxDrawdown"></strong><small id="profileMaxDrawdownDetail"></small>
+ <span id="profileHoldingStatus"></span><div id="profileHoldingDistribution"></div>
+ <span id="profilePositionCount"></span><b id="profileTopThree"></b><b id="profileEffectivePositions"></b>
+ <span id="profileAllocationStatus"></span><div id="profilePortfolioMap"></div>
+
+ <script src="../../assets/js/translations/en-gb.js"></script>
+ <script src="../../assets/js/i18n.js"></script>
+ <script src="../../assets/js/app/core.js"></script>
+ <script src="../../assets/js/domain/financial-calculations.js"></script>
+ <script src="../../assets/js/app/account-core.js"></script>
+ <script src="../../assets/js/app/chart-primitives.js"></script>
+ <script src="../../assets/js/app/dashboard-charts.js"></script>
+ <script src="../../assets/js/app/investor-profile.js"></script>
+ <script>
+  (() => {
+   const results = [], check = (condition, label) => results.push(`${condition ? 'PASS' : 'FAIL'} ${label}`);
+   try {
+    S.activeSource = 'api';
+    S.baseCurrency = 'EUR';
+    S.a = { months: ['2025-01','2025-02','2025-03','2025-04','2025-05','2025-06'].map(month => ({ month, pnl: 0, unknownAmounts: false })) };
+    S.data = [
+     { Action:'Market buy','Time (UTC)':'2025-01-02',Ticker:'AAA',Name:'Alpha Global ETF','No. of shares':'10',Total:'1000','Currency (Total)':'EUR' },
+     { Action:'Market sell','Time (UTC)':'2025-02-14',Ticker:'AAA',Name:'Alpha Global ETF','No. of shares':'4',Total:'520','Currency (Total)':'EUR',Result:'120','Currency (Result)':'EUR' },
+     { Action:'Market buy','Time (UTC)':'2025-02-20',Ticker:'BBB',Name:'Beta Quality Shares','No. of shares':'8',Total:'800','Currency (Total)':'EUR' },
+     { Action:'Market sell','Time (UTC)':'2025-03-18',Ticker:'BBB',Name:'Beta Quality Shares','No. of shares':'3',Total:'270','Currency (Total)':'EUR',Result:'-30','Currency (Result)':'EUR' },
+     { Action:'Market buy','Time (UTC)':'2025-04-04',Ticker:'AAA',Name:'Alpha Global ETF','No. of shares':'5',Total:'600','Currency (Total)':'EUR' },
+     { Action:'Market sell','Time (UTC)':'2025-05-21',Ticker:'AAA',Name:'Alpha Global ETF','No. of shares':'2',Total:'280','Currency (Total)':'EUR',Result:'40','Currency (Result)':'EUR' },
+     { Action:'Market buy','Time (UTC)':'2025-06-06',Ticker:'CCC',Name:'Commodities Basket','No. of shares':'4',Total:'500','Currency (Total)':'EUR' }
+    ];
+    const mockPerformance = { points: [
+     { month:'2025-01',timestamp:Date.UTC(2025,0,1),capital:10000,baseValue:10000,monthlyReturn:0 },
+     { month:'2025-01',timestamp:Date.UTC(2025,0,31),capital:10300,baseValue:10300,monthlyReturn:.03 },
+     { month:'2025-02',timestamp:Date.UTC(2025,1,28),capital:9800,baseValue:9800,monthlyReturn:-.0485 },
+     { month:'2025-03',timestamp:Date.UTC(2025,2,31),capital:9500,baseValue:9500,monthlyReturn:-.0306 },
+     { month:'2025-04',timestamp:Date.UTC(2025,3,30),capital:10100,baseValue:10100,monthlyReturn:.0632 },
+     { month:'2025-05',timestamp:Date.UTC(2025,4,31),capital:10600,baseValue:10600,monthlyReturn:.0495 },
+     { month:'2025-06',timestamp:Date.UTC(2025,5,30),capital:11000,baseValue:11000,monthlyReturn:.0377 }
+    ], gain:1000, cumulativeReturn:.1 };
+    performanceIndexData = () => mockPerformance;
+    profilePortfolioState = () => ({ date:'2025-06-30',currency:'EUR',totalValue:14900,positions:[
+     { key:'AAA',ticker:'AAA',name:'Alpha Global ETF',value:6200,type:'ETF' },
+     { key:'BBB',ticker:'BBB',name:'Beta Quality Shares',value:3300,type:'STOCK' },
+     { key:'CCC',ticker:'CCC',name:'Commodities Basket',value:1500,type:'COMMODITY' },
+     { key:'BND',ticker:'BND',name:'Vanguard USD Treasury Bond (Acc)',value:1200,type:'ETF' },
+     { key:'GLD',ticker:'GLD',name:'iShares Physical Gold',value:1000,type:'ETF' },
+     { key:'MNG',ticker:'MNG',name:'VanEck S&P Global Mining',value:900,type:'ETF' },
+     { key:'CMD',ticker:'CMD',name:'Bloomberg Enhanced Roll Yield Commodity Swap',value:800,type:'ETF' }
+    ] });
+
+    renderProfile();
+    check(document.querySelectorAll('.profile-trait').length === 4 && !document.querySelector('.profile-behavior-row'), 'le portrait qualitatif est rendu une seule fois');
+    check(document.querySelector('#profileTradesPerMonth').textContent.includes('/ mois') && document.querySelector('#profileActiveWeeks').textContent.includes('%'), 'activité et régularité sont regroupées sans perdre leurs mesures');
+    check(document.querySelector('#profileTurnover').textContent !== '—' && document.querySelector('#profileProfitFactor').textContent !== '—', 'la rotation et l’efficacité des ventes sont calculées');
+    check(document.querySelector('#profileVolatility').textContent !== '—' && document.querySelector('#profileMaxDrawdown').textContent.includes('-'), 'le risque observé est calculé sur l’historique complet');
+    check(Boolean(document.querySelector('#profileRiskBehaviorChart .profile-risk-line')) && document.querySelectorAll('#profileRiskBehaviorChart rect').length > 0, 'le drawdown et les décisions nettes partagent une chronologie');
+    check(Boolean(document.querySelector('#profileRiskBehaviorChart .chart-crosshair')) && Boolean(document.querySelector('#profileRiskBehaviorChart .chart-selection')), 'la courbe du profil expose un survol précis et compatible avec le tactile');
+    document.querySelector('#profileRiskBehaviorChart').dispatchEvent(new PointerEvent('pointermove', { bubbles:true, clientX:180, clientY:80, pointerType:'mouse' }));
+    const profileTooltip = document.querySelector('#chartTooltip'), tooltipText = profileTooltip?.textContent || '';
+    check(profileTooltip?.classList.contains('visible') && ['Drawdown','Achats','Ventes','Solde net'].every(label => tooltipText.includes(label)) && tooltipText.includes('%') && tooltipText.includes('€'), 'le survol affiche le mois, le drawdown et les montants d’achat et de vente');
+    check(document.querySelectorAll('.profile-holding-row').length === 2 && document.querySelectorAll('.profile-holding-segment').length === 8, 'les horizons ouverts et clôturés sont distribués en quatre tranches');
+    const allocationText = document.querySelector('#profilePortfolioMap').textContent,
+     miningGroup = [...document.querySelectorAll('.profile-asset-group')].find(group => group.textContent.includes('Global Mining'));
+    check(document.querySelectorAll('.profile-asset-group').length === 5 && ['ETF – Actions','ETF – Obligations','ETF – Métaux précieux','ETF – Matières premières','Actions'].every(label => allocationText.includes(label)), 'les ETF et les actions directes sont répartis en catégories distinctes');
+    check(miningGroup?.querySelector('header')?.textContent.includes('ETF – Actions'), 'un ETF de sociétés minières reste classé avec les ETF actions');
+    check(!document.querySelector('[id="profileRiskScore"]'), 'aucun score global de risque artificiel n’est produit');
+    PortfolioI18n.setLocale('en-GB');
+    renderProfile();
+    PortfolioI18n.refresh(document.body);
+    const englishTraits = document.querySelector('#profileTraits').textContent;
+    check(englishTraits.includes('Pace') && !englishTraits.includes('Cadence') && document.querySelector('#profileSummary').textContent.includes('factual view') && document.querySelector('#profilePortfolioMap').textContent.includes('Bond ETFs'), 'les libellés dynamiques du profil sont traduits en anglais');
+   } catch (error) {
+    results.push(`FAIL ${error.stack || error}`);
+   }
+   const failures = results.filter(line => line.startsWith('FAIL')).length;
+   results.push(`${failures} failure(s)`);
+   document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+   document.querySelector('#results').textContent = results.join('\n');
+  })();
+ </script>
+</body>
+</html>

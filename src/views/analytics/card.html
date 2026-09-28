@@ -1,57 +1,66 @@
-<section class="view" id="card">
-  <p class="view-period">Période affichée : <b id="cardPeriod">—</b></p>
+<section class="view card-dashboard" id="card">
+  <aside class="card-scope-note" role="note">
+    <span aria-hidden="true">🛈</span>
+    <p id="cardDataMessage"><b>Achats par carte uniquement.</b> Montants documentés dans l’export actif ; retraits et virements exclus.</p>
+    <strong id="cardPeriod">—</strong>
+    <span class="quality-status info" id="cardDataStatus">Données requises</span>
+  </aside>
 
-  <article class="panel card-coverage-panel">
-    <div class="head">
-      <div>
-        <h2>Carte Trading 212</h2>
-        <p>Dépenses et récompenses identifiées dans l’export actif</p>
+  <div class="card-main-grid">
+    <article class="panel card-chart-panel">
+      <div class="head">
+        <div>
+          <h2>Dépenses dans le temps</h2>
+          <p>Dépenses brutes, frais de carte et cashback documentés</p>
+        </div>
       </div>
-      <span class="quality-status info" id="cardDataStatus">Aucune opération</span>
-    </div>
-    <p id="cardDataMessage">Importez un export contenant des opérations « Card debit » ou « Cashback ».</p>
-  </article>
-
-  <section class="realized-cards card-summary-cards">
-    <article><small>Dépenses carte</small><strong id="cardSpend">—</strong><span id="cardSpendCount">—</span></article>
-    <article><small>Cashback reçu</small><strong id="cardCashback">—</strong><span id="cardCashbackCount">—</span></article>
-    <article><small>Coût net</small><strong id="cardNetCost">—</strong><span>Dépenses + frais − cashback</span></article>
-    <article><small>Taux de cashback</small><strong id="cardCashbackRate">—</strong><span>Cashback ÷ dépenses observées</span></article>
-    <article><small>Panier moyen</small><strong id="cardAverageSpend">—</strong><span>Par paiement documenté</span></article>
-    <article><small>Jours d’utilisation</small><strong id="cardActiveDays">—</strong><span id="cardFrequency">—</span></article>
-  </section>
-
-  <div class="grid card-analysis-grid">
-    <article class="panel wide">
-      <div class="head"><div><h2>Dépenses mensuelles</h2><p>Paiements, cashback et coût net observés</p></div></div>
-      <div id="cardMonthlyChart" class="card-monthly-chart"></div>
+      <svg id="cardMonthlyChart" role="img" aria-label="Dépenses par carte sur la période affichée"></svg>
+      <div class="card-chart-legend" aria-label="Légende du graphique des dépenses">
+        <span><i class="spend"></i>Dépenses carte</span>
+        <span><i class="fee"></i>Frais de carte</span>
+        <span><i class="cashback"></i>Cashback reçu</span>
+      </div>
     </article>
-    <article class="panel">
-      <h2>Catégories estimées</h2>
-      <p>Classement local d’après le libellé du commerçant</p>
-      <div id="cardCategories"></div>
+
+    <article class="panel card-indicators-panel">
+      <div class="head">
+        <div><h2>Bilan de la période</h2><p>Montant net, décomposition et rythme d’utilisation</p></div>
+      </div>
+      <table class="card-metrics-table">
+        <caption class="sr-only">Indicateurs des paiements par carte</caption>
+        <tbody>
+          <tr class="card-total-row"><th scope="row">Dépense nette<small>Dépenses + frais − cashback</small></th><td><strong id="cardNetCost">—</strong><small id="cardNetCostDetail">—</small></td></tr>
+          <tr class="card-calculation-row card-spend-row"><th scope="row"><span><i aria-hidden="true">+</i>Dépenses carte</span><small>Paiements documentés</small></th><td><strong id="cardSpend">—</strong><small id="cardSpendCount">—</small></td></tr>
+          <tr class="card-calculation-row card-fee-row"><th scope="row"><span><i aria-hidden="true">+</i>Frais de carte</span><small>Création ou remplacement</small></th><td><strong id="cardFees">—</strong><small id="cardFeeCount">—</small></td></tr>
+          <tr class="card-calculation-row card-cashback-row"><th scope="row"><span><i aria-hidden="true">−</i>Cashback reçu</span><small>Récompenses documentées</small></th><td><strong id="cardCashback">—</strong><small id="cardCashbackCount">—</small></td></tr>
+          <tr class="card-rate-start"><th scope="row"><span class="metric-label">Taux de cashback <button type="button" class="metric-info-trigger" aria-label="Explication : taux de cashback carte" aria-expanded="false" data-info="Cashback documenté divisé par les dépenses par carte calculables sur la période. Les frais sont exclus. Ce ratio observé n’est pas le taux contractuel et peut être décalé si une récompense est versée plus tard. Un montant non convertible le rend indisponible.">🛈</button></span><small>Cashback ÷ dépenses carte</small></th><td><strong id="cardCashbackRate">—</strong><small id="cardCashbackRateDetail">—</small></td></tr>
+          <tr><th scope="row">Paiement moyen<small>Montant moyen par débit carte</small></th><td><strong id="cardAverageSpend">—</strong><small id="cardAverageSpendDetail">—</small></td></tr>
+          <tr><th scope="row">Pic de dépense nette<small>Intervalle complet le plus élevé</small></th><td><strong id="cardPeakPeriod">—</strong><small id="cardPeakDetail">—</small></td></tr>
+        </tbody>
+      </table>
     </article>
   </div>
 
-  <div class="grid card-analysis-grid">
-    <article class="panel">
-      <h2>Principaux commerçants</h2>
-      <p>Cumul des paiements identifiables</p>
-      <div id="cardMerchants"></div>
-    </article>
-    <article class="panel wide">
+  <div class="card-bottom-grid">
+    <article class="panel card-categories-panel">
       <div class="head">
-        <div><h2>Dernières opérations</h2><p>Les libellés proviennent uniquement de l’export Trading 212</p></div>
-        <span class="badge" id="cardTransactionCount">0 opération</span>
+        <div><h2>Répartition par catégorie</h2><p>Catégorie exportée en priorité, estimation locale en repli</p></div>
+        <span class="quality-status info" id="cardCategoryStatus">—</span>
       </div>
-      <div class="scroll">
+      <div class="card-categories" id="cardCategories"></div>
+    </article>
+
+    <article class="panel card-transactions-panel">
+      <div class="head">
+        <div><h2>Opérations récentes</h2><p>Contrôle du commerçant, de la catégorie et du montant exportés</p></div>
+        <span class="quality-status info" id="cardTransactionCount">0 opération</span>
+      </div>
+      <div class="card-transaction-scroll">
         <table class="data card-transactions">
-          <thead><tr><th>Date</th><th>Type</th><th>Commerçant ou libellé</th><th>Catégorie estimée</th><th>Montant</th></tr></thead>
+          <thead><tr><th>Date</th><th>Nature</th><th>Commerçant ou libellé</th><th>Catégorie</th><th>Montant</th></tr></thead>
           <tbody id="cardTransactionRows"></tbody>
         </table>
       </div>
     </article>
   </div>
-
-  <aside class="card-method-note">Les catégories sont des estimations calculées dans le navigateur. Un libellé absent ou générique ne permet pas d’identifier le commerçant avec fiabilité.</aside>
 </section>

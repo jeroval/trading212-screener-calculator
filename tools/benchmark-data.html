@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Benchmark données</title></head>
+<body>
+  <pre id="results">Benchmark en cours…</pre>
+  <script src="../assets/js/app/core.js"></script>
+  <script>
+    (() => {
+      const requested = Number(new URLSearchParams(location.search).get('rows'));
+      const rowCount = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 250000) : 10000;
+      const source = ['ID,Action,Time (UTC),Ticker,No. of shares,Total,Currency (Total)'];
+      for (let index = 0; index < rowCount; index++) {
+        source.push(`${index},Market buy,2026-01-01T12:00:00Z,TEST,1,10,EUR`);
+      }
+      const csvStart = performance.now();
+      const parsed = csv(source.join('\n'));
+      const csvMilliseconds = performance.now() - csvStart;
+      const keyStart = performance.now();
+      const keys = occurrenceAwareKeys(parsed);
+      const keyMilliseconds = performance.now() - keyStart;
+      document.querySelector('#results').textContent = JSON.stringify({
+        rows: parsed.length,
+        uniqueKeys: new Set(keys).size,
+        csvMilliseconds: Number(csvMilliseconds.toFixed(2)),
+        deduplicationMilliseconds: Number(keyMilliseconds.toFixed(2)),
+        totalMilliseconds: Number((csvMilliseconds + keyMilliseconds).toFixed(2))
+      });
+    })();
+  </script>
+</body>
+</html>

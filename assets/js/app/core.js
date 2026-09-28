@@ -26,8 +26,10 @@ const S = {
         range: 12,
         sort: 'pnl',
         dir: -1,
-        filter: 'all',
         search: '',
+        positionPage: 1,
+        positionPageSize: 30,
+        tradingChartMode: 'result',
         expandedPositions: new Set(),
         interval: 'month',
         customRange: null,
@@ -35,6 +37,14 @@ const S = {
         privacy: false,
         live: null,
         apiActivity: null,
+        rowReferences: new WeakMap(),
+        qualityCache: null,
+        qualityCheckedRows: null,
+        qualityCheckedCurrency: '',
+        qualityCheckedAt: null,
+        runtimeDiagnostics: [],
+        qualityIssues: [],
+        qualityFilter: 'all',
         rebalanceTargets: {},
         connectorAvailable: false,
         connectorVersion: 0,
@@ -289,7 +299,14 @@ function baseAmount(row, field, baseCurrency = S.baseCurrency) {
     if (!currency) return null;
     if (currency === baseCurrency) return value;
     const rate = n(row['Exchange rate']);
-    return rate > 0 && Math.abs(rate - 1) > 1e-8 ? value / rate : null
+    if (!(rate > 0) || Math.abs(rate - 1) <= 1e-8) return null;
+    // Trading 212 exports income withholding in its source currency and gives
+    // the conversion into the account currency for that field. Transaction
+    // totals/results instead use the inverse quote (foreign units per base
+    // unit), so keep their existing division convention. Withholdings are
+    // rounded per cash event, matching the broker's annual EUR statement.
+    if (field === 'Withholding tax') return Math.round(value * rate * 100) / 100;
+    return value / rate
 }
 
 const currencyNumberPattern = String.raw`(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)(?:[,.]\d+)?`,
@@ -391,7 +408,22 @@ function csv(t) {
     let out = [],
         r = [],
         v = '',
-        q = false;
+        q = false,
+        recordNumber = 1,
+        sourceRecords = [];
+    const pushRow = () => {
+        if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
+        r.push(v);
+        if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
+        if (r.some(Boolean)) {
+            out.push(r);
+            sourceRecords.push(recordNumber);
+            if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)')
+        }
+        recordNumber++;
+        r = [];
+        v = ''
+    };
     for (let i = 0; i < t.length; i++) {
         let c = t[i];
         if (c === '"') {
@@ -406,25 +438,16 @@ function csv(t) {
             v = ''
         } else if (/\r|\n/.test(c) && !q) {
             if (c === '\r' && t[i + 1] === '\n') i++;
-            if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
-            r.push(v);
-            if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
-            if (r.some(Boolean)) out.push(r);
-            if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)');
-            r = [];
-            v = ''
+            pushRow()
         } else v += c
     }
     if (q) throw new Error('Guillemet CSV non fermé');
-    if (v || r.length) {
-        if (v.length > IMPORT_LIMITS.cellCharacters) throw new Error('Cellule CSV anormalement volumineuse');
-        r.push(v);
-        if (r.length > IMPORT_LIMITS.columns) throw new Error('Fichier CSV trop large (128 colonnes maximum)');
-        out.push(r)
-        if (out.length > IMPORT_LIMITS.rows + 1) throw new Error('Historique trop volumineux (250 000 opérations maximum)')
-    }
+    if (v || r.length) pushRow();
     let h = out.shift() || [];
-    return out.map(r => Object.fromEntries(h.map((x, i) => [x, r[i] || ''])))
+    sourceRecords.shift();
+    const rows = out.map(r => Object.fromEntries(h.map((x, i) => [x, r[i] || ''])));
+    Object.defineProperty(rows, 'sourceRecords', { value: sourceRecords });
+    return rows
 }
 
 const fingerprintFields = [
@@ -473,7 +496,11 @@ function parseCsvFile(file) {
         return Promise.reject(new Error(`${file.name} dépasse la limite de 25 Mo`))
     }
     if (location.protocol === 'file:' || typeof Worker === 'undefined' || typeof file.arrayBuffer !== 'function') {
-        return readCsvFile(file).then(csv)
+        return readCsvFile(file).then(text => {
+            const rows = csv(text), records = rows.sourceRecords || [];
+            rows.forEach((row, index) => S.rowReferences.set(row, { source: 'CSV', file: file.name, record: records[index] || index + 2 }));
+            return rows
+        })
     }
     return new Promise((resolve, reject) => {
         const worker = new Worker(`assets/js/workers/csv-worker.js?v=${ASSET_VERSION}`);
@@ -488,7 +515,11 @@ function parseCsvFile(file) {
         };
         worker.onmessage = finish(event => {
             if (event.data?.error) reject(new Error(event.data.error));
-            else resolve(Array.isArray(event.data?.rows) ? event.data.rows : [])
+            else {
+                const rows = Array.isArray(event.data?.rows) ? event.data.rows : [], records = event.data?.records || [];
+                rows.forEach((row, index) => S.rowReferences.set(row, { source: 'CSV', file: file.name, record: records[index] || index + 2 }));
+                resolve(rows)
+            }
         });
         worker.onerror = finish(() => reject(new Error(`Analyse CSV impossible : ${file.name}`)));
         file.arrayBuffer()
@@ -497,7 +528,40 @@ function parseCsvFile(file) {
     })
 }
 
+const ignoredQualityEvents = new Set([
+    'calculation_csv_import_failed', 'calculation_csv_parse_failed', 'calculation_quality_warning',
+    'calculation_amounts_excluded', 'dataset_rebuilt', 'application_loaded'
+]);
+
 function clientLog(level, event, details = {}) {
+    if (level === 'error' && !ignoredQualityEvents.has(event) && !String(event).startsWith('calculation_')) {
+        const inputSecrets = ['#apiKey', '#apiSecret'].map(selector => document.querySelector(selector)?.value).filter(Boolean),
+            rawMessage = String(details.message || ''),
+            safeMessage = inputSecrets.reduce((message, secret) => message.split(secret).join('[masqué]'), rawMessage).slice(0, 240),
+            titleByEvent = {
+                panel_render_error: `Erreur d’affichage · ${details.source || 'panneau'}`,
+                dashboard_javascript_error: 'Erreur JavaScript',
+                dashboard_unhandled_rejection: 'Opération asynchrone interrompue',
+                dashboard_history_sync_render_failed: 'Échec de synchronisation API',
+                dashboard_api_snapshot_failed: 'Échec de lecture API',
+                dashboard_api_connection_failed: 'Échec de connexion API',
+                dashboard_api_refresh_failed: 'Échec d’actualisation API'
+            },
+            runtimeItem = {
+                event: String(event || 'client_error').slice(0, 80),
+                level,
+                title: titleByEvent[event] || 'Erreur technique',
+                message: safeMessage,
+                source: /^panel_render_error$|^dashboard_(?:javascript_error|unhandled_rejection)$/.test(event) ? String(details.source || '').slice(0, 80) : '',
+                timestamp: new Date().toISOString()
+            },
+            runtimeKey = `${runtimeItem.event}|${runtimeItem.source}|${runtimeItem.message}`;
+        if (!S.runtimeDiagnostics.some(item => item.key === runtimeKey)) {
+            S.runtimeDiagnostics.push({ ...runtimeItem, key: runtimeKey });
+            if (S.runtimeDiagnostics.length > 100) S.runtimeDiagnostics.splice(0, S.runtimeDiagnostics.length - 100);
+            if (location.hash === '#api-report' && details.source !== 'api-report') requestAnimationFrame(() => typeof renderQualityDashboard === 'function' && renderQualityDashboard())
+        }
+    }
     if (location.protocol === 'file:') return;
     const payload = {
         level,

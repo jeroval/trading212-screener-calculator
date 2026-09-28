@@ -13,6 +13,7 @@ import csv
 import ipaddress
 import io
 import json
+import os
 import secrets
 import socket
 import threading
@@ -41,6 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG_DIR = ROOT / "logs"
 LOCAL_DATA_DIR = ROOT / "local-data"
 SNAPSHOT_FILE = LOCAL_DATA_DIR / "portfolio-snapshots.json"
+SNAPSHOT_SCHEMA_VERSION = 1
 CONNECTOR_VERSION = 8
 REFERENCE_CACHE_SECONDS = 86_400
 ACTIVITY_CACHE_SECONDS = 300
@@ -68,6 +70,7 @@ RATE_LIMIT_LOCK = threading.Lock()
 RATE_LIMIT_STATE: dict[str, dict[str, Any]] = {}
 REFERENCE_CACHE_LOCK = threading.Lock()
 REFERENCE_CACHE: dict[str, dict[str, Any]] = {}
+SNAPSHOT_WRITE_LOCK = threading.Lock()
 
 
 class Trading212Error(Exception):
@@ -745,6 +748,7 @@ def snapshot_record(snapshot: dict[str, Any]) -> dict[str, Any]:
     cash = account.get("cash") if isinstance(account.get("cash"), dict) else {}
     positions = snapshot.get("positions") if isinstance(snapshot.get("positions"), list) else []
     return {
+        "schemaVersion": SNAPSHOT_SCHEMA_VERSION,
         "date": str(snapshot.get("syncedAt", ""))[:10],
         "syncedAt": str(snapshot.get("syncedAt", "")),
         "currency": str(account.get("currency", "EUR"))[:8],
@@ -763,7 +767,17 @@ def load_snapshots() -> list[dict[str, Any]]:
     try:
         payload = json.loads(SNAPSHOT_FILE.read_text(encoding="utf-8"))
         if isinstance(payload, list):
-            return [item for item in payload if isinstance(item, dict) and item.get("date")][-3660:]
+            records = []
+            for item in payload:
+                if not isinstance(item, dict) or not item.get("date"):
+                    continue
+                # Les fichiers antérieurs à la v1 n'avaient pas de version.
+                # Ils ont la même structure utile et sont migrés à la lecture.
+                version = item.get("schemaVersion", SNAPSHOT_SCHEMA_VERSION)
+                if version != SNAPSHOT_SCHEMA_VERSION:
+                    continue
+                records.append({**item, "schemaVersion": SNAPSHOT_SCHEMA_VERSION})
+            return records[-3660:]
     except FileNotFoundError:
         pass
     except (OSError, json.JSONDecodeError):
@@ -775,20 +789,40 @@ def save_daily_snapshot(snapshot: dict[str, Any]) -> None:
     record = snapshot_record(snapshot)
     if not record["date"]:
         return
+    temporary: Path | None = None
     try:
-        records = load_snapshots()
-        by_date = {str(item.get("date")): item for item in records}
-        by_date[record["date"]] = record
-        LOCAL_DATA_DIR.mkdir(parents=True, exist_ok=True)
-        LOCAL_DATA_DIR.chmod(0o700)
-        temporary = SNAPSHOT_FILE.with_suffix(".tmp")
-        temporary.write_text(json.dumps([by_date[key] for key in sorted(by_date)], ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        temporary.chmod(0o600)
-        temporary.replace(SNAPSHOT_FILE)
-        SNAPSHOT_FILE.chmod(0o600)
+        # Le serveur traite les requêtes dans plusieurs threads. Le verrou couvre
+        # toute la séquence lecture-modification-écriture pour éviter une perte.
+        with SNAPSHOT_WRITE_LOCK:
+            records = load_snapshots()
+            by_date = {str(item.get("date")): item for item in records}
+            by_date[record["date"]] = record
+            LOCAL_DATA_DIR.mkdir(parents=True, exist_ok=True)
+            LOCAL_DATA_DIR.chmod(0o700)
+            temporary = SNAPSHOT_FILE.with_name(
+                f".{SNAPSHOT_FILE.name}.{secrets.token_hex(6)}.tmp"
+            )
+            temporary.write_text(
+                json.dumps(
+                    [by_date[key] for key in sorted(by_date)],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+                encoding="utf-8",
+            )
+            temporary.chmod(0o600)
+            temporary.replace(SNAPSHOT_FILE)
+            temporary = None
+            SNAPSHOT_FILE.chmod(0o600)
         LOGGER.debug("Instantané quotidien enregistré date=%s positions=%s", record["date"], len(record["positions"]))
     except OSError:
         LOGGER.exception("Écriture de l’instantané local impossible path=%s", SNAPSHOT_FILE)
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                LOGGER.debug("Nettoyage du fichier temporaire impossible path=%s", temporary)
 
 
 def report_ranges(start: date, end: date) -> list[tuple[date, date]]:
@@ -965,7 +999,17 @@ def history_worker(
 
 def configure_logging(debug: bool) -> dict[str, Path]:
     """Façade conservée pour le lanceur et les intégrations existantes."""
-    return configure_ecs_logging(LOG_DIR, debug, CONNECTOR_VERSION)
+    try:
+        return configure_ecs_logging(LOG_DIR, debug, CONNECTOR_VERSION)
+    except OSError:
+        state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        fallback_log_dir = state_home / "portfolio-studio" / "logs"
+        paths = configure_ecs_logging(fallback_log_dir, debug, CONNECTOR_VERSION)
+        LOGGER.warning(
+            "Le dossier de journaux du projet est inaccessible ; journaux déplacés vers %s",
+            fallback_log_dir,
+        )
+        return paths
 
 
 def run_server(port: int = 8000, open_browser: bool = True, debug: bool = False) -> None:

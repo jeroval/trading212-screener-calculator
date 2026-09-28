@@ -16,13 +16,40 @@
   const REVERSE_FRAGMENTS = FRAGMENTS.map(([fr, en]) => [en, fr])
     .sort((left, right) => right[0].length - left[0].length);
   const RULES = [
+    [/^([\d\s.,]+) \/ mois$/u, '$1 / month', /^([\d\s.,]+) \/ month$/u, '$1 / mois'],
+    [/^([\d\s.,]+)× \/ an$/u, '$1× / year', /^([\d\s.,]+)× \/ year$/u, '$1× / an'],
+    [/^(\d+) mois analysés$/u, '$1 months analysed', /^(\d+) months analysed$/u, '$1 mois analysés'],
+    [/^(\d+) mois observés$/u, '$1 months observed', /^(\d+) months observed$/u, '$1 mois observés'],
+    [/^Moyenne des dépôts observés sur 1 mois$/u, 'Average observed deposits over 1 month', /^Average observed deposits over 1 month$/u, 'Moyenne des dépôts observés sur 1 mois'],
+    [/^Moyenne des dépôts observés sur (\d+) mois$/u, 'Average observed deposits over $1 months', /^Average observed deposits over (\d+) months$/u, 'Moyenne des dépôts observés sur $1 mois'],
+    [/^Moyenne partielle des dépôts observés sur 1 mois$/u, 'Partial average of observed deposits over 1 month', /^Partial average of observed deposits over 1 month$/u, 'Moyenne partielle des dépôts observés sur 1 mois'],
+    [/^Moyenne partielle des dépôts observés sur (\d+) mois$/u, 'Partial average of observed deposits over $1 months', /^Partial average of observed deposits over (\d+) months$/u, 'Moyenne partielle des dépôts observés sur $1 mois'],
+    [/^(\d+) mois sous un sommet$/u, '$1 months below a peak', /^(\d+) months below a peak$/u, '$1 mois sous un sommet'],
+    [/^(\d+) opérations sur (\d+) mois$/u, '$1 transactions over $2 months', /^(\d+) transactions over (\d+) months$/u, '$1 opérations sur $2 mois'],
+    [/^(\d+) des (\d+) semaines$/u, '$1 of $2 weeks', /^(\d+) of (\d+) weeks$/u, '$1 des $2 semaines'],
+    [/^(\d+) rendement\(s\) mensuel\(s\)$/u, '$1 monthly return(s)', /^(\d+) monthly return\(s\)$/u, '$1 rendement(s) mensuel(s)'],
+    [/^(\d+) vente\(s\) · ([\d\s.,]+ %) gagnante\(s\)$/u, '$1 sale(s) · $2 winning', /^(\d+) sale\(s\) · ([\d\s.,]+ %) winning$/u, '$1 vente(s) · $2 gagnante(s)'],
+    [/^(\d+) vente\(s\) · (\d+) ouverte\(s\)$/u, '$1 sale(s) · $2 open', /^(\d+) sale\(s\) · (\d+) open$/u, '$1 vente(s) · $2 ouverte(s)'],
+    [/^([\d\s.,]+) j$/u, '$1 days', /^([\d\s.,]+) days$/u, '$1 j'],
     [/^(\d+) opération\(s\)$/u, '$1 operation(s)', /^(\d+) operation\(s\)$/u, '$1 opération(s)'],
     [/^(\d+) opérations$/u, '$1 transactions', /^(\d+) transactions$/u, '$1 opérations'],
     [/^(\d+) position\(s\) ouverte\(s\)$/u, '$1 open position(s)', /^(\d+) open position\(s\)$/u, '$1 position(s) ouverte(s)'],
     [/^(\d+) position\(s\)$/u, '$1 holding(s)', /^(\d+) holding\(s\)$/u, '$1 position(s)'],
     [/^(\d+) fichier\(s\)$/u, '$1 file(s)', /^(\d+) file\(s\)$/u, '$1 fichier(s)'],
     [/^(\d+) mois$/u, '$1 months', /^(\d+) months$/u, '$1 mois'],
+    [/^Moyenne des dépôts observés sur (\d+) mois$/u, 'Average observed deposits over $1 months', /^Average observed deposits over (\d+) months$/u, 'Moyenne des dépôts observés sur $1 mois'],
     [/^(\d+) ans$/u, '$1 years', /^(\d+) years$/u, '$1 ans'],
+    [/^Total : ([\d\s.,]+) %$/u, 'Total: $1%', /^Total: ([\d\s.,]+)%$/u, 'Total : $1 %'],
+    [/^(.+) libérés · (.+) restent à financer$/u, '$1 released · $2 remain to be funded', /^(.+) released · (.+) remain to be funded$/u, '$1 libérés · $2 restent à financer'],
+    [/^Ventes uniquement · retrait de (.+) couvert$/u, 'Sales only · withdrawal of $1 funded', /^Sales only · withdrawal of (.+) funded$/u, 'Ventes uniquement · retrait de $1 couvert'],
+    [/^Ajoutez ([\d\s.,]+) point\(s\) pour atteindre 100 %\.$/u, 'Add $1 percentage point(s) to reach 100%.', /^Add ([\d\s.,]+) percentage point\(s\) to reach 100%\.$/u, 'Ajoutez $1 point(s) pour atteindre 100 %.'],
+    [/^Retirez ([\d\s.,]+) point\(s\) pour atteindre 100 %\.$/u, 'Remove $1 percentage point(s) to reach 100%.', /^Remove ([\d\s.,]+) percentage point\(s\) to reach 100%\.$/u, 'Retirez $1 point(s) pour atteindre 100 %.'],
+    [/^Après (\d+) ans$/u, 'After $1 years', /^After (\d+) years$/u, 'Après $1 ans'],
+    [/^(\d+) ans · intérêts de la dernière année (.+)$/u, '$1 years · final-year interest $2', /^(\d+) years · final-year interest (.+)$/u, '$1 ans · intérêts de la dernière année $2'],
+    [/^([\d\s.,]+ %) du capital final$/u, '$1 of final capital', /^([\d\s.,]+ %) of final capital$/u, '$1 du capital final'],
+    [/^Après ([\d\s.,]+ %) d’inflation annuelle$/u, 'After $1 annual inflation', /^After ([\d\s.,]+ %) annual inflation$/u, 'Après $1 d’inflation annuelle'],
+    [/^([\d\s.,]+ %) à (\d+) ans · cible (.+)$/u, '$1 after $2 years · target $3', /^([\d\s.,]+ %) after (\d+) years · target (.+)$/u, '$1 à $2 ans · cible $3'],
+    [/^Année (\d+)$/u, 'Year $1', /^Year (\d+)$/u, 'Année $1'],
     [/^([\d\s.,]+) j \(~([\d\s.,]+) mois\)$/u, '$1 days (~$2 months)', /^([\d\s.,]+) days \(~([\d\s.,]+) months\)$/u, '$1 j (~$2 mois)'],
     [/^(.+\d) au (\d.+)$/u, '$1 to $2', /^(.+\d) to (\d.+)$/u, '$1 au $2'],
     [/^(\d+) opérations · (\d+) mois · (\d+) instruments$/u, '$1 transactions · $2 months · $3 instruments', /^(\d+) transactions · (\d+) months · (\d+) instruments$/u, '$1 opérations · $2 mois · $3 instruments'],
@@ -59,17 +86,29 @@
         return `${leading}${source.replace(pattern, requestedLocale === 'en-GB' ? enReplacement : frReplacement)}${trailing}`;
       }
     }
-    const fragments = requestedLocale === 'en-GB' ? FRAGMENTS : REVERSE_FRAGMENTS;
-    let translatedSource = source;
-    fragments.forEach(([from, to]) => {
-      if (translatedSource.includes(from)) translatedSource = translatedSource.split(from).join(to);
-    });
+    const fragments = requestedLocale === 'en-GB' ? FRAGMENTS : REVERSE_FRAGMENTS,
+      protectedFragments = requestedLocale === 'en-GB' ? REVERSE_FRAGMENTS : FRAGMENTS;
+    let translatedSource = '', cursor = 0;
+    while (cursor < source.length) {
+      const match = fragments.find(([from]) => source.startsWith(from, cursor)),
+        protectedMatch = protectedFragments.find(([target]) => source.startsWith(target, cursor));
+      if (protectedMatch && (!match || protectedMatch[0].length >= match[0].length)) {
+        translatedSource += protectedMatch[0];
+        cursor += protectedMatch[0].length;
+      } else if (match) {
+        translatedSource += match[1];
+        cursor += match[0].length;
+      } else {
+        translatedSource += source[cursor];
+        cursor++
+      }
+    }
     if (translatedSource !== source) return `${leading}${translatedSource}${trailing}`;
     return value;
   }
 
   function translateElement(element) {
-    if (!(element instanceof Element) || element.matches('script, style')) return;
+    if (!(element instanceof Element) || element.matches('script, style, [translate="no"]')) return;
     ['title', 'placeholder', 'aria-label', 'data-info'].forEach(attribute => {
       if (element.hasAttribute(attribute)) {
         const current = element.getAttribute(attribute);

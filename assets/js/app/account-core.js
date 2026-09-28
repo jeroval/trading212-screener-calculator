@@ -47,14 +47,16 @@ function setApiMessage(message, error = false) {
     const target = document.querySelector('#apiMessage');
     if (!target) return;
     target.textContent = message;
-    target.classList.toggle('negative', error)
+    target.classList.toggle('negative', error);
+    target.hidden = !error
 }
 
 function setHistoryMessage(message, error = false) {
     const target = document.querySelector('#apiHistoryMessage');
     if (!target) return;
     target.textContent = message;
-    target.classList.toggle('negative', error)
+    target.classList.toggle('negative', error);
+    target.hidden = !error;
 }
 
 function signedExternalFlow(row) {
@@ -182,14 +184,22 @@ function accountTotalValue() {
     return n(investments.currentValue) + n(cash.total ?? cash.availableToTrade)
 }
 
+let coverageDiagnosticsCache = null;
+
 function coverageDiagnostics() {
+    const opening = S.openingBalance || {},
+        snapshots = S.activeSource === 'api' ? S.live?.snapshots : null,
+        cached = coverageDiagnosticsCache;
+    if (cached?.rows === S.data && cached.source === S.activeSource && cached.currency === S.baseCurrency
+        && cached.confirmed === S.historyConfirmed && cached.openingDate === opening.date
+        && cached.openingValue === opening.value && cached.snapshots === snapshots) return cached.result;
     const ordered = [...S.data].filter(row => row['Time (UTC)']).sort((a, b) => new Date(a['Time (UTC)']) - new Date(b['Time (UTC)'])),
         first = ordered[0], last = ordered.at(-1),
-        snapshots = S.activeSource === 'api' && Array.isArray(S.live?.snapshots) ? S.live.snapshots : [],
-        firstSnapshot = snapshots.map(item => item.date).filter(Boolean).sort()[0] || '',
-        historyGaps = ordered.length ? dataQuality(ordered).insufficientHistory : 0,
+        snapshotRows = Array.isArray(snapshots) ? snapshots : [],
+        firstSnapshot = snapshotRows.map(item => item.date).filter(Boolean).sort()[0] || '',
+        historyGaps = ordered.length ? dataQuality(S.data, { includeRows: false }).insufficientHistory : 0,
         mode = S.openingBalance && ordered.length ? 'baseline' : S.historyConfirmed && ordered.length && !historyGaps ? 'complete' : ordered.length ? 'partial' : 'none';
-    return {
+    const result = {
         mode,
         first: String(first?.['Time (UTC)'] || '').slice(0, 10),
         last: String(last?.['Time (UTC)'] || '').slice(0, 10),
@@ -197,7 +207,13 @@ function coverageDiagnostics() {
         firstSnapshot,
         historyGaps,
         startsWithDeposit: first?.Action === 'Deposit'
-    }
+    };
+    coverageDiagnosticsCache = {
+        rows: S.data, source: S.activeSource, currency: S.baseCurrency,
+        confirmed: S.historyConfirmed, openingDate: opening.date, openingValue: opening.value,
+        snapshots, result
+    };
+    return result
 }
 
 function formatDay(value) {
@@ -260,7 +276,9 @@ function renderSourceAwareInterface() {
 function renderCoverage() {
     const status = document.querySelector('#coverageStatus');
     if (!status) return;
-    const coverage = coverageDiagnostics(), timeline = document.querySelector('#coverageTimeline');
+    const coverage = coverageDiagnostics(), timeline = document.querySelector('#coverageTimeline'),
+        panel = document.querySelector('#coveragePanel');
+    if (panel) panel.hidden = coverage.mode === 'none';
     document.querySelector('#coverageFirst').textContent = formatDay(coverage.first);
     document.querySelector('#coverageLast').textContent = formatDay(coverage.last);
     document.querySelector('#coverageSnapshot').textContent = formatDay(coverage.firstSnapshot);
@@ -270,29 +288,34 @@ function renderCoverage() {
     const settings = {
         complete: ['Historique confirmé', 'ok', 'Depuis l’ouverture', 'Les gains globaux peuvent être rapprochés avec la valeur actuelle. La confirmation reste sous votre responsabilité.'],
         baseline: S.openingBalanceMode === 'automatic'
-            ? ['Point de départ estimé', 'warn', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'Valeur initiale fixée automatiquement à 0 € à la date de la première opération importée. Modifiez-la si le compte existait déjà auparavant.']
-            : ['Période calculable', 'ok', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'La performance est calculée depuis la valeur initiale saisie. Les années antérieures restent hors périmètre.'],
-        partial: ['Historique partiel', 'warn', 'Activité uniquement', coverage.historyGaps ? `${coverage.historyGaps} vente(s) utilisent des quantités absentes de l’historique : la confirmation de complétude ne peut pas être retenue.` : coverage.startsWithDeposit ? 'Le premier événement est un dépôt, mais confirmez que cet export commence bien à l’ouverture du compte avant d’utiliser un gain global.' : 'Le début du compte ou sa valeur initiale manque. Les gains globaux et annualisés sont volontairement masqués.'],
+            ? ['Confirmer l’import complet', 'warn', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'L’export commence à la première opération détectée ; cette date peut être postérieure à l’ouverture du compte. Cochez « Historique complet depuis l’ouverture » uniquement si vous avez bien importé toute l’activité depuis l’ouverture. Sans confirmation, le calcul démarre à la première date détectée avec un capital initial de 0 € ; les apports, retraits et performances antérieurs ne sont pas comptés.']
+            : ['Période limitée', 'warn', `Depuis le ${formatDay(S.openingBalance?.date)}`, 'Le calcul utilise le point de départ saisi, mais ne confirme pas que l’historique couvre toute la période depuis l’ouverture. Confirmez l’historique si c’est bien le cas.'],
+        partial: ['Confirmer l’import complet', 'warn', 'Activité uniquement', coverage.historyGaps
+            ? 'Des ventes dépassent les quantités connues : des opérations manquent dans l’historique. Le point de départ reste la première date importée avec un capital initial de 0 €, et les résultats ne couvrent pas les opérations absentes.'
+            : 'L’export ne prouve pas qu’il commence à l’ouverture du compte. Confirmez uniquement s’il contient toute l’activité depuis cette date. Sans confirmation, le calcul part de la première date importée avec un capital initial de 0 € ; les mouvements antérieurs sont ignorés.'],
         none: ['Aucune donnée', 'info', 'Activité uniquement', 'Importez les opérations depuis l’ouverture, ou fournissez une valeur initiale datée.']
     }[coverage.mode];
     status.textContent = settings[0];
     status.className = `quality-status ${settings[1]}`;
+    status.hidden = settings[1] !== 'warn';
     document.querySelector('#coverageMode').textContent = settings[2];
-    document.querySelector('#coverageMessage').textContent = settings[3];
+    const coverageMessage = document.querySelector('#coverageMessage');
+    coverageMessage.textContent = settings[3];
+    coverageMessage.hidden = settings[1] !== 'warn';
     const performanceWarning = document.querySelector('#performanceCoverage'),
         performanceStatus = document.querySelector('#performanceCoverageStatus'),
         performanceDetail = document.querySelector('#performanceCoverageDetail');
     if (performanceWarning && performanceStatus && performanceDetail) {
         const performanceMessages = {
-            complete: 'Historique confirmé depuis l’ouverture du compte.',
-            baseline: `Performance calculable depuis le ${formatDay(S.openingBalance?.date)} avec une valeur initiale connue.`,
-            partial: 'Historique partiel : certaines performances globales restent volontairement indisponibles.',
+            complete: 'Depuis l’ouverture du compte.',
+            baseline: `Depuis le ${formatDay(S.openingBalance?.date)} · valeur initiale connue.`,
+            partial: 'Certaines performances globales restent indisponibles.',
             none: 'Importez un historique pour calculer la performance et le risque.'
         };
         performanceWarning.className = `performance-quality-bar ${settings[1]}`;
         performanceStatus.textContent = settings[0];
         performanceDetail.textContent = performanceMessages[coverage.mode]
-            + (S.a?.excludedAmounts ? ` ${S.a.excludedAmounts} montant(s) sans conversion fiable sont exclus.` : '')
+            + (S.a?.excludedAmounts ? ` · ${S.a.excludedAmounts} montant(s) sans conversion fiable.` : '')
     }
     if (coverage.historyGaps) S.historyConfirmed = false;
     document.querySelector('#historyComplete').checked = S.historyConfirmed;

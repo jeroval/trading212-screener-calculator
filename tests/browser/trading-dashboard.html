@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests du dashboard achats et ventes</title></head>
+<body>
+  <pre id="results">Tests en cours…</pre>
+  <input id="zoom" value="12">
+  <span id="activityPeriod"></span>
+  <aside id="tradingQualityNote"></aside>
+  <strong id="tradingNetResult"></strong><span id="tradingNetResultDetail"></span>
+  <strong id="tradingWeightedReturn"></strong>
+  <strong id="tradingWinRate"></strong><span id="tradingWinRateDetail"></span>
+  <strong id="tradingProfitFactor"></strong><span id="tradingProfitFactorDetail"></span>
+  <strong id="tradingGrossGains"></strong>
+  <strong id="tradingGrossLosses"></strong>
+  <strong id="tradingAverageWin"></strong>
+  <strong id="tradingAverageLoss"></strong>
+  <strong id="tradingExpectancy"></strong>
+  <div id="tradingChartMode">
+    <button class="active" data-trading-chart-mode="result" aria-pressed="true">Résultat réalisé</button>
+    <button data-trading-chart-mode="volume" aria-pressed="false">Achats / ventes</button>
+  </div>
+  <h2 id="tradingChartTitle"></h2><p id="tradingChartSubtitle"></p>
+  <svg id="tradingChart"></svg><div id="tradingChartLegend"></div>
+  <div id="realizedAttribution"></div>
+  <div id="tradeDistribution"></div>
+  <strong id="bestTrade"></strong><strong id="worstTrade"></strong>
+
+  <script src="../../assets/js/app/core.js"></script>
+  <script src="../../assets/js/domain/financial-calculations.js"></script>
+  <script src="../../assets/js/app/account-core.js"></script>
+  <script src="../../assets/js/app/chart-primitives.js"></script>
+  <script src="../../assets/js/app/dashboard-charts.js"></script>
+  <script src="../../assets/js/app/investor-profile.js"></script>
+  <script>
+    (() => {
+      const lines = [];
+      let failures = 0;
+      const check = (condition, label) => {
+        lines.push(`${condition ? 'PASS' : 'FAIL'} ${label}`);
+        if (!condition) failures++;
+      };
+      try {
+        S.range = 'max';
+        S.interval = 'month';
+        S.baseCurrency = 'EUR';
+        S.a = { months: [
+          { month: '2026-01' }, { month: '2026-02' }, { month: '2026-03' }
+        ] };
+        S.data = [
+          { Action: 'Deposit', 'Time (UTC)': '2026-01-01', Total: '10000', 'Currency (Total)': 'EUR' },
+          { Action: 'Dividend', 'Time (UTC)': '2026-01-05', Total: '50', 'Currency (Total)': 'EUR' },
+          { Action: 'Market buy', 'Time (UTC)': '2026-01-10', Ticker: 'AAA', Name: 'Alpha', Total: '1000', 'Currency (Total)': 'EUR' },
+          { Action: 'Market buy', 'Time (UTC)': '2026-02-10', Ticker: 'BBB', Name: 'Beta', Total: '100', 'Currency (Total)': 'USD' },
+          { Action: 'Market sell', 'Time (UTC)': '2026-01-20', Ticker: 'AAA', Name: 'Alpha', Total: '1100', 'Currency (Total)': 'EUR', Result: '100', 'Currency (Result)': 'EUR' },
+          { Action: 'Market sell', 'Time (UTC)': '2026-02-20', Ticker: 'BBB', Name: 'Beta', Total: '460', 'Currency (Total)': 'EUR', Result: '-40', 'Currency (Result)': 'EUR' },
+          { Action: 'Market sell', 'Time (UTC)': '2026-03-10', Ticker: 'CCC', Name: 'Gamma', Total: '200', 'Currency (Total)': 'EUR', Result: '0', 'Currency (Result)': 'EUR' },
+          { Action: 'Market sell', 'Time (UTC)': '2026-03-20', Ticker: 'DDD', Name: 'Delta', Total: '300', 'Currency (Total)': 'USD', Result: '30', 'Currency (Result)': 'USD' }
+        ];
+
+        renderTradingDashboard();
+        const data = tradingActivityData();
+        check(data.buyCount === 2 && data.saleCount === 4 && data.excludedBuys === 1 && data.excludedSales === 1, 'seuls les achats et ventes sont comptés et les conversions manquantes sont signalées');
+        check(data.metrics.netResult === 60 && data.metrics.count === 3, 'le dépôt et le dividende sont exclus du résultat réalisé');
+        check(data.metrics.grossGains === 100 && data.metrics.grossLosses === 40 && data.metrics.profitFactor === 2.5, 'les gains, pertes et le profit factor sont cohérents');
+        check(document.querySelector('#tradingNetResult').textContent.includes('60') && document.querySelector('#tradingQualityNote').textContent.includes('2 opération(s)'), 'les indicateurs et l’avertissement de qualité sont rendus');
+        check(document.querySelectorAll('.trading-attribution-row').length === 2, 'les contributions nulles ne surchargent pas l’attribution');
+        renderTradingAttribution({ lines: Array.from({ length: 12 }, (_, index) => ({
+          ticker: `T${index}`, name: `Instrument ${index}`, result: index < 6 ? 120 - index : -20 - index,
+          cost: 1000, count: 1, wins: index < 6 ? 1 : 0
+        })) });
+        check(document.querySelectorAll('.trading-attribution-row').length === 6, 'l’attribution reste limitée aux trois principaux gains et pertes');
+        check(document.querySelectorAll('.trade-distribution-bin').length === 7, 'la distribution comporte sept classes de rendement');
+        check(Boolean(document.querySelector('#tradingChart .trading-cumulative-line')), 'le graphique de résultat affiche le cumul net');
+        S.tradingChartMode = 'volume';
+        renderTradingChart(data);
+        check(document.querySelector('#tradingChart').getAttribute('aria-label').includes('achetés') && !document.querySelector('#tradingChart .trading-cumulative-line'), 'le mode achats et ventes remplace correctement le cumul réalisé');
+      } catch (error) {
+        failures++;
+        lines.push(`ERROR ${error.stack || error}`);
+      }
+      lines.push(`${failures} failure(s)`);
+      document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+      document.querySelector('#results').textContent = lines.join('\n');
+    })();
+  </script>
+</body>
+</html>

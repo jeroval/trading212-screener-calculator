@@ -38,8 +38,7 @@ Cette liste constitue un garde-fou de publication. Elle ne remplace pas une anal
 ## Validation
 
 ```powershell
-py -3 tools/build_views.py
-py -3 -m unittest discover -s tests -v
+py -3 tools/verify.py
 git diff --check
 git status --short
 ```

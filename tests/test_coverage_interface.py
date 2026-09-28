@@ -9,11 +9,16 @@ ROOT = Path(__file__).resolve().parent.parent
 VIEWS = ROOT / "src" / "views"
 VIEW_FILES = {path.stem: path for path in VIEWS.rglob("*.html")}
 APPLICATION_DIRECTORY = ROOT / "assets" / "js" / "app"
+DOMAIN_DIRECTORY = ROOT / "assets" / "js" / "domain"
+DOMAIN_MODULES = ("financial-calculations.js",)
 APPLICATION_MODULES = (
     "core.js",
+    "table-tools.js",
     "account-core.js",
     "trading212-api.js",
     "portfolio-data.js",
+    "quality-dashboard.js",
+    "chart-primitives.js",
     "dashboard-charts.js",
     "activity-card.js",
     "income-tax.js",
@@ -36,7 +41,7 @@ BUNDLE = ROOT / "assets" / "js" / "generated" / "views-bundle.js"
 CONNECTOR = ROOT / "server" / "trading212_connector.py"
 ECS_LOGGING = ROOT / "server" / "ecs_logging.py"
 WINDOWS_LAUNCHER = ROOT / "ouvrir-portfolio-studio-windows.cmd"
-LINUX_LAUNCHER = ROOT / "ouvrir-portfolio-studio-linux.sh"
+LINUX_LAUNCHER = ROOT / "ouvrir-portfolio-studio-linux.desktop"
 
 
 class CombinedJavaScriptSource:
@@ -46,10 +51,15 @@ class CombinedJavaScriptSource:
         self.directory = directory
 
     def read_text(self, encoding="utf-8"):
-        return "\n".join(
+        domain = [
+            (DOMAIN_DIRECTORY / name).read_text(encoding=encoding)
+            for name in DOMAIN_MODULES
+        ]
+        application = [
             (self.directory / name).read_text(encoding=encoding)
             for name in APPLICATION_MODULES
-        )
+        ]
+        return "\n".join(domain + application)
 
 
 APPLICATION = CombinedJavaScriptSource(APPLICATION_DIRECTORY)
@@ -108,7 +118,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("rows: 250000", worker)
         self.assertIn("if (quoted) throw new Error", worker)
 
-    def test_only_the_two_platform_launchers_are_exposed_at_project_root(self):
+    def test_only_one_launcher_per_platform_is_exposed_at_project_root(self):
         launcher_names = {
             path.name
             for path in ROOT.iterdir()
@@ -118,13 +128,21 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertFalse((ROOT / "launchers").exists())
 
         windows_source = WINDOWS_LAUNCHER.read_text(encoding="utf-8")
-        linux_source = LINUX_LAUNCHER.read_text(encoding="utf-8")
-        for source in (windows_source, linux_source):
-            self.assertIn("server", source)
-            self.assertIn("-m server.trading212_connector", source)
-            self.assertIn("/api/trading212/status", source)
+        desktop_source = LINUX_LAUNCHER.read_text(encoding="utf-8")
+        self.assertIn("server", windows_source)
+        self.assertIn("-m server.trading212_connector", windows_source)
+        self.assertIn("/api/trading212/status", windows_source)
         self.assertIn("where py", windows_source)
-        self.assertTrue(linux_source.startswith("#!/bin/sh"))
+        self.assertTrue(LINUX_LAUNCHER.stat().st_mode & 0o111)
+        self.assertIn("[Desktop Entry]", desktop_source)
+        self.assertIn("Exec=python3 -c", desktop_source)
+        self.assertIn("runpy.run_module('server.trading212_connector'", desktop_source)
+        self.assertIn("socket", desktop_source)
+        self.assertIn("Terminal=false", desktop_source)
+        self.assertIn("Actions=Stop;", desktop_source)
+        self.assertIn("Exec=pkill -f server.trading212_connector", desktop_source)
+        self.assertIn("Path=/home/jeroval/Github/trading212-calculator", desktop_source)
+        self.assertFalse((ROOT / "ouvrir-portfolio-studio-linux.sh").exists())
 
     def test_project_layout_and_javascript_module_order_are_explicit(self):
         shell = SHELL.read_text(encoding="utf-8")
@@ -132,6 +150,9 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertEqual(actual_modules, set(APPLICATION_MODULES))
         offsets = [shell.index(f"'assets/js/app/{name}'") for name in APPLICATION_MODULES]
         self.assertEqual(offsets, sorted(offsets))
+        domain_offsets = [shell.index(f"'assets/js/domain/{name}'") for name in DOMAIN_MODULES]
+        self.assertLess(shell.index("'assets/js/app/core.js'"), min(domain_offsets))
+        self.assertLess(max(domain_offsets), shell.index("'assets/js/app/account-core.js'"))
         for name in APPLICATION_MODULES:
             source = (APPLICATION_DIRECTORY / name).read_text(encoding="utf-8")
             self.assertTrue(source.startswith("'use strict';"), name)
@@ -187,7 +208,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("S.openingBalanceMode = 'automatic'", application)
         self.assertIn("S.openingBalanceMode = 'manual'", application)
         self.assertIn("S.openingBalanceMode = 'cleared'", application)
-        self.assertIn("Valeur initiale fixée automatiquement à 0 €", application)
+        self.assertIn("première date détectée avec un capital initial de 0 €", application)
 
     def test_translation_does_not_retranslate_text_already_in_target_language(self):
         i18n = I18N.read_text(encoding="utf-8")
@@ -196,18 +217,50 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Object.prototype.hasOwnProperty.call(REVERSE, source)", i18n)
         self.assertIn("if (alreadyTranslated) return value", i18n)
 
-    def test_data_quality_states_do_not_rely_on_colour_alone(self):
+    def test_source_import_page_is_compact_and_shows_only_actionable_issues(self):
         data_view = view_source("data")
         application = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "data-imports.css").read_text(encoding="utf-8")
-        for symbol, label in (("✔", "Conforme"), ("⚠", "À vérifier"), ("✖", "Bloquant"), ("ℹ", "Information")):
-            self.assertIn(symbol, data_view + application)
-            self.assertIn(label, data_view + application)
-        self.assertIn('role="status"', data_view)
+        self.assertIn('id="importOverview" hidden', data_view)
+        self.assertNotIn('id="qualityPanel"', data_view + application)
+        self.assertIn('<aside class="source-alert source-import-error" id="importErrorPanel" hidden role="alert"', data_view)
+        self.assertIn('id="coverageMessage" hidden', data_view)
+        self.assertIn('class="coverage-options"', data_view)
+        self.assertIn('Valider la date de départ', data_view)
+        self.assertIn('Renseigner une autre date de début', data_view)
+        self.assertIn('class="coverage-confirm-bubble"', data_view)
+        self.assertIn('border-left: 1px solid rgba(255, 255, 255, .78)', styles)
+        responsive = (ROOT / "assets" / "css" / "responsive.css").read_text(encoding="utf-8")
+        self.assertIn('@media(max-width:700px)', responsive)
+        self.assertIn('Confirmer l’import complet', application)
+        self.assertIn('L’export commence à la première opération détectée', application)
+        self.assertIn('les apports, retraits et performances antérieurs ne sont pas comptés', application)
+        self.assertIn('capital initial de 0 €', application)
+        self.assertIn('id="coveragePanel" hidden', data_view)
+        self.assertIn('id="importHistoryPanel" hidden', data_view)
+        self.assertIn('id="sourceDetails" hidden', data_view)
+        self.assertNotIn("<details", data_view)
+        self.assertIn('id="apiHistorySync"', data_view)
+        self.assertIn('id="historyComplete"', data_view)
+        self.assertIn('class="coverage-actions"', data_view)
+        self.assertNotIn("Contrôles automatiques réussis", data_view + application)
+        source_app = (APPLICATION_DIRECTORY / "account-core.js").read_text(encoding="utf-8") + (APPLICATION_DIRECTORY / "portfolio-data.js").read_text(encoding="utf-8")
+        self.assertNotIn("En attente de données", data_view + source_app)
+        self.assertIn("dataQuality(S.data, { includeRows: false }).checks", application)
+        self.assertIn("panel.hidden = !importFailures.length", application)
+        self.assertIn("summary.textContent = importFailures.length === 1", application)
+        self.assertIn("target.hidden = !error", application)
+        self.assertIn("status.hidden = true", application)
         self.assertIn('role="list"', data_view)
         self.assertIn('role="listitem"', application)
-        self.assertIn(".quality-icon", styles)
-        self.assertNotIn('<i aria-hidden="true"></i>', application)
+        self.assertIn(".source-alert", styles)
+        self.assertIn("@media(min-width:1101px) and (min-height:760px)", styles)
+        self.assertIn("main.workspace:has(#data.active)", styles)
+        self.assertIn("height: 100dvh", styles)
+        self.assertIn("@media(max-width:1100px)", styles)
+        self.assertIn("#data.active:has(#sourceDetails:not([hidden]))", styles)
+        self.assertIn("grid-template-rows: auto auto minmax(0, 1fr)", styles)
+        self.assertIn(".coverage-actions", styles)
 
     def test_ambiguous_metrics_have_hover_and_touch_explanations(self):
         summary = view_source("summary")
@@ -248,11 +301,53 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Le latent est exclu", application)
         self.assertIn(".metric-info-popover", styles)
 
+    def test_all_data_grids_have_shared_sort_and_column_filters(self):
+        table_tools = (APPLICATION_DIRECTORY / "table-tools.js").read_text(encoding="utf-8")
+        dashboard = (APPLICATION_DIRECTORY / "dashboard-charts.js").read_text(encoding="utf-8")
+        bootstrap = (APPLICATION_DIRECTORY / "bootstrap.js").read_text(encoding="utf-8")
+        core = (APPLICATION_DIRECTORY / "core.js").read_text(encoding="utf-8")
+        positions_view = view_source("positions")
+        styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
+        translations = translation_source()
+        data_tables = sum(source.count('class="data') for source in map(view_source, VIEW_FILES))
+
+        self.assertGreaterEqual(data_tables, 9)
+        self.assertIn("function initializeDataTableTools", table_tools)
+        self.assertIn("document.querySelectorAll('table.data')", table_tools)
+        self.assertIn("function registerDataTableAdapter", table_tools)
+        self.assertIn("function dataTableMatches", table_tools)
+        self.assertIn("!document.body.classList.contains('privacy-mode')", table_tools)
+        self.assertIn("sortButton.append(label, sortSymbol)", table_tools)
+        self.assertIn("sortSymbol.textContent = '▲▼'", table_tools)
+        self.assertIn("filterIcon.classList.add('table-filter-icon')", table_tools)
+        self.assertIn("search.type = 'search'", table_tools)
+        self.assertIn("checkbox.type = 'checkbox'", table_tools)
+        self.assertIn("'Mots-clés détectés'", table_tools)
+        self.assertIn("new MutationObserver", table_tools)
+        self.assertIn("if (sortSymbol.textContent !== symbol) sortSymbol.textContent = symbol", table_tools)
+        self.assertIn("const currentRows = dataTableRows(table), sameOrder", table_tools)
+        self.assertIn("initializeDataTableTools();", bootstrap)
+        self.assertNotIn(".data th[data-sort]", bootstrap)
+        self.assertNotIn('id="status"', positions_view)
+        self.assertIn('data-sort="status"', positions_view)
+        self.assertNotIn("document.querySelector('#status')", bootstrap)
+        self.assertNotIn("S.filter", core + dashboard + bootstrap)
+        self.assertIn('class="data position-operation-table"', dashboard)
+        self.assertIn("registerDataTableAdapter(table", dashboard)
+        self.assertIn("dataTableMatches(table, positionTableValues(line))", dashboard)
+        self.assertLess(dashboard.index("dataTableMatches(table, positionTableValues(line))"), dashboard.index("lines.slice(start, start + pageSize)"))
+        self.assertIn(".table-column-action", styles)
+        self.assertIn(".table-filter-popover", styles)
+        self.assertIn("'Filtrer par': 'Filter by'", translations)
+        self.assertIn("'Mots-clés détectés': 'Detected keywords'", translations)
+
     def test_expanded_performance_chart_uses_available_panel_space(self):
         application = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
-        self.assertIn("expanded ? Math.max(980, Math.round(svg.clientWidth || 980)) : 980", application)
-        self.assertIn("expanded ? Math.max(390, Math.round(svg.clientHeight || 390)) : 390", application)
+        self.assertIn("renderedWidth = Math.round(svg.clientWidth || 980)", application)
+        self.assertIn("renderedHeight = Math.round(svg.clientHeight || 300)", application)
+        self.assertIn("expanded ? Math.max(980, renderedWidth) : Math.max(640, renderedWidth)", application)
+        self.assertIn("expanded ? Math.max(390, renderedHeight) : Math.max(220, renderedHeight)", application)
         self.assertIn(".performance-main-panel.panel-expanded", styles)
         self.assertRegex(styles, r"(?s)\.performance-main-panel\.panel-expanded \.performance-index-chart\s*\{.*?flex:\s*1 1 auto")
 
@@ -271,6 +366,75 @@ class CoverageInterfaceTests(unittest.TestCase):
         for path in VIEWS.rglob("*.html"):
             self.assertEqual(views[path.stem], path.read_text(encoding="utf-8"))
 
+    def test_expandable_sections_use_left_chevrons_with_hover_and_keyboard_highlight(self):
+        responsive = (ROOT / "assets" / "css" / "responsive.css").read_text(encoding="utf-8")
+        features = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        data_styles = (ROOT / "assets" / "css" / "data-imports.css").read_text(encoding="utf-8")
+        styles = responsive + features + data_styles
+
+        self.assertIn("#viewHost details > summary::before", responsive)
+        self.assertIn("content: '›'", responsive)
+        self.assertIn("#viewHost details[open] > summary::before", responsive)
+        self.assertIn("details > summary:hover::before", responsive)
+        self.assertIn("details > summary:focus-visible::before", responsive)
+        self.assertIn(".reconciliation-group > summary", responsive)
+        self.assertIn(".coverage-settings > summary", responsive)
+        self.assertIn(".tax-audit-details > summary::before", responsive)
+        self.assertNotIn("content: '+'", styles)
+        self.assertNotIn("content: '−'", styles)
+        self.assertIn(".position-line-toggle:hover .position-chevron", responsive)
+
+    def test_projection_calculator_has_four_inputs_two_curves_and_no_tax_or_fees(self):
+        view = view_source("projections")
+        planning = (APPLICATION_DIRECTORY / "planning.js").read_text(encoding="utf-8")
+        bootstrap = (APPLICATION_DIRECTORY / "bootstrap.js").read_text(encoding="utf-8")
+        calculations = (ROOT / "assets" / "js" / "domain" / "financial-calculations.js").read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+
+        for control in ("projectionInitial", "projectionMonthly", "returnBase", "projectionYears"):
+            self.assertEqual(view.count(f'id="{control}"'), 1)
+        self.assertEqual(view.count("<input"), 4)
+        for obsolete in (
+            "projectionFees", "projectionTax", "withdrawalRate", "returnLow", "returnHigh",
+            "projectionIncome", "projectionScenarioSpread", "projectionInflation", "projectionTarget",
+            "projectionHorizonPresets", "sensitivityTable", "projectionRows",
+        ):
+            self.assertNotIn(f'id="{obsolete}"', view)
+
+        self.assertIn("finiteApiNumber(accountTotalValue())", planning)
+        self.assertIn("performance.xirr * 100", planning)
+        self.assertIn("capitalSource: liveCapital !== null ? 'api'", planning)
+        self.assertIn("returnSource: performanceReturn === null ? 'fallback'", planning)
+        self.assertIn("'performance-capped'", planning)
+        self.assertIn("function syncProjectionAutoValues()", planning)
+        self.assertIn("returnInput.dataset.projectionSource !== 'manual'", planning)
+        self.assertIn("function projectionMonthlyDepositDefaults()", planning)
+        self.assertIn("projectionCalendarMonthCount(startDate, coverage.last)", planning)
+        self.assertIn("amount > 0) deposits += amount", planning)
+        self.assertIn("monthlyInput.dataset.projectionSource !== 'manual'", planning)
+        self.assertIn("input.id === 'projectionMonthly') input.dataset.projectionSource = 'manual'", planning)
+        self.assertIn('id="projectionMonthlySource"', view)
+        self.assertIn("Moyenne partielle des dépôts observés", planning)
+        self.assertIn("applyProjectionDefaults(false)", bootstrap)
+        self.assertNotIn("afterTax", planning)
+        self.assertNotIn("q.fees", planning)
+        self.assertNotIn("q.tax", planning)
+        self.assertNotIn("q.withdrawal", planning)
+        self.assertIn("function projection(initial, monthly, years, annualReturn)", calculations)
+        self.assertIn("gains = balance - contributions", calculations)
+        self.assertIn("settings = [['contributions', '#6ea2ff'], ['balance', '#35d39e']]", planning)
+        self.assertIn("{ label: 'Capital total composé', value: money.format(point.balance)", planning)
+        self.assertNotIn("series.low", planning)
+        self.assertNotIn("series.high", planning)
+        self.assertNotIn("sensitivityTable", planning)
+
+        self.assertIn("height: 100dvh", styles)
+        self.assertIn("main.workspace:has(#projections.active)", styles)
+        self.assertIn("@media(max-width:850px)", styles)
+        self.assertRegex(styles, r"(?s)\.projection-input-grid input\s*\{.*?height:\s*46px")
+        self.assertIn("touch-action: pan-y", styles)
+        self.assertIn("document.addEventListener('portfolio:viewchange'", bootstrap)
+
     def test_partial_history_language_does_not_claim_total_performance(self):
         summary = view_source("summary")
         performance = view_source("performance")
@@ -278,8 +442,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn("Performance totale", summary)
         self.assertNotIn("Performance réalisée mensuelle", summary)
         self.assertNotIn("Résultats réalisés mois par mois", performance)
-        self.assertIn("Résultats réalisés mois par mois", activity)
-        self.assertIn("Ventes, revenus et frais documentés", activity)
+        self.assertIn("Résultats réalisés sur les ventes de titres uniquement", activity)
+        self.assertIn("Un achat ne produit ni gain ni perte avant sa vente", activity)
 
     def test_navigation_and_views_do_not_repeat_detailed_analyses(self):
         index = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -370,10 +534,32 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("S.expandedPositions.add(key)", bootstrap)
         self.assertIn(".position-summary-row.expanded", styles)
 
+    def test_position_screener_has_bounded_pagination(self):
+        positions_view = view_source("positions")
+        charts = (ROOT / "assets" / "js" / "app" / "dashboard-charts.js").read_text(encoding="utf-8")
+        bootstrap = (ROOT / "assets" / "js" / "app" / "bootstrap.js").read_text(encoding="utf-8")
+        core = (ROOT / "assets" / "js" / "app" / "core.js").read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        self.assertIn('id="positionPageSize"', positions_view)
+        self.assertEqual(positions_view.count('<option value="30">30</option>'), 2)
+        self.assertIn('<option value="50">50</option>', positions_view)
+        self.assertIn('<option value="100">100</option>', positions_view)
+        self.assertIn('id="positionFirstPage"', positions_view)
+        self.assertIn('id="positionPreviousPage"', positions_view)
+        self.assertIn('id="positionNextPage"', positions_view)
+        self.assertIn('id="positionLastPage"', positions_view)
+        self.assertIn("positionPage: 1", core)
+        self.assertIn("positionPageSize: 30", core)
+        self.assertIn("lines.slice(start, start + pageSize)", charts)
+        self.assertIn("Math.ceil(lines.length / pageSize)", charts)
+        self.assertIn("S.positionPage = 1", bootstrap)
+        self.assertIn(".position-pagination", styles)
+
     def test_currency_conversion_never_falls_back_to_an_artificial_rate(self):
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertNotIn("n(r['Exchange rate']) || 1", application)
-        self.assertIn("return rate > 0 && Math.abs(rate - 1) > 1e-8 ? value / rate : null", application)
+        self.assertIn("if (field === 'Withholding tax') return Math.round(value * rate * 100) / 100", application)
+        self.assertIn("return value / rate", application)
         self.assertIn("exclues des agrégats", application)
 
     def test_versioned_views_cannot_mix_with_a_newer_application(self):
@@ -419,7 +605,9 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("const uiLocale", application)
         self.assertIn("const FRAGMENTS", i18n)
         self.assertIn("const REVERSE_FRAGMENTS", i18n)
-        self.assertIn("translatedSource.split(from).join(to)", i18n)
+        self.assertIn("while (cursor < source.length)", i18n)
+        self.assertIn("protectedFragments.find", i18n)
+        self.assertIn("source.startsWith(from, cursor)", i18n)
         self.assertIn("['title', 'placeholder', 'aria-label', 'data-info']", i18n)
         self.assertIn("'Cashback': 'Cashback'", translations)
         self.assertIn("document.addEventListener('portfolio:languagechange'", application)
@@ -487,8 +675,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertEqual(conflicts, {})
 
     def test_maintained_api_report_controls_are_unique_and_read_only(self):
-        report = view_source("api-report")
-        identifiers = re.findall(r'id="([^"]+)"', report)
+        data = view_source("data")
+        identifiers = re.findall(r'id="([^"]+)"', data)
         required = {
             "apiQuotaRows", "apiEnrichedPositionRows", "apiPendingRows",
             "apiReconciliationRows", "apiActivityLoad", "apiHistoryDividends",
@@ -496,7 +684,31 @@ class CoverageInterfaceTests(unittest.TestCase):
         }
         self.assertTrue(required.issubset(identifiers))
         self.assertEqual(len(identifiers), len(set(identifiers)))
-        self.assertNotRegex(report, r'Créer|Annuler|Acheter|Vendre')
+        self.assertNotRegex(data, r'Créer|Annuler|Acheter|Vendre')
+
+    def test_quality_dashboard_keeps_api_diagnostics_in_data_and_keeps_drill_down(self):
+        report = view_source("api-report")
+        data = view_source("data")
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        shell = SHELL.read_text(encoding="utf-8")
+        application = APPLICATION.read_text(encoding="utf-8")
+        for identifier in (
+            "qualityOverviewTitle", "qualityMetricRows", "qualityIssueList",
+            "qualityDetailDialog", "qualityDatasetScope", "qualityRecheck",
+        ):
+            self.assertIn(f'id="{identifier}"', report)
+        self.assertIn('data-quality-filter="runtime"', report)
+        self.assertIn("affectedRowCount: affectedIndexes.size", application)
+        self.assertIn("detailCheckId: issue.checkId", application)
+        self.assertIn("QUALITY_PAGE_SIZE = 40", application)
+        self.assertIn("S.rowReferences.set(row", application)
+        self.assertIn("sourceRecords", application)
+        self.assertIn("Contrôle qualité", index)
+        self.assertNotIn(">Diagnostic API</button>", index)
+        self.assertIn("title: 'Contrôle qualité'", shell)
+        self.assertNotIn("api-diagnostics-details", report)
+        self.assertEqual(data.count('<details class="panel api-diagnostics-details">'), 1)
+        self.assertNotRegex(report, r"score\s*/\s*100|note globale")
 
     def test_every_hardcoded_id_selector_exists_in_the_assembled_interface(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8") + "\n" + "\n".join(
@@ -550,9 +762,10 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertNotIn("document.querySelector('#accountXirr')", application)
         self.assertNotIn("document.querySelector('#accountResidual')", application)
         self.assertIn('id="capitalMetricLabel"', summary)
-        self.assertIn('id="factorDetail"', activity)
+        self.assertIn('id="tradingProfitFactorDetail"', activity)
         self.assertNotIn("factor').textContent = l ? (g / l).toFixed(2) : '∞'", application)
-        self.assertIn("factor.textContent = 'Non borné'", application)
+        self.assertIn("factor.textContent = metrics.grossGains ? '∞' : '—'", application)
+        self.assertIn("Aucune perte sur la période", application)
         self.assertIn("Valeur totale API", application)
         self.assertIn("Résultat réalisé API", application)
         self.assertIn("Sur demande", report)
@@ -632,13 +845,15 @@ class CoverageInterfaceTests(unittest.TestCase):
         performance = view_source("performance")
         application = APPLICATION.read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
+        base_styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
+        feature_styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         identifiers = set(re.findall(r'id="([^"]+)"', profile))
         required = {
-            "profileSimpleReturn", "profileTradesPerMonth",
-            "profileActiveWeeks", "profileClosedHolding", "profileOpenHolding",
-            "profileAverageTradeReturn", "profileMedianTradeReturn",
-            "profileLargestPosition", "profileTopThree",
-            "profileEffectivePositions", "profileAllocation", "profileRiskChecks",
+            "profileTradesPerMonth", "profileActiveWeeks", "profileClosedHolding",
+            "profileOpenHolding", "profileTurnover", "profileProfitFactor",
+            "profileVolatility", "profileMaxDrawdown", "profileTraits",
+            "profileRiskBehaviorChart", "profileHoldingDistribution",
+            "profilePortfolioMap", "profileTopThree", "profileEffectivePositions",
         }
         self.assertTrue(required.issubset(identifiers))
         self.assertIn('id="performanceXirr"', performance)
@@ -648,34 +863,63 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("function profileXirr", application)
         self.assertIn("function renderPerformanceXirr", application)
         self.assertIn("function profileHoldingMetrics", application)
-        self.assertIn("Estimation FIFO", profile)
-        self.assertIn("Aucun score global", profile)
+        self.assertIn("rapprochement FIFO", profile)
+        self.assertIn("Comportement, décisions et risque observé", profile)
+        self.assertIn("Risque observé uniquement", profile)
+        self.assertEqual(profile.count('class="profile-kpi-table"'), 1)
+        self.assertIn("function profileDecisionTimeline", application)
+        self.assertIn("function renderProfileDecisionChart", application)
+        self.assertIn("enableChartHover(svg, hover, { left, right: W - right", application)
+        self.assertIn("{ label: 'Drawdown', value: P.format(point.drawdown || 0)", application)
+        self.assertIn("{ label: 'Achats', value: money.format(point.buyVolume)", application)
+        self.assertIn("{ label: 'Ventes', value: money.format(point.sellVolume)", application)
+        self.assertRegex(feature_styles, r'(?s)\.investor-profile-view \.panel\[data-expandable-panel="true"\]>\.head:first-child\s*\{[^}]*padding-right:\s*54px')
+        self.assertRegex(feature_styles, r'(?s)\.profile-drawdown-panel>svg\s*\{[^}]*min-height:\s*200px')
+        self.assertNotRegex(feature_styles, r'\.profile-drawdown-panel\s+svg\s*\{')
+        self.assertIn("function renderProfileHoldingDistribution", application)
+        self.assertIn("function renderProfilePortfolioMap", application)
+        self.assertIn("function profileInstrumentSearchText", application)
+        self.assertIn("representsCompanies", application)
+        for category in ("ETF – Actions", "ETF – Obligations", "ETF – Métaux précieux", "ETF – Matières premières"):
+            self.assertIn(category, application)
+        self.assertNotIn('id="profileSimpleReturn"', profile)
+        self.assertNotIn('id="profileAverageTradeReturn"', profile)
+        self.assertNotIn('id="profileMedianTradeReturn"', profile)
+        self.assertNotIn('id="profileMeanPosition"', profile)
         self.assertNotRegex(profile, r'id="profileRiskScore"')
+        self.assertRegex(base_styles, r"(?s)\.view:not\(\.active\)\s*\{\s*display:\s*none")
+        self.assertRegex(feature_styles, r"(?s)\.investor-profile-view\.active\s*\{[^}]*display:\s*grid")
+        self.assertNotRegex(feature_styles, r"(?s)\.investor-profile-view\s*\{[^}]*display:\s*grid")
+        self.assertIn("element.hidden = !active", shell)
+        self.assertNotIn("document.querySelectorAll('.view').forEach(x => x.classList.toggle", application)
 
     def test_performance_page_focuses_on_capital_performance_and_risk(self):
         performance = view_source("performance")
         application = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         required = {
-            "performanceCumulative", "performanceAnnualized",
+            "performanceCumulative", "performancePeriodGain",
             "performanceXirr", "performanceChart",
             "performanceChartMode", "performanceCoverageStatus", "performanceCoverageDetail",
             "performanceHeatmapHead", "performanceHeatmapRows", "performanceHeatmapSummary",
-            "performanceMaxDrawdown", "performanceCurrentDrawdown", "performanceVolatility",
+            "performanceVolatility",
             "performanceSharpe", "performanceProfitableMonths",
             "performanceDrawdownPeak", "performanceDrawdownTrough", "performanceDrawdownRecovery",
-            "performanceDrawdownLoss", "performanceRecoveryRequired",
+            "performanceDrawdownLoss", "performanceRecoveryRequired", "performanceDrawdownDiagram",
+            "performanceDrawdownDuration", "performanceDrawdownTroughLevel",
+            "performanceRecoveryDuration",
             "performanceMedianMonth", "performancePositiveStreak", "performanceNegativeStreak",
             "performanceCoverageRatio",
         }
         identifiers = set(re.findall(r'id="([^"]+)"', performance))
         self.assertTrue(required.issubset(identifiers))
-        self.assertNotIn("performancePeriodGain", identifiers)
+        self.assertIn("performancePeriodGain", identifiers)
         self.assertNotIn("performanceActivityChart", identifiers)
         self.assertNotIn("realizedAttribution", identifiers)
         self.assertNotIn('data-performance-chart', performance)
         self.assertIn("function performanceIndexData", application)
         self.assertIn("function performanceRiskMetrics", application)
+        self.assertIn("FinancialCalculations.capitalContext(data, risk)", application)
         self.assertIn("function renderPerformanceHeatmap", application)
         self.assertIn("point.monthlyReturn > result.monthlyReturn", application)
         self.assertIn("point.monthlyReturn < result.monthlyReturn", application)
@@ -703,13 +947,46 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("function renderPerformanceDashboard", application)
         self.assertIn("renderPerformanceChart(data)", application)
         self.assertIn('data-performance-mode="drawdown"', performance)
-        self.assertIn('class="panel performance-advanced"', performance)
-        self.assertIn("Indicateurs complémentaires", performance)
+        self.assertIn('class="panel performance-indicators-panel"', performance)
+        self.assertIn('class="performance-indicator-list"', performance)
+        self.assertIn('class="performance-drawdown-diagram"', performance)
+        self.assertIn('class="performance-drawdown-fall"', performance)
+        self.assertIn('class="performance-drawdown-rise"', performance)
+        self.assertIn('class="performance-drawdown-phase fall"', performance)
+        self.assertIn('class="performance-drawdown-phase rise"', performance)
+        self.assertIn("P.format(1 + risk.maximumDrawdown)", application)
+        self.assertNotIn('class="performance-kpis"', performance)
+        self.assertNotIn('class="panel performance-drawdown-panel"', performance)
+        self.assertNotIn('class="panel performance-advanced"', performance)
         self.assertIn('class="performance-estimation-warning"', performance)
-        self.assertIn("Attention — performance historique estimée", performance)
+        self.assertIn('class="performance-estimation-message"', performance)
+        self.assertIn('id="performanceCoverage"', performance)
+        self.assertIn("@media(min-width:851px)", styles)
+        self.assertIn("repeat(auto-fit, minmax(min(100%, 500px), 1fr))", styles)
+        self.assertNotIn("minmax(570px", styles)
+        self.assertIn("@media(min-width:1250px)", styles)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", styles)
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-main-panel\s*\{\s*order:\s*1")
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-indicators-panel\s*\{\s*order:\s*2")
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-heatmap-panel\s*\{\s*order:\s*3")
+        self.assertRegex(styles, r"(?s)#performance\.active :is\(\.performance-main-panel, \.performance-heatmap-panel\)\s*\{\s*grid-column:\s*1 / span 2")
+        self.assertRegex(styles, r"(?s)#performance\.active \.performance-indicators-panel\s*\{\s*grid-column:\s*3;\s*grid-row:\s*2 / span 2")
+        self.assertIn("Performance historique estimée", performance)
         self.assertNotIn("performance-method-note", performance)
         self.assertNotIn("Comprendre la méthode et ses limites", performance)
-        self.assertIn("Écart actuel au sommet", performance)
+        self.assertNotIn('id="performanceMaxDrawdown"', performance)
+        self.assertNotIn('id="performanceCurrentDrawdown"', performance)
+        self.assertNotIn('id="performanceAnnualized"', performance)
+        self.assertNotIn('id="performanceDrawdownCapital"', performance)
+        self.assertNotIn('id="performanceRecoveryDurationStatus"', performance)
+        self.assertIn('class="performance-end-label"', application)
+        self.assertIn("p = { l: 64, r: 96", application)
+        self.assertIn("renderedWidth = Math.round(svg.clientWidth", application)
+        self.assertIn("window.addEventListener('resize'", application)
+        self.assertIn("requestAnimationFrame(() => renderPerformanceChart())", application)
+        self.assertIn("function performanceDurationLabel", application)
+        self.assertIn("style: 'unit', unit, unitDisplay: 'long'", application)
+        self.assertIn("drawdownDiagram.classList.toggle('unrecovered'", application)
         self.assertNotIn("performance-risk-section", performance)
         self.assertIn("point.baseValue / runningPeak - 1", application)
         self.assertNotIn('id="performanceBestMonth"', performance)
@@ -719,24 +996,117 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("main.workspace:has(#performance.active)", styles)
         self.assertIn("calc(100dvh - 510px)", styles)
 
-    def test_gains_losses_page_contains_realized_results_and_flows(self):
+    def test_gains_losses_page_is_limited_to_security_trades(self):
         activity = view_source("activity")
+        application = APPLICATION.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         identifiers = set(re.findall(r'id="([^"]+)"', activity))
         required = {
-            "flowChart", "flowMetric", "performanceActivityChart", "perfMetric",
-            "realizedPct", "tradeWinRate", "avgWin", "avgLoss", "payoff",
-            "expectancy", "realizedAttribution", "bestTrade", "worstTrade",
+            "tradingNetResult", "tradingWeightedReturn", "tradingWinRate", "tradingProfitFactor",
+            "tradingChart", "tradingChartMode", "tradingGrossGains", "tradingGrossLosses",
+            "tradingAverageWin", "tradingAverageLoss", "tradingExpectancy",
+            "realizedAttribution", "tradeDistribution", "bestTrade", "worstTrade",
         }
         self.assertTrue(required.issubset(identifiers))
+        self.assertNotIn("flowChart", identifiers)
+        self.assertNotIn("performanceActivityChart", identifiers)
+        self.assertNotIn("actionsBreakdown", identifiers)
+        self.assertNotIn("trading-kpis", activity)
+        self.assertIn('class="trading-metrics-table"', activity)
+        self.assertEqual(len(re.findall(r"<tr\b", activity)), 7)
+        self.assertEqual(activity.count('class="trading-metric-pair"'), 2)
+        self.assertNotIn('id="tradingPayoff"', activity)
+        self.assertNotIn("querySelector('#tradingPayoff')", application)
+        self.assertNotIn("Dépôts", activity)
+        self.assertNotIn("Dividendes", activity)
+        self.assertIn("function tradingActivityData", application)
+        self.assertIn("action !== 'Market buy' && action !== 'Market sell'", application)
+        self.assertIn("FinancialCalculations.realizedTradingMetrics(trades)", application)
+        self.assertIn("function renderTradingChart", application)
+        self.assertIn("function renderTradingAttribution", application)
+        self.assertIn("function renderTradeDistribution", application)
+        self.assertIn("main.workspace:has(#activity.active)", styles)
+        self.assertIn("grid-template-rows: auto minmax(195px, 1.7fr) minmax(175px, .7fr)", styles)
+        self.assertIn("#activity.active #tradingChart", styles)
+        self.assertNotIn("function activityBars", application)
+        self.assertNotIn("function realizedInsights", application)
+
+    def test_costs_page_separates_trading_friction_from_income_withholding(self):
+        costs = view_source("costs")
+        application = APPLICATION.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        for identifier in (
+            "costPeriod", "costQualityStatus", "costChart", "allCosts",
+            "taxCosts", "withholdingCosts", "transactionTaxCosts", "fxCosts", "otherCosts", "totalCostRate", "peakCostPeriod",
+            "currencyCount", "currencyRows",
+        ):
+            self.assertIn(f'id="{identifier}"', costs)
+        self.assertNotIn('id="costMetric"', costs)
+        self.assertNotIn('id="costTypes"', costs)
+        self.assertNotIn('class="realized-cards"', costs)
+        self.assertNotIn("all / volume", application)
+        self.assertIn("tradingCosts / volume", application)
+        self.assertIn("class=\"cost-stack-segment\"", application)
+        self.assertIn("componentRows.forEach", application)
+        self.assertIn('id="costComponentRows"', costs)
+        self.assertEqual(costs.count('data-cost-component="'), 4)
+        self.assertEqual(costs.count('data-cost-series'), 4)
+        self.assertIn("[data-cost-series]", application)
+        self.assertNotIn('id="costChartLegend"', costs)
+        self.assertNotIn('cost-fx-fill', application)
+        self.assertIn("labelCount = Math.min(8, buckets.length)", application)
+        self.assertIn("main.workspace:has(#costs.active)", styles)
+        self.assertIn("grid-template-rows: auto minmax(275px, 1.6fr) minmax(155px, .72fr)", styles)
 
     def test_dividends_page_separates_cash_and_lending_interest(self):
         dividends = view_source("dividends")
         application = APPLICATION.read_text(encoding="utf-8")
-        for identifier in ("interestTotal", "cashInterestTotal", "lendingInterestTotal", "interestChart", "interestRows"):
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        for identifier in (
+            "incomePeriod", "incomeChart", "incomeCoverageStatus", "incomeReceivedTotal",
+            "dividendTotal", "netDividendTotal", "netDividendDetail", "interestTotal", "cashInterestTotal", "lendingInterestTotal",
+            "dividendTax", "dividendCapitalYield", "dividendCapitalYieldDetail", "annualizedDividendYield",
+            "annualizedDividendYieldDetail", "monthlyIncomeAvg", "dividendPayers",
+            "withholdingCountryCount", "withholdingCountries", "incomePaymentType", "incomePaymentRows",
+        ):
             self.assertIn(f'id="{identifier}"', dividends)
+        self.assertEqual(dividends.count('class="income-metrics-table"'), 1)
+        self.assertEqual(len(re.findall(r"<tr\b", dividends)), 9)
+        self.assertEqual(dividends.count('class="income-calculation-row'), 4)
+        self.assertIn('class="income-calculation-row income-negative-row"', dividends)
+        self.assertIn('class="income-total-row income-primary-metric"', dividends)
+        self.assertLess(dividends.index('id="incomeReceivedTotal"'), dividends.index('id="dividendTotal"'))
+        self.assertIn(".income-metrics-table .income-calculation-row th::before", styles)
+        self.assertIn("padding-left: 30px", styles)
+        self.assertIn("cashback exclu", dividends)
+        self.assertNotIn('class="realized-cards"', dividends)
+        self.assertNotIn('id="interestChart"', dividends)
+        self.assertNotIn('id="dividendChart"', dividends)
+        self.assertNotIn('id="dividendRows"', dividends)
         self.assertIn("/^Interest on cash$/i.test(action)", application)
         self.assertIn("/^Lending interest$/i.test(action)", application)
+        self.assertIn("/cashback/i.test(action)", application)
         self.assertIn("interestEvents", application)
+        self.assertIn("function renderIncomeTimeline", application)
+        self.assertIn("enableChartHover(svg, hover", application)
+        self.assertIn("receivedTotal = netDividends + interestTotal", application)
+        self.assertIn("grid-template-rows: auto minmax(280px, 1.55fr) minmax(175px, .72fr)", styles)
+        self.assertNotIn('data-tax=', dividends)
+        self.assertNotIn('id="taxMode"', dividends)
+        self.assertNotIn('id="taxRate"', dividends)
+        self.assertNotIn('id="incomeTaxNotice"', dividends)
+        self.assertNotIn("S.taxMode", application)
+        self.assertIn("gross = net + tax", application)
+        self.assertNotIn("flat: gross *", application)
+        self.assertIn("function dividendCountryFromIsin", application)
+        self.assertIn("function timeWeightedInvestedCapital", application)
+        self.assertIn("function annualizeDividendYield", application)
+        self.assertIn("exposure += capital * (item.timestamp - cursor)", application)
+        self.assertNotIn("grossDividends / openCost", application)
+        self.assertIn("months[event.month].dividends += event.gross", application)
+        self.assertIn("country.tax / country.gross", application)
+        self.assertIn("grid-template-columns: minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.25fr)", styles)
+        self.assertIn("main.workspace:has(#dividends.active)", styles)
 
     def test_summary_current_value_is_not_duplicated_and_allocation_uses_names(self):
         summary = view_source("summary")
@@ -771,24 +1141,33 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("position.walletImpact?.currentValue", application)
         self.assertNotIn("d.dataset.total", application)
 
-    def test_card_dashboard_separates_spending_cashback_and_estimated_categories(self):
+    def test_card_dashboard_prioritizes_exported_categories_and_avoids_redundant_metrics(self):
         card = view_source("card")
         application = APPLICATION.read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "card.css").read_text(encoding="utf-8")
         identifiers = set(re.findall(r'id="([^"]+)"', card))
         required = {
             "cardSpend", "cardCashback", "cardNetCost", "cardCashbackRate",
-            "cardAverageSpend", "cardActiveDays", "cardMonthlyChart",
-            "cardCategories", "cardMerchants", "cardTransactionRows",
+            "cardAverageSpend", "cardFees", "cardPeakPeriod", "cardMonthlyChart",
+            "cardCategories", "cardCategoryStatus", "cardTransactionRows",
         }
         self.assertTrue(required.issubset(identifiers))
         self.assertEqual(len(identifiers), len(set(identifiers)))
         self.assertIn("'card'", shell)
+        self.assertIn('class="view card-dashboard"', card)
+        self.assertIn('class="card-main-grid"', card)
+        self.assertNotIn('id="cardMerchants"', card)
+        self.assertNotIn('id="cardActiveDays"', card)
         self.assertIn("function renderCardDashboard", application)
+        self.assertIn("function renderCardTimeline", application)
         self.assertIn("row.Action === 'Card debit'", application)
         self.assertIn("/cashback/i.test", application)
         self.assertIn("function cardCategory", application)
-        self.assertIn("estimations calculées dans le navigateur", card)
+        self.assertIn("row['Merchant category']", application)
+        self.assertIn("Catégorie exportée en priorité, estimation locale en repli", card)
+        self.assertIn("main.workspace:has(#card.active)", styles)
+        self.assertIn("height: 100dvh", styles)
 
     def test_api_only_mode_hides_csv_summary_indicators(self):
         summary = view_source("summary")
@@ -835,7 +1214,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn('log_directory / "dashboard.ndjson"', ecs_logging)
 
     def test_chart_tooltip_wraps_long_values_without_overlapping_labels(self):
-        charts = (APPLICATION_DIRECTORY / "dashboard-charts.js").read_text(encoding="utf-8")
+        charts = APPLICATION.read_text(encoding="utf-8")
         styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
         self.assertIn("value.length > 26", charts)
         self.assertIn("class=\"long-value\"", charts)
@@ -846,23 +1225,83 @@ class CoverageInterfaceTests(unittest.TestCase):
     def test_rebalance_tool_is_complete_and_never_places_orders(self):
         view = view_source("rebalance")
         application = APPLICATION.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         identifiers = set(re.findall(r'id="([^"]+)"', view))
         required = {
             "rebalanceMode", "rebalanceContribution", "rebalanceMinimum",
             "rebalanceUseCash", "rebalanceRows", "rebalanceTargetTotal",
-            "rebalanceCurrent",
+            "rebalanceCurrent", "rebalanceCashAmount",
             "rebalanceDriftBefore", "rebalanceDriftAfter",
+            "rebalanceDriftBeforeBar", "rebalanceDriftAfterBar",
+            "rebalanceScoreBefore", "rebalanceScoreAfter",
+            "rebalanceBalanceStatusBefore", "rebalanceBalanceStatusAfter",
+            "rebalanceProjectedValue", "rebalanceActionValue", "rebalanceBalanceValue",
         }
         self.assertTrue(required.issubset(identifiers))
+        self.assertEqual(view.count("<th>"), 5)
+        self.assertIn("Rééquilibrer simplement", view)
+        self.assertIn("Modifiez uniquement la colonne « Cible ».", view)
         self.assertIn("function calculateRebalancePlan", application)
+        self.assertIn("function rebalanceDisplayTicker", application)
+        self.assertIn("replace(/_EQ$/u, '')", application)
+        self.assertIn("details.name || details.shortName || instrument.name", application)
+        self.assertIn('<td class="rebalance-instrument"><b>${e(line.name)}</b>', application)
         self.assertIn("mode === 'full'", application)
         self.assertIn("mode === 'buy'", application)
+        self.assertIn("mode === 'sell'", application)
+        self.assertIn('<option value="sell">Retirer uniquement</option>', view)
+        self.assertIn("unfundedWithdrawal", application)
+        self.assertIn("surpluses.forEach(item => trades.set(item.key, -item.value * scale))", application)
         self.assertIn("buys > funds", application)
         self.assertNotRegex(application, r"connectorRequest\(['\"]orders")
         self.assertNotIn("rebalanceStrategic", view)
         self.assertNotIn("strategicTargets", application)
-        self.assertIn("Résultat de la simulation", view)
-        self.assertIn("uniquement les cibles saisies par l’utilisateur", application)
+        self.assertNotIn("Sens de l’écart", view)
+        self.assertIn("Aucun ordre n’est envoyé", application)
+        self.assertIn(".rebalance-hero-meta", styles)
+        self.assertIn('<div class="rebalance-layout">', view)
+        self.assertIn('<div class="rebalance-main-column">', view)
+        self.assertIn("Simulation de rééquilibrage", view)
+        self.assertNotIn("Définir l’opération", view)
+        self.assertNotIn("Lire le résultat", view)
+        self.assertEqual(view.count('class="rebalance-section-title"'), 3)
+        self.assertIn("Ajuster le portefeuille", view)
+        self.assertIn('aria-describedby="rebalanceAmountHelp"', view)
+        self.assertIn('class="rebalance-control-actions"', view)
+        self.assertIn('class="rebalance-cash-amount" id="rebalanceCashAmount"', view)
+        self.assertIn("portfolio.source === 'api' ? apiCurrency(portfolio.cash, portfolio.currency) : '—'", application)
+        self.assertIn("Positions renforcées", view)
+        self.assertIn("Reste non alloué", view)
+        self.assertGreaterEqual(view.count('class="metric-info-trigger"'), 7)
+        self.assertIn('id="rebalanceProjectedInfo"', view)
+        self.assertIn("function updateRebalanceInfo", application)
+        self.assertIn("boughtPositions", application)
+        self.assertIn("plan.currentTotal + plan.buys - plan.sells", application)
+        self.assertIn("function rebalanceBalanceReading", application)
+        self.assertIn("Très bien équilibré", application)
+        self.assertIn("pas la diversification ni le risque", view)
+        self.assertLess(view.index('class="rebalance-main-column"'), view.index('class="panel rebalance-plan"'))
+        self.assertGreater(view.index('id="rebalanceCurrent"'), view.index('class="panel rebalance-plan"'))
+        self.assertLess(view.index('id="rebalanceCurrent"'), view.index('id="rebalanceTargetTotal"'))
+        self.assertRegex(styles, r"(?s)\.rebalance-layout\s*\{.*?grid-template-columns:\s*minmax\(410px, 1fr\) minmax\(600px, 1fr\)")
+        self.assertRegex(styles, r"(?s)\.rebalance-main-column\s*\{.*?grid-template-rows:\s*auto minmax\(0, 1fr\).*?border:\s*1px solid var\(--line\).*?overflow-y:\s*auto")
+        self.assertRegex(styles, r"(?s)\.rebalance-section-title h2\s*\{.*?color:\s*var\(--text\)")
+        self.assertRegex(styles, r"(?s)\.rebalance-control-card,\s*\.rebalance-overview\s*\{.*?border:\s*0.*?background:\s*transparent.*?box-shadow:\s*none")
+        self.assertRegex(styles, r"(?s)\.rebalance-control-grid\s*\{.*?grid-template-columns:\s*1fr")
+        self.assertRegex(styles, r'grid-template-areas:\s*"label control"')
+        self.assertRegex(styles, r"(?s)\.rebalance-summary-grid\s*\{.*?grid-template-columns:\s*1fr")
+        self.assertRegex(styles, r'grid-template-areas:\s*"label value"')
+        self.assertRegex(styles, r"(?s)\.rebalance-summary-grid article>strong\s*\{.*?font-size:\s*clamp\(15px, 1\.2vw, 19px\)")
+        self.assertRegex(styles, r"(?s)\.rebalance-balance-grid\s*\{.*?grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)")
+        self.assertIn('.rebalance-balance-reading[data-level="critical"]', styles)
+        self.assertRegex(styles, r"(?s)\.rebalance-overview\s*\{.*?height:\s*100%.*?grid-template-rows:\s*auto minmax\(0, 1fr\)")
+        self.assertRegex(styles, r"(?s)\.rebalance-plan\s*\{.*?height:\s*100%.*?flex-direction:\s*column")
+        self.assertRegex(styles, r"(?s)\.rebalance-plan \.rebalance-reset\s*\{.*?width:\s*auto.*?min-height:\s*32px")
+        self.assertRegex(styles, r"(?s)\.rebalance-scroll\s*\{.*?max-height:\s*none.*?flex:\s*1 1 auto.*?overflow-x:\s*hidden")
+        self.assertRegex(styles, r"(?s)\.rebalance-table\s*\{.*?width:\s*100%.*?min-width:\s*0.*?table-layout:\s*fixed")
+        self.assertRegex(styles, r"(?s)\.rebalance-instrument b\s*\{.*?max-width:\s*100%.*?overflow-wrap:\s*anywhere.*?-webkit-line-clamp:\s*2")
+        self.assertRegex(styles, r"(?s)\.rebalance-adjustment\s*\{.*?min-width:\s*0")
+        self.assertIn("#rebalance.active .rebalance-layout", styles)
 
     def test_legal_trust_center_explains_data_methods_and_limitations(self):
         legal = view_source("legal")
@@ -902,22 +1341,116 @@ class CoverageInterfaceTests(unittest.TestCase):
             self.assertIn(disclosure, legal)
         self.assertIn("security/advisories/new", security)
 
-    def test_tax_page_uses_declaration_year_and_has_no_fake_ifu_inputs(self):
+    def test_tax_report_is_preparatory_explicit_about_limits_and_uses_official_references(self):
         tax = view_source("tax")
         application = APPLICATION.read_text(encoding="utf-8")
+        tax_logic = (ROOT / "assets" / "js" / "app" / "income-tax.js").read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
         self.assertIn('id="taxYear"', tax)
         self.assertIn('id="taxCampaignLabel"', tax)
-        for obsolete in ("accountType", "taxRegime", "priorLosses", "eligibleCredit"):
-            self.assertNotIn(obsolete, tax)
-        self.assertIn("Déclaration ${Number(y)+1} — revenus ${y}", application)
+        self.assertIn('id="taxCurrencyWarning"', tax)
+        self.assertIn('CTO Trading 212', tax)
+        self.assertIn('Déclarer en 3 étapes', tax)
+        self.assertNotIn('id="taxInterpretation"', tax)
+        self.assertNotIn('taxGuideDividendAmount', tax + tax_logic)
+        for identifier in (
+            "taxDividendGross", "taxCashInterest", "taxCase3VG", "taxCase3VH", "taxWithholdingTotal",
+            "taxLendingRow", "taxLendingInterest", "taxLendingStatus", "taxCountryTaxRows",
+            "taxCountryTaxTotals", "taxCountryTaxesStatus", "taxWithholdingDetail",
+        ):
+            self.assertIn(f'id="{identifier}"', tax)
+        for case in ("2DC", "2TS", "2TR", "3VG", "3VH", "2047", "2074-CMV"):
+            self.assertIn(case, tax)
+        self.assertEqual(tax.count('class="tax-statement-line"'), 5)
+        for safeguard in (
+            "Document de travail non officiel",
+            "À vérifier sur le relevé annuel",
+            "pas les taux conventionnels",
+            "Taxes et retenues observées par pays",
+            "Le crédit 8VL se calcule selon la convention",
+            "avant de reporter en 3VG ou 3VH",
+        ):
+            self.assertIn(safeguard, tax)
+        for removed_detail in ("taxCountryRates", "taxWithholdingByInstrument", "taxCaseReference", "taxSales"):
+            self.assertNotIn(removed_detail, tax + application)
+        self.assertIn('class="panel tax-section tax-audit-details"', tax)
+        self.assertNotIn("tax-property-guide", tax)
+        self.assertNotIn("tax-property-grid", styles)
+        for out_of_scope_reference in ("4BE", "4BA", "4BB", "4BC", "4BD", "5NG", "5NH", "5NI", "2048-IMM", "3VZ"):
+            self.assertNotIn(out_of_scope_reference, tax)
+        self.assertIn("lending.operations", tax_logic)
+        for column in (
+            "Taxes de transaction", "Taxes sur dividendes", "Total taxes", "Pays estimé*",
+        ):
+            self.assertIn(column, tax)
+        self.assertNotIn("TAX_COUNTRY_RATES_2026", application)
+        self.assertNotIn("Mon IFU personnel", tax)
+        self.assertNotIn("priorLossesApplied", application)
+        self.assertNotIn("taxForeignInputBook", application)
+        self.assertNotIn("taxPriorLossBook", application)
+        self.assertNotIn("<input", tax)
+        self.assertNotIn('type="checkbox"', tax)
+        self.assertIn("case3VG: Math.max(0, net)", application)
+        self.assertIn("case3VH: Math.max(0, -net)", application)
+        self.assertIn("knownDividendGross = dividends.complete > 0 ? dividends.gross : null", tax_logic)
+        self.assertIn("output.textContent = divIncomplete ? 'Incomplet' : 'Non détecté'", tax_logic)
+        self.assertIn("Estimations à vérifier sur le relevé annuel Trading 212.", tax_logic)
+        self.assertIn("Stamp duty reserve tax", tax_logic)
+        self.assertIn("French transaction tax", tax_logic)
+        self.assertIn("renderTaxCountryTaxes", tax_logic)
+        self.assertIn("group.transactionTax / group.transactionBase", tax_logic)
+        self.assertIn("group.dividendTax / group.dividendGross", tax_logic)
+        self.assertIn("group.transactionOperations > 0", tax_logic)
+        self.assertIn("taxReturnFlow", tax)
+        self.assertIn("tax-return-flow", styles)
+        self.assertIn("Lending interest", application)
+        self.assertIn("/Lending interest/i.test(action) ? 'lending'", application)
         self.assertIn("document.querySelector('#taxYear').onchange = taxView", application)
+        self.assertIn("Math.abs(tax)", application)
+        self.assertNotIn("taxForeignCountryRows", application)
+        self.assertNotIn("data-tax-foreign-field", application)
+        self.assertIn("www.impots.gouv.fr/formulaire/2047/", tax)
+        self.assertIn("www.impots.gouv.fr/formulaire/2074-cmv/", tax)
+        self.assertIn("d.totalWithholding", tax_logic)
+        self.assertIn("d.totalTransactionTaxes", tax_logic)
+        self.assertIn("taxCountryTaxRows", tax)
+        self.assertIn("tax-audit-details", tax)
+        for column in ("Taxes de transaction", "Taxes sur dividendes", "Total taxes", "Pays estimé*"):
+            self.assertIn(column, tax)
+        self.assertIn("P.format(rate)", tax_logic)
+        self.assertIn("Taux —", tax_logic)
+        self.assertEqual(tax.count("<details"), 2)
+        self.assertIn("tax-dashboard.tax-v2", styles)
+        self.assertIn("@media(max-width:500px)", styles)
 
-    def test_csv_exports_neutralize_spreadsheet_formulas(self):
-        income_tax = (APPLICATION_DIRECTORY / "income-tax.js").read_text(encoding="utf-8")
-        self.assertIn("const safeCell = value =>", income_tax)
-        self.assertIn("/^[=+\\-@\\t\\r\\n＝＋－＠]/u.test(text)", income_tax)
-        self.assertIn("? `'${text}` : text", income_tax)
-        self.assertIn("row.map(safeCell)", income_tax)
+    def test_tax_report_can_be_printed_to_an_ink_saving_pdf(self):
+        tax = view_source("tax")
+        application = APPLICATION.read_text(encoding="utf-8")
+        styles = (ROOT / "assets" / "css" / "features.css").read_text(encoding="utf-8")
+        self.assertIn('id="exportTaxPdf"', tax)
+        self.assertIn("window.print()", application)
+        self.assertIn("body.classList.add('tax-pdf-print')", application)
+        self.assertIn("window.addEventListener('afterprint'", application)
+        self.assertIn("document.title = `synthese-fiscale-personnelle-revenus-${year}`", application)
+        self.assertIn('id="exportTaxPdf"', tax)
+        self.assertIn("Exporter le relevé en PDF", tax)
+        self.assertIn("reportDetails.forEach(item => { item.open = true })", application)
+        self.assertIn("document.querySelectorAll('#tax details')", application)
+        self.assertIn("@page tax-report", styles)
+        self.assertIn("size: A4 portrait", styles)
+        self.assertIn("body.tax-pdf-print #viewHost > .view:not(#tax)", styles)
+        self.assertIn("background-color: transparent !important", styles)
+        self.assertNotIn("details:not([open]) > :not(summary)", styles)
+        methodology = (ROOT / "docs" / "fiscal-dashboard-methodology.md").read_text(encoding="utf-8")
+        self.assertIn("fond blanc, texte sombre et traits légers", methodology)
+
+    def test_tax_report_exports_pdf_only_and_has_no_detailed_csv_download(self):
+        tax = view_source("tax")
+        application = APPLICATION.read_text(encoding="utf-8")
+        self.assertIn('id="exportTaxPdf"', tax)
+        self.assertNotIn('id="exportTax"', tax)
+        self.assertNotIn('id="exportSales"', tax)
+        self.assertNotIn("csvDownload(", application)
 
 
 if __name__ == "__main__":

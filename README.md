@@ -13,12 +13,12 @@ L'architecture est volontairement locale : les calculs et le parsing borné des 
 
 ## Ouvrir l'application
 
-Deux lanceurs clairement identifiés sont disponibles à la racine :
+Les lanceurs sont disponibles à la racine :
 
 - **Windows** : double-cliquez sur `ouvrir-portfolio-studio-windows.cmd` ;
-- **Linux** : lancez `ouvrir-portfolio-studio-linux.sh`.
+- **Linux** : double-cliquez sur `ouvrir-portfolio-studio-linux.desktop`.
 
-Ils démarrent le connecteur local puis ouvrent automatiquement Portfolio Studio dans le navigateur. S’il fonctionne déjà, le lanceur ouvre simplement l’application sans démarrer un deuxième serveur.
+Ils démarrent le connecteur local puis ouvrent automatiquement Portfolio Studio dans le navigateur. Sous Linux, le raccourci fonctionne sans fenêtre de terminal ; s’il est déjà actif, il ouvre simplement l’application existante.
 
 ### Windows
 
@@ -34,11 +34,12 @@ Le lanceur trouve automatiquement `py`, `python` ou `python3`, vérifie la versi
 
 ### Linux
 
-Autorisez une première fois l’exécution, puis ouvrez le lanceur :
+Double-cliquez sur `ouvrir-portfolio-studio-linux.desktop`. Si KDE demande une confirmation, choisissez **Lancer** ou **Faire confiance et lancer**. Pour arrêter le connecteur, faites un clic droit sur le fichier puis choisissez **Actions → Arrêter le connecteur Portfolio Studio**.
+
+Pour le démarrer depuis un terminal :
 
 ```sh
-chmod +x ouvrir-portfolio-studio-linux.sh
-./ouvrir-portfolio-studio-linux.sh
+python3 -u -m server.trading212_connector
 ```
 
 ## Mode développement facultatif
@@ -56,7 +57,7 @@ Ouvrir ensuite <http://localhost:8000>. Ce mode sert uniquement au développemen
 Le mode CSV continue à fonctionner par simple double-clic. Pour activer les positions et valorisations actuelles, lancez le connecteur local :
 
 ```sh
-./ouvrir-portfolio-studio-linux.sh
+python3 -u -m server.trading212_connector
 ```
 
 Sous Windows :
@@ -72,7 +73,7 @@ Après une mise à jour du connecteur, fermez la fenêtre ou le terminal actif a
 Pour activer les diagnostics détaillés :
 
 ```sh
-./ouvrir-portfolio-studio-linux.sh --debug
+python3 -u -m server.trading212_connector --debug
 ```
 
 Sous Windows :
@@ -93,7 +94,7 @@ Les journaux sont séparés par domaine, limités à 5 Mo par fichier et conserv
 
 Chaque ligne est un document JSON conforme aux conventions ECS 9.4.0, prêt à être lu par Elastic Agent ou Filebeat. Les champs HTTP, événements, erreurs et durées sont structurés ; consultez [`docs/logging.md`](docs/logging.md) pour le schéma et des exemples PowerShell.
 
-Le dossier `logs/` est ignoré par Git. Les corps des requêtes API, les lignes financières, les clés, les secrets, les cookies et les en-têtes d’authentification ne sont jamais journalisés. Pour suivre tous les journaux :
+Le dossier `logs/` est ignoré par Git. S’il n’est pas inscriptible, les journaux basculent dans `$XDG_STATE_HOME/portfolio-studio/logs` (ou `~/.local/state/portfolio-studio/logs`). Les corps des requêtes API, les lignes financières, les clés, les secrets, les cookies et les en-têtes d’authentification ne sont jamais journalisés. Pour suivre les journaux du dépôt :
 
 ```sh
 tail -F logs/*.ndjson
@@ -111,7 +112,7 @@ L’API fournit les positions, cours et résultats latents actuels. Le bouton **
 
 Les données API et les fichiers CSV locaux sont conservés dans deux jeux strictement séparés. Une connexion ou une actualisation API active le jeu API ; un import de fichier active le jeu CSV. Lorsque les deux existent, le sélecteur **Source active** permet de basculer toutes les vues et tous les calculs. Aucune opération API n’est fusionnée silencieusement avec une opération CSV.
 
-La page **Diagnostic API**, rangée dans **Données & configuration**, complète cette synchronisation avec des fonctions strictement en lecture seule :
+Le panneau replié **Diagnostics API avancés**, dans **Sources & imports**, complète cette synchronisation avec des fonctions strictement en lecture seule :
 
 - ventilation des liquidités disponibles, réservées et affectées aux paniers ;
 - gains réalisés et latents tels que déclarés par Trading 212 ;
@@ -170,9 +171,17 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 - `tools/` : génération des vues et audit des exports.
 - `tests/` : tests d’interface, de données et d’intégration du connecteur.
 - `ouvrir-portfolio-studio-windows.cmd` : lanceur Windows à ouvrir par double-clic.
-- `ouvrir-portfolio-studio-linux.sh` : lanceur Linux.
+- `ouvrir-portfolio-studio-linux.desktop` : lanceur graphique Linux à double-clic ; il démarre le connecteur et ouvre le navigateur.
 
 La description des responsabilités, de l’ordre de chargement et des conventions de nommage se trouve dans [`docs/architecture.md`](docs/architecture.md).
+
+Les décisions structurantes sont consignées dans [`docs/adr/`](docs/adr/). Le [`contrat de l’API locale`](docs/api-contract.md) et le [`guide de dépannage`](docs/troubleshooting.md) complètent la documentation destinée aux mainteneurs.
+
+Pour vérifier l'ensemble du dépôt avec une seule commande :
+
+```powershell
+py -3 tools/verify.py
+```
 
 Chaque outil possède une route partageable, par exemple `#performance`, `#projections` ou `#tax`.
 
@@ -180,13 +189,17 @@ La page **Performance** (`#performance`) distingue désormais la performance cum
 
 La page **Profil investisseur** (`#profile`) synthétise le comportement réellement observé : performance simple, fréquence d’activité, durée de détention FIFO, régularité des ventes, concentration et allocation par classe d’actifs. L’évaluation du profil indique séparément les dimensions disponibles et manquantes ; elle ne transforme pas les seules transactions en profil réglementaire ou en recommandation d’investissement.
 
-La page **Carte Trading 212** (`#card`) sépare les paiements `Card debit`, le cashback et les frais de carte. Elle calcule les dépenses, le coût net, le panier moyen, la fréquence d’utilisation et le taux de cashback, puis présente une évolution mensuelle, les principaux commerçants et les dernières opérations. Les catégories sont estimées localement à partir de `Name` et `Notes` ; elles restent explicitement signalées comme telles lorsque Trading 212 ne fournit pas une catégorie officielle.
+La page **Carte Trading 212** (`#card`) tient sur un écran d’ordinateur et se réorganise sur les fenêtres plus étroites. Elle place la dépense nette au premier plan, montre sa décomposition vérifiable (`Card debit` + frais de carte − cashback), le taux de cashback, le paiement moyen et le pic de dépense, puis relie ces indicateurs à une chronologie, une répartition par catégorie et aux opérations récentes. La catégorie `Merchant category` exportée par Trading 212 est utilisée en priorité ; une estimation locale depuis le libellé du commerçant n’intervient qu’en repli et sa provenance reste visible. Tout montant non convertible est exclu des sous-totaux et rend les indicateurs complets indisponibles au lieu de produire un résultat trompeur.
 
-La page **Calculatrice de rééquilibrage** compare toutes les positions ouvertes aux pondérations saisies par l’utilisateur. Avec l’API, elle utilise les valeurs de marché et les liquidités disponibles ; avec des CSV seuls, elle signale explicitement que les coûts restants ne sont qu’une approximation. Aucun portefeuille modèle ni allocation prédéfinie n’est proposé. Le résultat reste une simulation mathématique locale et aucun endpoint de passage d’ordre n’est appelé.
+La page **Calculatrice de rééquilibrage** guide l’utilisateur en trois étapes : préparer le montant, mesurer l’amélioration puis ajuster les pondérations cibles. Trois modes sont disponibles : investir sans vendre, retirer une somme par des ventes uniquement, ou simuler simultanément des achats et des ventes. Lors d’un retrait, les ventes sont réparties en priorité sur les positions surpondérées et tout montant non finançable est signalé. L’interface privilégie le nom officiel fourni par les métadonnées Trading 212 et transforme les identifiants techniques uniquement pour l’affichage (`NQSEd_EQ` devient par exemple `NQSE`) sans modifier les clés utilisées par les calculs. Avec l’API, elle utilise les valeurs de marché et les liquidités disponibles ; avec des CSV seuls, elle signale explicitement que les coûts restants ne sont qu’une approximation. Aucun portefeuille modèle ni allocation prédéfinie n’est proposé. Le résultat reste une simulation mathématique locale et aucun endpoint de passage d’ordre n’est appelé.
 
-La page **Déclaration fiscale** n’essaie pas de fabriquer un IFU : l’IFU est normalement établi par l’établissement payeur. Elle choisit automatiquement l’année de revenus correspondant à la campagne (`déclaration N = revenus N − 1`), compare les catégories détectées dans les CSV aux rubriques à contrôler et relègue les calculs détaillés dans une section avancée. Par défaut, l’année proposée est celle de la campagne courante lorsqu’elle existe dans les données importées.
+La page **Projections** (`#projections`) est une calculatrice d’intérêts composés compacte et responsive. Elle contient uniquement quatre paramètres : placement initial, versement mensuel, performance annuelle et nombre d’années. Le placement initial est prérempli depuis la valeur actuelle de l’API ou le capital reconstitué de la source active ; la performance reprend le XIRR affiché dans **Performance** lorsqu’il est calculable. La synthèse distingue le capital placé des intérêts générés ; le graphique compare le capital placé au capital total composé, qui inclut ces intérêts. Aucun frais ni impôt n’est déduit et aucune projection ne vaut promesse de rendement.
+
+La page **Fiscalité** regroupe les estimations boursières de l’historique, une ventilation indicative des retenues et taxes visibles, et un guide des rubriques immobilières (location nue, meublée et vente). Les opérations spéciales liées aux dividendes ne sont pas assimilées automatiquement à des dividendes ordinaires ; leurs retenues restent toutefois dans le total observé. Le tableau par pays est en lecture seule et distingue pays d’émission estimé et véritable source fiscale. Les repères officiels couvrent notamment 2DC / 2TS, 2TR, 2AB, 2047, 2074 / 2074-CMV, 3916, 4BE, 2044, 2042-C-PRO, 2048-IMM et 3VZ. Les chiffres immobiliers doivent être rapprochés des justificatifs : ils ne figurent pas dans le CSV boursier et ne sont pas calculés par la page. Les références présentées sont celles de la campagne 2026 pour les revenus 2025 ; les autres millésimes sont à revérifier. Les limites et sources officielles sont documentées dans [`docs/fiscal-dashboard-methodology.md`](docs/fiscal-dashboard-methodology.md).
 
 Les graphiques temporels disposent d’une accroche au point le plus proche. Faites glisser horizontalement sur un graphique pour dessiner une zone et appliquer cette période à l’ensemble du tableau de bord. Le bouton **Retour** restaure la plage précédente. L’intervalle peut être regroupé par mois, trimestre ou année depuis la barre supérieure.
+
+Toutes les grilles de données proposent un tri croissant ou décroissant depuis chaque en-tête ainsi qu’un filtre par colonne. Le filtre accepte une saisie libre et des valeurs ou mots-clés détectés dans les données affichées ; plusieurs colonnes peuvent être combinées. Ces opérations restent locales à la session et ne transmettent aucune donnée.
 
 Le bouton en forme d’œil active le mode confidentialité : les montants monétaires sont masqués à l’écran, tandis que les pourcentages, quantités et dates restent lisibles. Ce choix est conservé localement dans le navigateur.
 

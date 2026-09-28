@@ -1,12 +1,16 @@
 'use strict';
 
-  const ASSET_VERSION = '20260925-trust-center54';
+  const ASSET_VERSION = 'asset-8be15a9c8aa2';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
+  'assets/js/app/table-tools.js',
+  'assets/js/domain/financial-calculations.js',
   'assets/js/app/account-core.js',
   'assets/js/app/trading212-api.js',
   'assets/js/app/portfolio-data.js',
+  'assets/js/app/quality-dashboard.js',
+  'assets/js/app/chart-primitives.js',
   'assets/js/app/dashboard-charts.js',
   'assets/js/app/activity-card.js',
   'assets/js/app/income-tax.js',
@@ -28,7 +32,7 @@ const VIEW_DEFINITIONS = [
   { id: 'rebalance', path: 'planning/rebalance.html', title: 'Calculatrice de rééquilibrage' },
   { id: 'tax', path: 'planning/tax.html', title: 'Assistant de déclaration' },
   { id: 'data', path: 'data/data.html', title: 'Sources et imports' },
-  { id: 'api-report', path: 'data/api-report.html', title: 'Diagnostic API Trading 212' },
+  { id: 'api-report', path: 'data/api-report.html', title: 'Contrôle qualité' },
   { id: 'legal', path: 'legal/legal.html', title: 'Informations légales' }
 ];
 const VIEW_BY_ID = new Map(VIEW_DEFINITIONS.map(view => [view.id, view]));
@@ -48,11 +52,16 @@ function selectedViewId() {
 function activateView(viewId, updateHistory = true) {
   const view = VIEW_BY_ID.get(viewId) || VIEW_BY_ID.get('summary');
   const localizedTitle = window.PortfolioI18n?.translate(view.title) || view.title;
-  document.querySelectorAll('.view').forEach(element => element.classList.toggle('active', element.id === view.id));
+  document.querySelectorAll('.view').forEach(element => {
+    const active = element.id === view.id;
+    element.classList.toggle('active', active);
+    element.hidden = !active;
+  });
   document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === view.id));
   document.querySelector('#pageTitle').textContent = localizedTitle;
   document.title = `${localizedTitle} · Portfolio Studio`;
   document.querySelector('.toolbar').hidden = !view.usesPeriodControls;
+  document.dispatchEvent(new CustomEvent('portfolio:viewchange', { detail: { id: view.id } }));
   if (matchMedia('(max-width: 850px)').matches) {
     const sidebar = document.querySelector('.sidebar');
     const activeButton = document.querySelector(`.tab[data-view="${view.id}"]`);

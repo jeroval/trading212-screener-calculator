@@ -1,124 +1,535 @@
-.stat-detail {
-    display: block;
-    margin-top: .3rem;
-    color: var(--muted);
-    font-size: .72rem;
-    line-height: 1.25;
+.card-dashboard {
+    --card-blue: #6ea2ff;
+    --card-green: #35d39e;
+    --card-amber: #f5b955;
+    --card-grey: #8fa1bb
 }
 
-.card-coverage-panel {
-    margin-bottom: 16px
-}
-
-.card-coverage-panel > p {
-    margin: 10px 0 0;
-    color: var(--muted)
-}
-
-.card-summary-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-bottom: 16px
-}
-
-.card-analysis-grid {
-    align-items: stretch
-}
-
-.card-monthly-chart {
-    display: flex;
-    min-height: 265px;
-    gap: 12px;
-    align-items: flex-end;
-    overflow-x: auto;
-    padding: 18px 4px 4px
-}
-
-.card-month {
+.card-dashboard.active {
     display: grid;
-    flex: 1 0 74px;
-    max-width: 110px;
-    gap: 4px;
-    text-align: center
+    gap: 9px
 }
 
-.card-bar-space {
+.card-scope-note,
+.card-chart-legend {
     display: flex;
-    height: 155px;
-    align-items: flex-end;
-    justify-content: center;
-    border-bottom: 1px solid var(--line)
+    align-items: center
 }
 
-.card-bar-space i {
-    display: block;
-    width: min(44px, 72%);
-    min-height: 3px;
-    border-radius: 7px 7px 2px 2px;
-    background: linear-gradient(180deg, #6ea2ff, #596eea)
+.card-scope-note {
+    min-height: 36px;
+    gap: 9px;
+    padding: 6px 11px;
+    border: 1px solid #38527a;
+    border-radius: 9px;
+    background: #0d192b;
+    color: #a9bddb;
+    font-size: 10px
 }
 
-.card-month b {
-    font-size: .76rem
+.card-scope-note>span:first-child {
+    color: #8bb8ff;
+    font-size: 14px
 }
 
-.card-month span,
-.card-month small {
-    color: var(--muted);
-    font-size: .68rem;
+.card-scope-note p {
+    min-width: 0;
+    margin: 0;
+    flex: 1 1 auto;
+    line-height: 1.35
+}
+
+.card-scope-note b {
+    color: #dbe9ff
+}
+
+.card-scope-note>strong {
+    color: #dce8fa;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap
 }
 
-.card-transactions td:nth-child(3) small {
-    display: block;
-    max-width: 330px;
-    margin-top: 3px;
+.card-main-grid,
+.card-bottom-grid {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    gap: 9px
+}
+
+.card-main-grid {
+    grid-template-columns: minmax(0, 1.72fr) minmax(315px, .78fr)
+}
+
+.card-bottom-grid {
+    grid-template-columns: minmax(260px, .72fr) minmax(0, 1.55fr)
+}
+
+.card-chart-panel,
+.card-indicators-panel,
+.card-categories-panel,
+.card-transactions-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
     overflow: hidden;
+    flex-direction: column
+}
+
+.card-dashboard .panel>.head {
+    min-height: 48px;
+    margin: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.card-dashboard .panel[data-expandable-panel="true"]>.head:first-child {
+    padding-right: 52px
+}
+
+.card-dashboard .panel>.head h2 {
+    font-size: 14px
+}
+
+.card-dashboard .panel>.head p {
+    margin-top: 2px;
+    font-size: 10px
+}
+
+.card-dashboard .quality-status {
+    padding: 6px 9px;
+    font-size: 10px;
+    white-space: nowrap
+}
+
+#cardMonthlyChart {
+    display: block;
+    width: 100%;
+    min-height: 205px;
+    flex: 1 1 auto
+}
+
+.card-spend-bar,
+.card-fee-bar {
+    stroke: #0d1728;
+    stroke-width: .7
+}
+
+.card-cashback-point {
+    stroke: #d8fff1;
+    stroke-width: 1.2
+}
+
+.card-chart-legend {
+    min-height: 30px;
+    gap: 15px;
+    padding: 5px 12px 7px;
+    border-top: 1px solid var(--line);
     color: var(--muted);
+    font-size: 10px
+}
+
+.card-chart-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px
+}
+
+.card-chart-legend i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px
+}
+
+.card-chart-legend i.spend {
+    background: var(--card-blue)
+}
+
+.card-chart-legend i.fee {
+    background: var(--card-amber)
+}
+
+.card-chart-legend i.cashback {
+    border-radius: 50%;
+    background: var(--card-green)
+}
+
+.card-metrics-table {
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 auto;
+    border-collapse: collapse;
+    table-layout: fixed
+}
+
+.card-metrics-table tr {
+    height: 14.28%
+}
+
+.card-metrics-table th,
+.card-metrics-table td {
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--line)
+}
+
+.card-metrics-table th {
+    width: 49%;
+    color: #bac8dd;
+    font-size: 10px;
+    font-weight: 600;
+    text-align: left
+}
+
+.card-metrics-table td {
+    text-align: right
+}
+
+.card-metrics-table :is(th, td)>small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 8.5px;
     font-weight: 400;
+    line-height: 1.25
+}
+
+.card-metrics-table td>strong {
+    display: block;
+    color: #edf4ff;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums
+}
+
+.card-metrics-table .card-total-row th,
+.card-metrics-table .card-total-row td {
+    border-bottom: 2px solid #6ea2ff78;
+    background: #6ea2ff10
+}
+
+.card-metrics-table .card-total-row td>strong {
+    color: var(--card-blue);
+    font-size: 17px
+}
+
+.card-calculation-row th,
+.card-calculation-row td {
+    background: #09142645
+}
+
+.card-calculation-row th {
+    position: relative;
+    padding-left: 27px
+}
+
+.card-calculation-row th::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 13px;
+    border-left: 1px solid #60789c52;
+    content: ""
+}
+
+.card-calculation-row th>span {
+    display: grid;
+    grid-template-columns: 13px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px
+}
+
+.card-calculation-row th i {
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 800;
+    text-align: center
+}
+
+.card-spend-row th i,
+.card-spend-row td>strong {
+    color: var(--card-blue)
+}
+
+.card-fee-row th i,
+.card-fee-row td>strong {
+    color: var(--card-amber)
+}
+
+.card-cashback-row th i,
+.card-cashback-row td>strong {
+    color: var(--card-green)
+}
+
+.card-metrics-table .card-rate-start th,
+.card-metrics-table .card-rate-start td {
+    border-top: 2px solid var(--line)
+}
+
+.card-metrics-table .metric-label {
+    display: inline-flex;
+    align-items: center
+}
+
+.card-categories {
+    display: grid;
+    min-height: 0;
+    align-content: center;
+    flex: 1 1 auto;
+    gap: 7px;
+    padding: 7px 12px 9px;
+    overflow: auto;
+    scrollbar-width: thin
+}
+
+.card-category-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    min-width: 0
+}
+
+.card-category-name,
+.card-category-value {
+    display: grid;
+    min-width: 0
+}
+
+.card-category-name strong,
+.card-category-name small {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap
 }
 
+.card-category-name strong,
+.card-category-value b {
+    color: #dbe6f7;
+    font-size: 10px
+}
+
+.card-category-name small,
+.card-category-value small {
+    color: var(--muted);
+    font-size: 8.5px
+}
+
+.card-category-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums
+}
+
+.card-category-track {
+    height: 3px;
+    grid-column: 1 / -1;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #27364d
+}
+
+.card-category-track i {
+    display: block;
+    height: 100%;
+    border-radius: inherit
+}
+
+.card-transaction-scroll {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    scrollbar-width: thin
+}
+
+.card-transactions {
+    width: 100%;
+    min-width: 680px
+}
+
+.card-transactions thead th {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: #172238
+}
+
+.card-transactions :is(th, td) {
+    padding: 6px 9px;
+    font-size: 9px
+}
+
+.card-transactions :is(th, td):last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap
+}
+
+.card-merchant-cell strong,
+.card-merchant-cell small,
+.card-category-cell span,
+.card-category-cell small {
+    display: block;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.card-merchant-cell small,
+.card-category-cell small {
+    margin-top: 1px;
+    color: var(--muted);
+    font-size: 8px
+}
+
 .card-kind {
     display: inline-flex;
-    padding: 4px 8px;
+    min-width: 61px;
+    justify-content: center;
+    padding: 3px 6px;
+    border: 1px solid #6e83aa55;
     border-radius: 999px;
-    font-size: .72rem;
+    color: #c4d3e9;
+    font-size: 8px;
     font-weight: 700
 }
 
 .card-kind.payment {
-    color: #8eb7ff;
-    background: rgba(110, 162, 255, .13)
+    border-color: #6ea2ff66;
+    color: #9abaff
 }
 
 .card-kind.reward {
-    color: #55dcae;
-    background: rgba(53, 211, 158, .13)
+    border-color: #35d39e55;
+    color: var(--card-green)
 }
 
 .card-kind.fee {
-    color: #ffc56b;
-    background: rgba(245, 185, 85, .13)
+    border-color: #f5b95566;
+    color: var(--card-amber)
 }
 
-.card-method-note {
-    margin-top: 16px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    color: var(--muted);
-    background: var(--card)
+.card-chart-panel.panel-expanded #cardMonthlyChart {
+    height: auto;
+    min-height: 390px
 }
 
-@media(max-width:850px) {
-    .card-summary-cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr))
+@media(min-width:1101px) and (min-height:650px) {
+    main.workspace:has(#card.active) {
+        display: flex;
+        height: 100dvh;
+        min-height: 0;
+        padding: 10px 16px 8px;
+        overflow: hidden;
+        flex-direction: column
+    }
+
+    main.workspace:has(#card.active) .workspace-sticky-bar {
+        flex: 0 0 auto;
+        margin: -10px -16px 8px
+    }
+
+    main.workspace:has(#card.active) #viewHost {
+        min-height: 0;
+        flex: 1 1 auto
+    }
+
+    main.workspace:has(#card.active) footer {
+        flex: 0 0 auto;
+        margin-top: 5px;
+        font-size: 9px
+    }
+
+    #card.active {
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: auto minmax(275px, 1.48fr) minmax(170px, .72fr)
+    }
+
+    #card.active :is(.card-main-grid, .card-bottom-grid) {
+        height: 100%
     }
 }
 
-@media(max-width:480px) {
-    .card-summary-cards {
+@media(min-width:1101px) and (min-height:650px) and (max-height:760px) {
+    #card.active {
+        gap: 6px;
+        grid-template-rows: auto minmax(235px, 1.36fr) minmax(145px, .78fr)
+    }
+
+    #card.active :is(.card-main-grid, .card-bottom-grid) {
+        gap: 6px
+    }
+
+    #card.active .card-scope-note {
+        min-height: 28px;
+        padding-block: 4px
+    }
+
+    #card.active .panel>.head {
+        min-height: 40px;
+        padding-block: 5px
+    }
+
+    #card.active .card-metrics-table th,
+    #card.active .card-metrics-table td {
+        padding-block: 2px
+    }
+
+    #card.active .card-metrics-table th>small {
+        display: none
+    }
+
+    #card.active .card-categories {
+        gap: 3px;
+        padding-block: 4px
+    }
+
+    #card.active .card-transactions :is(th, td) {
+        padding-block: 4px
+    }
+}
+
+@media(max-width:1100px) {
+    .card-main-grid,
+    .card-bottom-grid {
         grid-template-columns: 1fr
+    }
+
+    .card-chart-panel {
+        min-height: 340px
+    }
+
+    .card-indicators-panel {
+        min-height: 370px
+    }
+
+    .card-categories-panel,
+    .card-transactions-panel {
+        min-height: 260px
+    }
+}
+
+@media(max-width:700px) {
+    .card-scope-note {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .card-scope-note>strong {
+        align-self: flex-start
+    }
+
+    .card-chart-legend {
+        flex-wrap: wrap
+    }
+}
+
+@media(max-width:430px) {
+    .card-metrics-table th {
+        width: 52%
+    }
+
+    .card-metrics-table th,
+    .card-metrics-table td {
+        padding-inline: 8px
     }
 }

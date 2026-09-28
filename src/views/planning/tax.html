@@ -1,83 +1,110 @@
-<section class="view" id="tax">
- <div class="tax-config tax-config-simple">
-  <label>
-   Je prépare
-   <select id="taxYear"></select>
-  </label>
-  <div class="tax-campaign" id="taxCampaignLabel">Importez des opérations pour choisir une déclaration</div>
-  <button id="exportTax">Exporter l’aide CSV</button>
- </div>
-
- <article class="panel tax-intro">
+<section class="view tax-dashboard tax-v2" id="tax">
+ <header class="tax-hero">
   <div>
-   <span class="tax-step-number">1</span>
-   <div><h2>Vous ne remplissez pas un IFU</h2><p>L’IFU est normalement établi par le courtier ou la banque. Ici, vous préparez et contrôlez votre déclaration de revenus française.</p></div>
+   <span class="tax-eyebrow">CTO Trading 212</span>
+   <h2>Préparer ma déclaration</h2>
+   <p>Revenus, ventes et prélèvements de votre compte.</p>
   </div>
-  <div>
-   <span class="tax-step-number">2</span>
-   <div><h2>Comparez avant de saisir</h2><p>Si un document fiscal ou des montants préremplis sont disponibles, comparez-les aux opérations détectées. Ne recopiez pas automatiquement une estimation divergente.</p></div>
+  <div class="tax-hero-actions">
+   <label for="taxYear"><span>Année des revenus</span><select id="taxYear"></select></label>
+   <button id="exportTaxPdf" type="button">Exporter le relevé en PDF</button>
   </div>
-  <div>
-   <span class="tax-step-number">3</span>
-   <div><h2>Complétez seulement ce qui manque</h2><p>Les intérêts et dividendes peuvent être préremplis. Le résultat des ventes de titres doit généralement être vérifié et saisi par le contribuable.</p></div>
-  </div>
- </article>
+ </header>
 
- <div class="tax-warning" id="taxWarning"></div>
+ <aside class="tax-scope" role="status" aria-live="polite">
+  <div><strong id="taxCampaignLabel">Importez un historique pour commencer</strong><p id="taxWarning">Estimations à rapprocher du relevé annuel Trading 212.</p></div>
+ </aside>
+ <aside id="taxCurrencyWarning" class="tax-currency-warning" role="alert" hidden>La devise de l’export n’est pas l’euro : ne reportez pas ces montants sans conversion vérifiée.</aside>
 
- <article class="panel tax-actions-panel">
-  <div class="head">
-   <div><h2>Ce que je dois vérifier dans ma déclaration</h2><p>Calculé uniquement depuis les opérations importées pour l’année de revenus sélectionnée</p></div>
+ <section class="panel tax-section tax-statement" aria-labelledby="taxAmountsTitle">
+  <div class="tax-statement-group">
+   <h3 id="taxAmountsTitle">Montants à rapprocher <small>Export Trading 212</small></h3>
+   <article class="tax-statement-line">
+    <span class="tax-statement-case">2DC / 2TS</span>
+    <div class="tax-statement-copy">
+     <strong>Dividendes bruts</strong>
+     <small id="taxDividendCoverage">À rapprocher du relevé annuel</small>
+     <span class="tax-statement-forms"><span>Formulaires :</span><a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener" aria-label="Formulaire 2047 — revenus encaissés à l’étranger">2047</a><span>(si applicable) →</span><a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener" aria-label="Formulaire 2042 — déclaration des revenus">2042</a></span>
+    </div>
+    <output class="tax-statement-value" id="taxDividendGross">—</output>
+   </article>
+   <article class="tax-statement-line">
+    <span class="tax-statement-case">2TR</span>
+    <div class="tax-statement-copy">
+     <strong>Intérêts</strong>
+     <small id="taxCashInterestStatus">À vérifier sur le relevé annuel</small>
+     <span class="tax-statement-forms"><span>Formulaires :</span><a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener" aria-label="Formulaire 2047 — revenus encaissés à l’étranger">2047</a><span>(si applicable) →</span><a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener" aria-label="Formulaire 2042 — déclaration des revenus">2042</a></span>
+    </div>
+    <output class="tax-statement-value" id="taxCashInterest">—</output>
+   </article>
+   <article class="tax-statement-line">
+    <span class="tax-statement-case">3VG</span>
+    <div class="tax-statement-copy">
+     <strong>Plus-value estimée</strong>
+     <small id="taxCase3VGStatus">À vérifier avec le prix de revient</small>
+     <span class="tax-statement-forms"><span>Formulaires :</span><a href="https://www.impots.gouv.fr/formulaire/2074/declaration-des-plus-ou-moins-values-realisee" target="_blank" rel="noopener" aria-label="Formulaire 2074 — plus-values et moins-values mobilières">2074</a><span>ou</span><a href="https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values" target="_blank" rel="noopener" aria-label="Formulaire 2074-CMV — compensation et suivi des moins-values">2074-CMV</a><span>selon la notice →</span><a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener" aria-label="Formulaire 2042-C — déclaration complémentaire des revenus">2042-C</a></span>
+    </div>
+    <output class="tax-statement-value" id="taxCase3VG">—</output>
+   </article>
+   <article class="tax-statement-line">
+    <span class="tax-statement-case">3VH</span>
+    <div class="tax-statement-copy">
+     <strong>Moins-value estimée</strong>
+     <small id="taxCase3VHStatus">Reports antérieurs non inclus</small>
+     <span class="tax-statement-forms"><span>Formulaires :</span><a href="https://www.impots.gouv.fr/formulaire/2074/declaration-des-plus-ou-moins-values-realisee" target="_blank" rel="noopener" aria-label="Formulaire 2074 — plus-values et moins-values mobilières">2074</a><span>ou</span><a href="https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values" target="_blank" rel="noopener" aria-label="Formulaire 2074-CMV — compensation et suivi des moins-values">2074-CMV</a><span>selon la notice →</span><a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener" aria-label="Formulaire 2042-C — déclaration complémentaire des revenus">2042-C</a></span>
+    </div>
+    <output class="tax-statement-value" id="taxCase3VH">—</output>
+   </article>
+   <article class="tax-statement-line" id="taxLendingRow" hidden>
+    <span class="tax-statement-case">À qualifier</span>
+    <div class="tax-statement-copy">
+     <strong>Prêt de titres</strong>
+     <small id="taxLendingStatus">Catégorie fiscale à vérifier</small>
+     <span class="tax-statement-forms tax-statement-forms-pending">Formulaire à qualifier selon le justificatif fiscal</span>
+    </div>
+    <output class="tax-statement-value" id="taxLendingInterest">—</output>
+   </article>
   </div>
-  <div class="scroll">
-   <table class="data tax-matrix tax-simple-matrix">
-    <thead><tr><th>Revenu ou obligation</th><th>Rubrique / case à rechercher</th><th>Montant détecté</th><th>Ce que je fais</th><th>Fiabilité</th></tr></thead>
-    <tbody id="taxMatrix"></tbody>
-   </table>
-  </div>
- </article>
+ </section>
 
- <div class="grid tax-grid">
-  <article class="panel">
-   <h2>Checklist avant de valider</h2>
-   <div id="taxChecklist"></div>
-  </article>
-  <article class="panel tax-help-card">
-   <h2>Règle d’année</h2>
-   <p><b>Déclaration N</b> = revenus encaissés et cessions réalisées pendant <b>N − 1</b>.</p>
-   <div class="tax-year-examples">
-    <span>Déclaration 2024 <b>→ revenus 2023</b></span>
-    <span>Déclaration 2025 <b>→ revenus 2024</b></span>
-    <span>Déclaration 2026 <b>→ revenus 2025</b></span>
+ <section class="panel tax-section tax-return-flow" aria-labelledby="taxReturnFlowTitle">
+  <h3 id="taxReturnFlowTitle">Déclarer en 3 étapes</h3>
+  <ol>
+   <li><b>Compte à l’étranger</b><small>Si le compte est déclarable : formulaire 3916 et case 8UU. Vérifiez l’entité Trading 212 sur vos documents.</small></li>
+   <li><b>Revenus</b><small>Ventilez sur la 2047, puis reportez en 2DC / 2TS ou 2TR. Le crédit 8VL se calcule selon la convention, pas depuis le total des retenues.</small></li>
+   <li><b>Ventes</b><small>Vérifiez le calcul et les pertes antérieures sur 2074 / 2074-CMV avant de reporter en 3VG ou 3VH.</small></li>
+  </ol>
+ </section>
+
+ <details class="panel tax-section tax-audit-details" aria-labelledby="taxCountryTaxesTitle">
+  <summary><span id="taxCountryTaxesTitle">Taxes et retenues observées par pays</span><small><output id="taxWithholdingTotal">—</output></small></summary>
+  <div class="tax-detail-body">
+   <p id="taxWithholdingDetail">Retenues sur revenus et taxes de transaction détectées dans l’export.</p>
+   <div class="tax-country-taxes-heading"><small id="taxCountryTaxesStatus" role="status">En attente des données</small></div>
+   <div class="scroll tax-country-taxes-scroll">
+    <table class="data tax-country-taxes-table">
+     <colgroup><col><col><col><col></colgroup>
+     <thead>
+      <tr><th>Pays estimé*</th><th>Taxes de transaction</th><th>Taxes sur dividendes</th><th>Total taxes</th></tr>
+     </thead>
+     <tbody id="taxCountryTaxRows"><tr><td colspan="4" class="empty">Aucune taxe détectée dans l’export.</td></tr></tbody>
+     <tfoot id="taxCountryTaxTotals"></tfoot>
+    </table>
    </div>
-   <div class="tax-official-links">
-    <a href="https://www.impots.gouv.fr/particulier/questions/jai-des-placements-la-banque-celle-ci-ma-adresse-un-justificatif-que-dois-je" target="_blank" rel="noopener">Comprendre l’IFU — DGFiP</a>
-    <a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener">Formulaire 2047 officiel</a>
-   </div>
-  </article>
- </div>
-
- <details class="panel tax-details">
-  <summary>Voir les calculs et le détail des opérations</summary>
-  <p class="details-note">Ces chiffres servent au rapprochement. Ils ne constituent ni un IFU officiel ni une validation fiscale.</p>
-  <section class="realized-cards">
-   <article><small>Dividendes bruts estimés</small><strong id="taxDivGross">—</strong><span>Net reçu + retenue étrangère exportée</span></article>
-   <article><small>Intérêts encaissés</small><strong id="taxInterest">—</strong><span>Intérêts espèces et prêt de titres</span></article>
-   <article><small>Plus-values sur cessions</small><strong id="taxGains">—</strong><span>Somme des résultats positifs</span></article>
-   <article><small>Moins-values sur cessions</small><strong id="taxLosses">—</strong><span>Somme des résultats négatifs</span></article>
-   <article><small>Résultat net des cessions</small><strong id="taxNetCapital">—</strong><span>Plus-values moins moins-values de l’année</span></article>
-  </section>
-  <div class="head tax-sales-head">
-   <div><h2>Détail préparatoire des cessions</h2><p>Résultats fournis par Trading 212 et montants convertibles dans la devise de base</p></div>
-   <button id="exportSales">Exporter les cessions CSV</button>
-  </div>
-  <div class="scroll mobile-long-table">
-   <table class="data">
-    <thead><tr><th>Date</th><th>Instrument</th><th>Prix de cession</th><th>Coût estimé</th><th>Plus-value</th><th>Moins-value</th></tr></thead>
-    <tbody id="taxSales"></tbody>
-   </table>
+   <p class="tax-note tax-country-taxes-note">* Pays des dividendes estimé depuis l’ISIN. Les taux exportés ne sont pas les taux conventionnels. Vérifiez l’éventuel crédit 8VL avec la notice 2047 ; les taxes de transaction ne sont pas un crédit.</p>
   </div>
  </details>
 
- <aside>Cette aide ne transmet rien à l’administration et ne remplace pas un IFU, la notice officielle ou un conseil fiscal. Les cases peuvent évoluer selon le millésime et votre situation.</aside>
+ <details class="panel tax-section tax-audit-details">
+  <summary><span>Formulaires officiels</span><small>Sources DGFiP</small></summary>
+  <nav class="tax-official-links" aria-label="Formulaires fiscaux officiels">
+   <a href="https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus" target="_blank" rel="noopener">2042 / 2042-C</a>
+   <a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger" target="_blank" rel="noopener">2047 · revenus étrangers</a>
+   <a href="https://www.impots.gouv.fr/formulaire/2074/declaration-des-plus-ou-moins-values-realisee" target="_blank" rel="noopener">2074 · ventes de titres</a>
+   <a href="https://www.impots.gouv.fr/formulaire/2074-cmv/declaration-des-plus-ou-moins-values" target="_blank" rel="noopener">2074-CMV · suivi des pertes</a>
+   <a href="https://www.impots.gouv.fr/formulaire/3916/declaration-par-un-resident-dun-compte-letranger-ou-dun-contrat-de-capitalisation-o" target="_blank" rel="noopener">3916 · compte étranger</a>
+  </nav>
+ </details>
+
+ <aside class="tax-disclaimer">Document de travail non officiel · aucun envoi aux impôts n’est effectué.</aside>
 </section>

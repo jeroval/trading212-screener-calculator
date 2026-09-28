@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests des outils de tableau</title></head>
+<body>
+ <pre id="results">Tests en cours…</pre>
+ <div id="viewHost">
+  <table class="data" id="sampleTable">
+   <thead><tr><th>Instrument</th><th>Statut</th><th>Montant</th><th>Date</th></tr></thead>
+   <tbody>
+    <tr data-key="alpha"><td>Alpha SA</td><td>Ouverte</td><td>100,00 €</td><td>03/02/2025</td></tr>
+    <tr data-key="gamma"><td>Gamma PLC</td><td>Clôturée</td><td>20,00 €</td><td>15/01/2025</td></tr>
+    <tr data-key="beta"><td>Beta ETF</td><td>Ouverte</td><td>5,00 €</td><td>10/03/2025</td></tr>
+   </tbody>
+  </table>
+ </div>
+
+ <script src="../../assets/js/translations/en-gb.js"></script>
+ <script src="../../assets/js/i18n.js"></script>
+ <script src="../../assets/js/app/core.js"></script>
+ <script src="../../assets/js/app/table-tools.js"></script>
+ <script>
+  (async () => {
+   const results = [], check = (condition, label) => results.push(`${condition ? 'PASS' : 'FAIL'} ${label}`),
+    table = document.querySelector('#sampleTable'), keys = () => [...table.tBodies[0].rows].filter(row => !row.hidden && row.dataset.key).map(row => row.dataset.key),
+    sortMark = button => button.querySelector('.table-sort-symbol').textContent,
+    waitFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+   try {
+    initializeDataTableTools();
+    check(table.querySelectorAll('.table-sort-action').length === 4 && table.querySelectorAll('.table-filter-action').length === 4, 'chaque colonne reçoit un tri et un filtre');
+    check(table.querySelectorAll('.table-sort-action .table-column-label').length === 4, 'le titre complet fait partie du bouton de tri');
+    check(sortMark(table.querySelector('.table-sort-action')) === '▲▼' && Boolean(table.querySelector('.table-filter-action .table-filter-icon')), 'les icones de tri et de filtre sont visibles');
+
+    const amountSort = table.querySelector('th[data-table-column="2"] .table-sort-action');
+    amountSort.click();
+    check(keys().join(',') === 'beta,gamma,alpha' && sortMark(amountSort) === '▲', 'le tri numérique croissant tient compte du format français');
+    amountSort.click();
+    check(keys().join(',') === 'alpha,gamma,beta' && sortMark(amountSort) === '▼', 'un second clic inverse le tri de la colonne active');
+    const dateSort = table.querySelector('th[data-table-column="3"] .table-sort-action');
+    dateSort.click();
+    check(keys().join(',') === 'gamma,alpha,beta', 'les dates affichées sont triées chronologiquement');
+    amountSort.click();
+    amountSort.click();
+
+    const nameFilter = table.querySelector('th[data-table-column="0"] .table-filter-action');
+    nameFilter.click();
+    const search = document.querySelector('#dataTableFilterPopover input[type="search"]');
+    search.value = 'alp';
+    search.closest('form').requestSubmit();
+    check(keys().join(',') === 'alpha' && nameFilter.classList.contains('active'), 'la saisie libre filtre la colonne');
+
+    nameFilter.click();
+    [...document.querySelectorAll('#dataTableFilterPopover button')].find(button => button.textContent.includes('Effacer')).click();
+    const statusFilter = table.querySelector('th[data-table-column="1"] .table-filter-action');
+    statusFilter.click();
+    const openChoice = [...document.querySelectorAll('.table-filter-choices label')].find(label => label.textContent.includes('Ouverte'));
+    openChoice.querySelector('input').click();
+    openChoice.closest('form').requestSubmit();
+    check(keys().join(',') === 'alpha,beta', 'les valeurs détectées peuvent être cochées');
+
+    nameFilter.click();
+    document.querySelector('#dataTableFilterPopover input[type="search"]').value = 'beta';
+    document.querySelector('#dataTableFilterPopover form').requestSubmit();
+    check(keys().join(',') === 'beta', 'les filtres de plusieurs colonnes se combinent');
+
+    PortfolioI18n.setLocale('en-GB');
+    await waitFrame();
+    check(keys().length === 3 && nameFilter.getAttribute('aria-label').startsWith('Filter by'), 'le changement de langue actualise les libellés et réinitialise les filtres textuels');
+
+    const row = document.createElement('tr');
+    row.dataset.key = 'delta';
+    ['Delta Fund', 'Open', '£50.00', '04/04/2025'].forEach(value => {
+     const cell = document.createElement('td');
+     cell.textContent = value;
+     row.appendChild(cell)
+    });
+    table.tBodies[0].appendChild(row);
+    await waitFrame();
+    check(keys().join(',') === 'alpha,delta,gamma,beta', 'les lignes ajoutées dynamiquement conservent le tri actif');
+    check(table.querySelectorAll('.table-column-header').length === 4, 'l’observation dynamique ne duplique pas les contrôles');
+   } catch (error) {
+    results.push(`FAIL ${error.stack || error}`)
+   }
+   const failures = results.filter(line => line.startsWith('FAIL')).length;
+   results.push(`${failures} failure(s)`);
+   document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+   document.querySelector('#results').textContent = results.join('\n')
+  })();
+ </script>
+</body>
+</html>

@@ -1,162 +1,58 @@
-<section class="view" id="costs">
- <section class="realized-cards">
-  <article>
-   <small>
-    Coûts explicites
-   </small>
-   <strong id="allCosts">
-    —
-   </strong>
-   <span id="costPeriod">
-    —
-   </span>
-  </article>
-  <article>
-   <small>
-    Conversion
-   </small>
-   <strong id="fxCosts">
-    —
-   </strong>
-   <span id="fxOperations">
-    —
-   </span>
-  </article>
-  <article>
-   <small>
-    Retenues étrangères
-   </small>
-   <strong id="withholdingCosts">
-    —
-   </strong>
-   <span>
-    Converties en EUR
-   </span>
-  </article>
-  <article>
-   <small>
-    Taxes de transaction
-   </small>
-   <strong id="transactionTaxes">
-    —
-   </strong>
-   <span>
-    France et Royaume-Uni
-   </span>
-  </article>
-  <article>
-   <small>
-    Taux de coût
-   </small>
-   <strong id="totalCostRate">
-    —
-   </strong>
-   <span>
-    Coûts ÷ volume négocié
-   </span>
-  </article>
-  <article>
-   <small>
-    Spread
-   </small>
-   <strong>
-    Non disponible
-   </strong>
-   <span>
-    Bid/ask absent du CSV
-   </span>
-  </article>
- </section>
- <div class="grid">
-  <article class="panel wide">
+<section class="view cost-dashboard" id="costs">
+ <aside class="cost-scope-note" role="note">
+  <span aria-hidden="true">🛈</span>
+  <p><b>Coûts documentés uniquement.</b> Frais de change, taxes, retenues et frais annexes exportés ; spread et slippage non calculables.</p>
+  <strong id="costPeriod">—</strong>
+  <span class="quality-status info" id="costQualityStatus">Données requises</span>
+ </aside>
+
+ <div class="cost-main-grid">
+  <article class="panel cost-chart-panel">
    <div class="head">
     <div>
-     <h2>
-      Évolution mensuelle des coûts
-     </h2>
-     <p>
-      Frais de conversion, retenues, taxes et autres coûts
-     </p>
+     <h2>Coûts dans le temps</h2>
+     <p>Montants empilés par nature sur la période affichée</p>
     </div>
-    <select id="costMetric">
-     <option value="all">
-      Tous les coûts
-     </option>
-     <option value="fx">
-      Conversion
-     </option>
-     <option value="withholding">
-      Retenues
-     </option>
-     <option value="taxes">
-      Taxes de transaction
-     </option>
-     <option value="other">
-      Carte et frais de dépôt
-     </option>
-    </select>
    </div>
-   <svg id="costChart">
-   </svg>
+   <svg id="costChart" aria-label="Coûts documentés période par période"></svg>
   </article>
-  <article class="panel">
-   <h2>
-    Impact par type
-   </h2>
-   <p>
-    Montants convertis en euros
-   </p>
-   <div id="costTypes">
+
+  <article class="panel cost-indicators-panel">
+   <div class="head">
+    <div><h2>Lecture des coûts</h2><p>Montants, origine et poids par rapport aux opérations</p></div>
    </div>
+   <table class="cost-metrics-table">
+    <caption class="sr-only">Indicateurs des frais et du change</caption>
+    <tbody>
+     <tr class="cost-total-row"><th scope="row">Coûts documentés<small>Décomposition classée du montant le plus élevé au plus faible</small></th><td><strong id="allCosts">—</strong><small id="allCostsDetail">—</small><small class="cost-tax-summary">dont taxes documentées : <b id="taxCosts">—</b></small><span id="taxCostsDetail" class="sr-only">—</span></td></tr>
+    </tbody>
+    <tbody id="costComponentRows" class="cost-component-rows">
+     <tr class="selected" data-cost-component="withholding" style="--series-color:#a88bff"><th scope="row"><label class="cost-component-label"><input type="checkbox" value="withholding" data-cost-series checked aria-label="Afficher les retenues sur revenus"><span>Retenues sur revenus</span></label><small>Dividendes et revenus distribués</small></th><td><strong id="withholdingCosts">—</strong><small id="withholdingCostsDetail">—</small></td></tr>
+     <tr class="selected" data-cost-component="taxes" style="--series-color:#f5b955"><th scope="row"><label class="cost-component-label"><input type="checkbox" value="taxes" data-cost-series checked aria-label="Afficher les taxes de transaction"><span>Taxes de transaction</span></label><small>Taxe française et droit de timbre britannique</small></th><td><strong id="transactionTaxCosts">—</strong><small id="transactionTaxCostsDetail">—</small></td></tr>
+     <tr class="selected" data-cost-component="fx" style="--series-color:#6ea2ff"><th scope="row"><label class="cost-component-label"><input type="checkbox" value="fx" data-cost-series checked aria-label="Afficher les frais de change"><span>Frais de change</span></label><small>Conversion de devises facturée</small></th><td><strong id="fxCosts">—</strong><small id="fxCostsDetail">—</small></td></tr>
+     <tr class="selected" data-cost-component="other" style="--series-color:#8fa1bb"><th scope="row"><label class="cost-component-label"><input type="checkbox" value="other" data-cost-series checked aria-label="Afficher les frais annexes"><span>Frais annexes</span></label><small>Carte et frais de dépôt</small></th><td><strong id="otherCosts">—</strong><small id="otherCostsDetail">—</small></td></tr>
+    </tbody>
+    <tbody class="cost-analysis-rows">
+     <tr class="cost-rate-row"><th scope="row"><span class="metric-label">Taux de friction <button type="button" class="metric-info-trigger" aria-label="Explication : taux de friction" aria-expanded="false" data-info="Frais de change et taxes de transaction divisés par le volume des achats et ventes calculables. Les retenues sur revenus et les frais de carte ou de dépôt sont exclus de ce ratio.">🛈</button></span><small>Coûts des ordres ÷ volume négocié</small></th><td><strong id="totalCostRate">—</strong><small id="totalCostRateDetail">—</small></td></tr>
+     <tr><th scope="row">Période la plus coûteuse<small>Pic parmi les intervalles affichés</small></th><td><strong id="peakCostPeriod">—</strong><small id="peakCostDetail">—</small></td></tr>
+    </tbody>
+   </table>
   </article>
  </div>
- <article class="panel" style="margin-top:14px">
+
+ <article class="panel cost-currency-panel">
   <div class="head">
    <div>
-    <h2>
-     Analyse par devise
-    </h2>
-    <p>
-     Volumes et taux de change observés dans les opérations
-    </p>
+    <h2>Exposition par devise</h2>
+    <p>Volume négocié, frais de change et taux exportés</p>
    </div>
+   <span class="quality-status info" id="currencyCount">—</span>
   </div>
-  <div class="scroll">
-   <table class="data">
-    <thead>
-     <tr>
-      <th>
-       Devise
-      </th>
-      <th>
-       Opérations
-      </th>
-      <th>
-       Achats
-      </th>
-      <th>
-       Ventes
-      </th>
-      <th>
-       Taux moyen
-      </th>
-      <th>
-       Minimum
-      </th>
-      <th>
-       Maximum
-      </th>
-      <th>
-       Frais de change
-      </th>
-     </tr>
-    </thead>
-    <tbody id="currencyRows">
-    </tbody>
+  <div class="scroll cost-currency-scroll">
+   <table class="data cost-currency-table">
+    <thead><tr><th>Devise</th><th>Volume négocié</th><th>Opérations</th><th>Frais de change</th><th>Coût / volume</th><th>Taux de change exporté</th></tr></thead>
+    <tbody id="currencyRows"></tbody>
    </table>
   </div>
  </article>
- <aside>
-  Le spread et le slippage exigent un prix bid/ask ou un cours de référence horodaté au moment de l’ordre. Le CSV Trading 212 ne fournit que le prix exécuté.
- </aside>
 </section>

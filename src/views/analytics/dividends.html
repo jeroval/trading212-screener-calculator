@@ -1,201 +1,79 @@
-<section class="view" id="dividends">
- <div class="taxbar">
-  <div>
-   <b>
-    Mode d’affichage
-   </b>
-   <div class="switch" id="taxMode">
-    <button data-tax="gross">
-     Brut estimé
-    </button>
-    <button class="active" data-tax="net">
-     Net encaissé
-    </button>
-    <button data-tax="flat">
-     Après fiscalité simulée
-    </button>
-   </div>
-  </div>
-  <label>
-   Taux fiscal simulé
-   <input id="taxRate" max="100" min="0" step="0.1" type="number" value="30"/>
-   %
-  </label>
- </div>
- <section class="realized-cards">
-  <article>
-   <small id="dividendModeLabel">
-    Dividendes nets
-   </small>
-   <strong id="dividendTotal">
-    —
-   </strong>
-   <span id="dividendCount">
-    —
-   </span>
-  </article>
-  <article>
-   <small>
-    Brut estimé
-   </small>
-   <strong id="dividendGross">
-    —
-   </strong>
-   <span>
-    Net + retenues étrangères
-   </span>
-  </article>
-  <article>
-   <small>
-    Retenues étrangères
-   </small>
-   <strong id="dividendTax">
-    —
-   </strong>
-   <span id="withholdingRate">
-    —
-   </span>
-  </article>
-  <article>
-   <small>
-    Rendement sur coût
-   </small>
-   <strong id="yieldOnCost">
-    —
-   </strong>
-   <span>
-    Dividendes nets ÷ coût ouvert
-   </span>
-  </article>
-  <article>
-   <small>
-    Moyenne mensuelle
-   </small>
-   <strong id="monthlyDividendAvg">
-    —
-   </strong>
-   <span>
-    Sur la période visible
-   </span>
-  </article>
-  <article>
-   <small>
-    Payeurs
-   </small>
-   <strong id="payerCount">
-    —
-   </strong>
-   <span>
-    Instruments distincts
-   </span>
-  </article>
-  <article>
-   <small>Intérêts perçus</small>
-   <strong id="interestTotal">—</strong>
-   <span id="interestCount">Liquidités + prêt de titres</span>
-  </article>
-  <article>
-   <small>Intérêts sur liquidités</small>
-   <strong id="cashInterestTotal">—</strong>
-   <span>Opérations « Interest on cash »</span>
-  </article>
-  <article>
-   <small>Intérêts de prêt de titres</small>
-   <strong id="lendingInterestTotal">—</strong>
-   <span>Opérations « Lending interest »</span>
-  </article>
- </section>
- <div class="grid">
-  <article class="panel wide">
+<section class="view income-dashboard" id="dividends">
+ <aside class="income-scope-note" role="note">
+  <span aria-hidden="true">🛈</span>
+  <p><b>Revenus de placement uniquement.</b> Dividendes bruts estimés (net reçu + retenues exportées), intérêts nets ; cashback exclu.</p>
+  <strong id="incomePeriod">—</strong>
+ </aside>
+
+ <div class="income-main-grid">
+  <article class="panel income-chart-panel">
    <div class="head">
     <div>
-     <h2>
-      Calendrier des dividendes perçus
-     </h2>
-     <p>
-      Montants mensuels selon le mode fiscal sélectionné
-     </p>
+     <h2>Revenus mensuels</h2>
+     <p id="incomeChartSubtitle">Dividendes bruts estimés et intérêts nets encaissés</p>
     </div>
+    <span class="quality-status info" id="incomeCoverageStatus">Données requises</span>
    </div>
-   <svg id="dividendChart">
-   </svg>
+   <svg id="incomeChart" aria-label="Dividendes et intérêts perçus mois par mois"></svg>
+   <div class="income-chart-legend" id="incomeChartLegend"></div>
   </article>
-  <article class="panel">
-   <h2>
-    Principaux payeurs
-   </h2>
-   <p>
-    Contribution aux dividendes perçus
-   </p>
-   <div id="dividendPayers">
+
+  <article class="panel income-indicators-panel">
+   <div class="head">
+    <div><h2>Indicateurs</h2><p>Du brut au net, fiscalité et rendement sur la période</p></div>
    </div>
+   <table class="income-metrics-table">
+    <caption class="sr-only">Indicateurs des dividendes et intérêts</caption>
+    <tbody>
+     <tr class="income-total-row income-primary-metric"><th scope="row">Revenus encaissés<small>Dividendes nets + intérêts</small></th><td><strong id="incomeReceivedTotal">—</strong><small id="incomeReceivedDetail">Cashback exclu</small></td></tr>
+     <tr class="income-calculation-row income-positive-row"><th scope="row"><span class="income-calculation-label"><i aria-hidden="true">●</i><span id="dividendModeLabel">Dividendes bruts estimés</span></span><small>Net reçu + retenues exportées</small></th><td><strong id="dividendTotal">—</strong><small id="dividendCount">—</small></td></tr>
+     <tr class="income-calculation-row income-negative-row"><th scope="row"><span class="income-calculation-label"><i aria-hidden="true">−</i><span>Retenues à la source</span></span><small>Prélevées sur les dividendes</small></th><td><strong id="dividendTax">—</strong><small id="withholdingRate">—</small></td></tr>
+     <tr class="income-calculation-row income-subtotal-row"><th scope="row"><span class="income-calculation-label"><i aria-hidden="true">=</i><span>Dividendes nets encaissés</span></span><small>Dividendes bruts − retenues</small></th><td><strong id="netDividendTotal">—</strong><small id="netDividendDetail">—</small></td></tr>
+     <tr class="income-calculation-row income-positive-row"><th scope="row"><span class="income-calculation-label"><i aria-hidden="true">+</i><span>Intérêts encaissés</span></span><small>Liquidités et prêt de titres</small></th><td><strong id="interestTotal">—</strong><small id="interestCount">—</small><span class="sr-only" id="cashInterestTotal">—</span><span class="sr-only" id="lendingInterestTotal">—</span></td></tr>
+     <tr class="income-rate-start"><th scope="row"><span class="metric-label">Rendement des dividendes <button type="button" class="metric-info-trigger" aria-label="Explication : rendement des dividendes" aria-expanded="false" data-info="Dividendes bruts estimés de la période divisés par le capital investi moyen, pondéré selon la durée entre chaque achat et vente. Aucun prix actuel ni aucune interpolation de marché n’est utilisé. Le résultat n’est pas annualisé.">🛈</button></span><small>Sur capital investi moyen</small></th><td><strong id="dividendCapitalYield">—</strong><small id="dividendCapitalYieldDetail">Historique d’achats et ventes requis</small></td></tr>
+     <tr><th scope="row"><span class="metric-label">Rendement annualisé <button type="button" class="metric-info-trigger" aria-label="Explication : rendement annualisé des dividendes" aria-expanded="false" data-info="Dividendes bruts estimés rapportés à l’exposition cumulée au capital investi, puis ramenés à 365,2425 jours. Il s’agit d’une annualisation linéaire sans réinvestissement. Sur une période inférieure à un an, le résultat peut être sensible au calendrier des distributions.">🛈</button></span><small>Rythme comparable sur un an</small></th><td><strong id="annualizedDividendYield">—</strong><small id="annualizedDividendYieldDetail">Même couverture que le rendement de période</small></td></tr>
+     <tr><th scope="row">Rythme mensuel brut<small>Moyenne de la période</small></th><td><strong id="monthlyIncomeAvg">—</strong><small>Dividendes bruts + intérêts nets</small></td></tr>
+    </tbody>
+   </table>
   </article>
  </div>
- <div class="grid">
-  <article class="panel wide">
-   <div class="head"><div><h2>Intérêts perçus mois par mois</h2><p>Liquidités rémunérées et prêt de titres</p></div></div>
-   <svg id="interestChart"></svg>
+
+ <div class="income-bottom-grid">
+  <article class="panel income-payers-panel">
+   <div class="head">
+    <div><h2>Principaux payeurs</h2><p>Contribution aux dividendes bruts estimés</p></div>
+    <span class="quality-status info" id="payerCount">—</span>
+   </div>
+   <div class="income-payers" id="dividendPayers"></div>
   </article>
-  <article class="panel">
-   <h2>Historique des intérêts</h2>
-   <p>Montants nets encaissés sur la période</p>
-   <div class="scroll">
-    <table class="data">
-     <thead><tr><th>Date</th><th>Type</th><th>Instrument</th><th>Montant</th></tr></thead>
-     <tbody id="interestRows"></tbody>
+
+  <article class="panel income-withholding-panel">
+   <div class="head">
+    <div>
+     <h2><span class="metric-label">Retenues par pays d’enregistrement ISIN <button type="button" class="metric-info-trigger" aria-label="Explication : pays d’enregistrement ISIN" aria-expanded="false" data-info="Le préfixe ISIN indique une juridiction d’enregistrement du titre. Il ne permet pas d’identifier le pays ayant réellement prélevé l’impôt sur le revenu. Pour le crédit fiscal, utilisez le justificatif du courtier et la notice 2047.">🛈</button></span></h2>
+     <p>Juridiction du code ISIN — ne prouve pas le pays ayant prélevé l’impôt.</p>
+    </div>
+    <span class="quality-status info" id="withholdingCountryCount">—</span>
+   </div>
+   <div class="income-countries" id="withholdingCountries"></div>
+  </article>
+
+  <article class="panel income-payments-panel">
+   <div class="head">
+    <div><h2>Paiements récents</h2><p>Dividendes et intérêts, du plus récent au plus ancien</p></div>
+    <select id="incomePaymentType" aria-label="Filtrer les paiements par nature">
+     <option value="all">Tous les revenus</option>
+     <option value="dividend">Dividendes</option>
+     <option value="interest">Intérêts</option>
+    </select>
+   </div>
+   <div class="income-payment-scroll">
+    <table class="data income-payment-table">
+     <thead><tr><th>Date</th><th>Nature</th><th>Origine</th><th>Montant net</th></tr></thead>
+     <tbody id="incomePaymentRows"></tbody>
     </table>
    </div>
   </article>
  </div>
- <article class="panel" style="margin-top:14px">
-  <div class="head">
-   <div>
-    <h2>
-     Historique des paiements
-    </h2>
-    <p>
-     Date de paiement, montant brut estimé, retenue et net reçu
-    </p>
-   </div>
-   <select id="dividendTicker">
-    <option value="all">
-     Tous les instruments
-    </option>
-   </select>
-  </div>
-  <div class="scroll">
-   <table class="data">
-    <thead>
-     <tr>
-      <th>
-       Date
-      </th>
-      <th>
-       Instrument
-      </th>
-      <th>
-       Société
-      </th>
-      <th>
-       Brut estimé
-      </th>
-      <th>
-       Retenue
-      </th>
-      <th>
-       Net encaissé
-      </th>
-      <th>
-       Après simulation
-      </th>
-     </tr>
-    </thead>
-    <tbody id="dividendRows">
-    </tbody>
-   </table>
-  </div>
- </article>
- <aside>
-  Simulation indicative uniquement. Le taux est modifiable ; le calcul réel dépend du compte utilisé, de votre résidence fiscale, des conventions internationales, des crédits d’impôt et de l’option fiscale retenue.
- </aside>
+
 </section>

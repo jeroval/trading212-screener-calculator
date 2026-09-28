@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Tests de la calculatrice de rééquilibrage</title>
+</head>
+<body>
+  <select id="rebalanceMode"><option value="buy" selected>Investir uniquement</option><option value="sell">Retirer uniquement</option><option value="full">Achats et ventes</option></select>
+  <input id="rebalanceContribution" value="0">
+  <input id="rebalanceMinimum" value="1">
+  <input id="rebalanceUseCash" type="checkbox">
+  <span id="rebalanceCashAmount"></span>
+  <span id="rebalanceStatus"></span>
+  <span id="rebalanceAmountLabel"></span>
+  <button id="rebalanceAmountInfo" data-info=""></button>
+  <span id="rebalanceAmountHelp"></span>
+  <button id="rebalanceModeInfo" data-info=""></button>
+  <span id="rebalanceModeHelp"></span>
+  <span id="rebalanceSource"></span>
+  <span id="rebalanceNotice"></span>
+  <span id="rebalanceCurrentValue"></span>
+  <span id="rebalanceProjectedLabel"></span>
+  <span id="rebalanceProjectedValue"></span>
+  <button id="rebalanceProjectedInfo" data-info=""></button>
+  <span id="rebalanceActionMetric"></span>
+  <span id="rebalanceActionLabel"></span>
+  <span id="rebalanceActionValue"></span>
+  <button id="rebalanceActionInfo" data-info=""></button>
+  <span id="rebalanceBalanceMetric"></span>
+  <span id="rebalanceBalanceLabel"></span>
+  <span id="rebalanceBalanceValue"></span>
+  <button id="rebalanceBalanceInfo" data-info=""></button>
+  <span id="rebalanceDriftBefore"></span>
+  <span id="rebalanceDriftAfter"></span>
+  <span id="rebalanceScoreBefore"></span>
+  <span id="rebalanceScoreAfter"></span>
+  <span id="rebalanceBalanceStatusBefore"></span>
+  <span id="rebalanceBalanceStatusAfter"></span>
+  <div id="rebalanceBalanceBefore"></div>
+  <div id="rebalanceBalanceAfter"></div>
+  <span id="rebalanceTargetTotal"></span>
+  <span id="rebalancePlanDetail"></span>
+  <div><i id="rebalanceDriftBeforeBar"></i></div>
+  <div><i id="rebalanceDriftAfterBar"></i></div>
+  <table><tbody id="rebalanceRows"></tbody></table>
+  <pre id="results">Tests en cours…</pre>
+
+  <script>
+    const S = {
+      activeSource: 'api',
+      baseCurrency: 'EUR',
+      data: [],
+      a: { lines: [] },
+      rebalanceTargets: {},
+      live: {
+        connected: true,
+        account: { currency: 'EUR', cash: { availableToTrade: 100 } },
+        positions: [
+          { instrument: { ticker: 'NQSEd_EQ', isin: 'IE00TESTNQSE' }, quantity: 10, currentPrice: 100, walletImpact: { currentValue: 1000 } },
+          { instrument: { ticker: 'AAPL_US_EQ', isin: 'US00TESTAAPL' }, quantity: 5, currentPrice: 100, walletImpact: { currentValue: 500 } }
+        ],
+        metadata: {
+          instruments: [
+            { ticker: 'NQSEd_EQ', isin: 'IE00TESTNQSE', name: 'NASDAQ 100 UCITS ETF', type: 'ETF', currencyCode: 'EUR' },
+            { ticker: 'AAPL_US_EQ', isin: 'US00TESTAAPL', name: 'Apple Inc.', type: 'STOCK', currencyCode: 'USD' }
+          ]
+        }
+      }
+    };
+    const P = { format: value => `${(value * 100).toFixed(2)} %` };
+    const finiteApiNumber = value => Number.isFinite(Number(value)) ? Number(value) : null;
+    const apiCurrency = (value, currency) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(value);
+    const uiLocale = () => 'fr-FR';
+    const e = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const maskPrivateValues = () => {};
+    const metadataByTicker = () => new Map(S.live.metadata.instruments.map(item => [item.ticker, item]));
+  </script>
+  <script src="../../assets/js/domain/financial-calculations.js"></script>
+  <script src="../../assets/js/app/planning.js"></script>
+  <script>
+    (() => {
+      const lines = [];
+      let failures = 0;
+      const check = (condition, label) => {
+        lines.push(`${condition ? 'PASS' : 'FAIL'} ${label}`);
+        if (!condition) failures++;
+      };
+      try {
+        check(rebalanceDisplayTicker('NQSEd_EQ') === 'NQSE', 'le suffixe technique Trading 212 est masqué');
+        check(rebalanceDisplayTicker('AAPL_US_EQ') === 'AAPL', 'le suffixe de marché est masqué');
+
+        rebalanceView();
+        const rows = document.querySelector('#rebalanceRows');
+        check(document.querySelector('#rebalanceCashAmount').textContent.includes('100'), 'les liquidités disponibles sont affichées près du commutateur');
+        check(rows.querySelector('b')?.textContent === 'NASDAQ 100 UCITS ETF', 'le nom officiel est affiché avant le symbole');
+        check(rows.textContent.includes('NQSE · ETF'), 'le symbole lisible et le type restent visibles');
+        check(!rows.textContent.includes('NQSEd_EQ'), 'l’identifiant technique brut n’est jamais présenté');
+        check(document.querySelector('#rebalanceTargetTotal').textContent.includes('100'), 'les poids actuels initialisent des cibles totalisant 100 %');
+        check(document.querySelector('#rebalanceBalanceStatusBefore').textContent === 'Très bien équilibré', 'le statut décrit immédiatement l’alignement aux cibles');
+
+        S.rebalanceTargets = { IE00TESTNQSE: 50, US00TESTAAPL: 50 };
+        document.querySelector('#rebalanceContribution').value = '300';
+        rebalanceView();
+        check(rows.textContent.includes('Acheter'), 'un apport produit un ajustement d’achat lisible');
+        check(document.querySelector('#rebalanceActionLabel').textContent === 'Positions renforcées', 'le mode achat évite de répéter le montant saisi');
+        check(document.querySelector('#rebalanceActionInfo').dataset.info === 'Placements recevant un achat', 'l’explication secondaire reste disponible dans l’infobulle');
+        check(document.querySelector('#rebalanceProjectedValue').textContent.includes('1 800'), 'la synthèse affiche la valeur investie après simulation');
+        check(Number.parseFloat(document.querySelector('#rebalanceScoreAfter').textContent) > Number.parseFloat(document.querySelector('#rebalanceScoreBefore').textContent), 'le score d’équilibre rend l’amélioration lisible');
+        check(Number.parseFloat(document.querySelector('#rebalanceDriftAfter').textContent) < Number.parseFloat(document.querySelector('#rebalanceDriftBefore').textContent), 'la simulation réduit l’écart aux cibles');
+
+        document.querySelector('#rebalanceMode').value = 'sell';
+        document.querySelector('#rebalanceContribution').value = '300';
+        rebalanceView();
+        check(document.querySelector('#rebalanceAmountLabel').textContent === 'Montant à retirer', 'le montant devient explicitement un retrait');
+        check(document.querySelector('#rebalanceAmountInfo').dataset.info.includes('ventes'), 'l’infobulle du montant suit le mode retrait');
+        check(rows.textContent.includes('Vendre') && !rows.textContent.includes('Acheter'), 'le mode retrait ne propose que des ventes');
+        check(document.querySelector('#rebalanceActionLabel').textContent === 'Positions vendues', 'le mode retrait affiche le nombre de positions vendues');
+        check(document.querySelector('#rebalanceBalanceLabel').textContent === 'Retrait non couvert', 'le mode retrait met en évidence la part non financée');
+      } catch (error) {
+        failures++;
+        lines.push(`ERROR ${error.stack || error}`);
+      }
+      lines.push(`${failures} failure(s)`);
+      document.documentElement.dataset.status = failures ? 'failed' : 'passed';
+      document.querySelector('#results').textContent = lines.join('\n');
+    })();
+  </script>
+</body>
+</html>
