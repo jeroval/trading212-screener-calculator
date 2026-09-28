@@ -319,7 +319,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("!document.body.classList.contains('privacy-mode')", table_tools)
         self.assertIn("sortButton.append(label, sortSymbol)", table_tools)
         self.assertIn("sortSymbol.textContent = '▲▼'", table_tools)
-        self.assertIn("filterButton.textContent = '𜸈'", table_tools)
+        self.assertIn("filterIcon.classList.add('table-filter-icon')", table_tools)
         self.assertIn("search.type = 'search'", table_tools)
         self.assertIn("checkbox.type = 'checkbox'", table_tools)
         self.assertIn("'Mots-clés détectés'", table_tools)
@@ -675,8 +675,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertEqual(conflicts, {})
 
     def test_maintained_api_report_controls_are_unique_and_read_only(self):
-        report = view_source("api-report")
-        identifiers = re.findall(r'id="([^"]+)"', report)
+        data = view_source("data")
+        identifiers = re.findall(r'id="([^"]+)"', data)
         required = {
             "apiQuotaRows", "apiEnrichedPositionRows", "apiPendingRows",
             "apiReconciliationRows", "apiActivityLoad", "apiHistoryDividends",
@@ -684,10 +684,11 @@ class CoverageInterfaceTests(unittest.TestCase):
         }
         self.assertTrue(required.issubset(identifiers))
         self.assertEqual(len(identifiers), len(set(identifiers)))
-        self.assertNotRegex(report, r'Créer|Annuler|Acheter|Vendre')
+        self.assertNotRegex(data, r'Créer|Annuler|Acheter|Vendre')
 
-    def test_quality_dashboard_replaces_the_api_diagnostic_menu_and_keeps_drill_down(self):
+    def test_quality_dashboard_keeps_api_diagnostics_in_data_and_keeps_drill_down(self):
         report = view_source("api-report")
+        data = view_source("data")
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         shell = SHELL.read_text(encoding="utf-8")
         application = APPLICATION.read_text(encoding="utf-8")
@@ -705,7 +706,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Contrôle qualité", index)
         self.assertNotIn(">Diagnostic API</button>", index)
         self.assertIn("title: 'Contrôle qualité'", shell)
-        self.assertEqual(report.count('<details class="panel quality-api-details">'), 1)
+        self.assertNotIn("api-diagnostics-details", report)
+        self.assertEqual(data.count('<details class="panel api-diagnostics-details">'), 1)
         self.assertNotRegex(report, r"score\s*/\s*100|note globale")
 
     def test_every_hardcoded_id_selector_exists_in_the_assembled_interface(self):

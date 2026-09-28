@@ -10,9 +10,9 @@
       <div><h3 id="qualityOverviewTitle">En attente de données</h3><p id="qualityOverviewDetail">Importe un export pour vérifier les données et les calculs possibles.</p></div>
     </div>
     <div class="quality-overview-counts" aria-label="Résumé des anomalies">
-      <button type="button" data-quality-filter="error"><strong id="qualityErrorCount">0</strong><span>Bloquantes</span></button>
-      <button type="button" data-quality-filter="warn"><strong id="qualityWarningCount">0</strong><span>À vérifier</span></button>
-      <button type="button" data-quality-filter="runtime"><strong id="qualityRuntimeCount">0</strong><span>Erreurs techniques</span></button>
+      <button type="button" data-quality-filter="error" aria-pressed="false"><strong id="qualityErrorCount">0</strong><span>Bloquantes</span></button>
+      <button type="button" data-quality-filter="warn" aria-pressed="false"><strong id="qualityWarningCount">0</strong><span>À vérifier</span></button>
+      <button type="button" data-quality-filter="runtime" aria-pressed="false"><strong id="qualityRuntimeCount">0</strong><span>Erreurs techniques</span></button>
       <div><strong id="qualityAffectedCount">0</strong><span>Opérations concernées</span></div>
     </div>
     <div class="quality-overview-foot"><span id="qualityDatasetScope">Aucune opération analysée</span><span><b id="qualityChecksCount">0</b> contrôles exécutés · <b id="qualityDuplicateCount">0</b> doublons écartés</span></div>
@@ -25,12 +25,9 @@
     </section>
 
     <section class="panel quality-issues-panel" aria-labelledby="qualityIssuesTitle">
-      <div class="quality-section-head"><div><h3 id="qualityIssuesTitle">Anomalies et points à vérifier</h3><p>Seuls les contrôles nécessitant votre attention sont listés.</p></div><span class="quality-issue-total" id="qualityIssueTotal">0</span></div>
-      <div class="quality-issue-filters" role="group" aria-label="Filtrer les anomalies">
-        <button type="button" data-quality-filter="all" class="active" aria-pressed="true">Tout</button>
-        <button type="button" data-quality-filter="error" aria-pressed="false">Bloquantes</button>
-        <button type="button" data-quality-filter="warn" aria-pressed="false">À vérifier</button>
-        <button type="button" data-quality-filter="runtime" aria-pressed="false">Technique</button>
+      <div class="quality-section-head"><div><h3 id="qualityIssuesTitle" tabindex="-1">Anomalies et points à vérifier</h3><p>Seuls les contrôles nécessitant votre attention sont listés.</p></div><span class="quality-issue-total" id="qualityIssueTotal">0</span></div>
+      <div class="quality-issue-filters" id="qualityFilterReset" role="group" aria-label="Filtrer les anomalies" hidden>
+        <button id="qualityFilterResetButton" type="button" data-quality-filter="all" aria-pressed="false">Afficher tout</button>
       </div>
       <div class="quality-issue-list" id="qualityIssueList"><p class="empty">Importe un historique pour lancer les contrôles.</p></div>
       <p class="quality-no-issues" id="qualityNoIssues" hidden>Aucune anomalie détectée dans le périmètre contrôlable. Cela ne prouve pas que l’export est complet.</p>
@@ -46,62 +43,4 @@
     </div>
   </dialog>
 
-  <details class="panel quality-api-details">
-    <summary><span>Détails techniques Trading 212</span><small>État de la connexion, quotas et rapprochements API</small></summary>
-    <div class="quality-api-details-content">
-  <article class="panel api-report-intro">
-    <div class="head">
-      <div><h2>État de la source Trading 212</h2><p>Valeurs officielles actuelles, quotas et périmètre réellement disponible</p></div>
-      <span class="api-status offline" id="apiReportStatus">Non connecté</span>
-    </div>
-    <div class="api-report-actions">
-      <span id="apiReportFreshness">Connectez l’API depuis Données &amp; imports.</span>
-      <button id="apiActivityLoad" type="button" disabled>Charger l’activité récente</button>
-    </div>
-    <aside id="apiReportNotice">Cette page n’invente aucune valeur manquante. Les événements API récents servent au contrôle et restent séparés des agrégats de la source active.</aside>
-  </article>
-
-  <section class="realized-cards api-report-cards">
-    <article><small>Valeur totale API</small><strong id="apiReportTotal">—</strong><span>Devise principale</span></article>
-    <article><small>Disponible</small><strong id="apiCashAvailable">—</strong><span>Liquidités négociables</span></article>
-    <article><small>Réservé</small><strong id="apiCashReserved">—</strong><span>Ordres en attente</span></article>
-    <article><small>Affecté aux paniers</small><strong id="apiCashPies">—</strong><span>Champ du résumé maintenu</span></article>
-    <article><small>Réalisé API</small><strong id="apiRealized">—</strong><span>Valeur déclarée par Trading 212</span></article>
-    <article><small>Latent API</small><strong id="apiUnrealized">—</strong><span>Positions ouvertes</span></article>
-  </section>
-
-  <article class="panel">
-    <div class="head"><div><h2>Rapprochement API / historique local</h2><p>Les deux sources restent visibles séparément</p></div><span class="quality-status info" id="apiReconciliationStatus">À contrôler</span></div>
-    <div class="quality-grid" id="apiReconciliationRows"><div class="empty">Connexion API requise.</div></div>
-    <aside id="apiReconciliationNotice">Une différence n’est jamais corrigée automatiquement : elle peut provenir de la couverture historique, des devises ou de la définition Trading 212.</aside>
-  </article>
-
-  <div class="grid">
-    <article class="panel">
-      <div class="head"><div><h2>Quota observé</h2><p>Derniers compteurs reçus, distincts pour chaque endpoint</p></div><span class="badge" id="apiQuotaSummary">—</span></div>
-      <div class="scroll"><table class="data compact-data"><thead><tr><th>Endpoint</th><th>Utilisé</th><th>Restant</th><th>Limite</th><th>Réinitialisation</th></tr></thead><tbody id="apiQuotaRows"><tr><td colspan="5" class="empty">Aucun compteur reçu.</td></tr></tbody></table></div>
-    </article>
-    <article class="panel">
-      <div class="head"><div><h2>Répartition enrichie</h2><p>Métadonnées officielles mises en cache</p></div><span class="badge" id="apiMetadataCount">—</span></div>
-      <div id="apiMetadataBreakdown" class="quality-grid"><div class="empty">Aucune métadonnée.</div></div>
-    </article>
-  </div>
-
-  <article class="panel">
-    <div class="head"><div><h2>Positions ouvertes enrichies</h2><p>Ancienneté, disponibilité, concentration et contribution au latent</p></div><span class="badge" id="apiPositionCoverage">—</span></div>
-    <div class="scroll mobile-long-table"><table class="data"><thead><tr><th>Instrument</th><th>Type</th><th>Marché</th><th>Ouverte le</th><th>Durée</th><th>Poids</th><th>Quantité</th><th>Disponible</th><th>En panier</th><th>Valeur</th><th>Latent</th><th>Contribution</th></tr></thead><tbody id="apiEnrichedPositionRows"><tr><td colspan="12" class="empty">Connexion API requise.</td></tr></tbody></table></div>
-  </article>
-
-  <article class="panel">
-    <div class="head"><div><h2>Ordres en attente</h2><p>Lecture seule — aucun ordre ne peut être créé ou annulé ici</p></div><span class="badge" id="apiPendingCount">0</span></div>
-    <div class="scroll"><table class="data"><thead><tr><th>Instrument</th><th>Sens</th><th>Type</th><th>Créé le</th><th>Quantité</th><th>Exécuté</th><th>Limite</th><th>Stop</th><th>Validité</th><th>Horaires étendus</th></tr></thead><tbody id="apiPendingRows"><tr><td colspan="10" class="empty">Aucun ordre chargé.</td></tr></tbody></table></div>
-  </article>
-
-  <div class="grid api-activity-grid">
-    <article class="panel"><div class="head"><div><h2>Derniers ordres historiques</h2><p>Maximum 50 éléments</p></div><span class="badge" id="apiHistoryOrderCount">Sur demande</span></div><div id="apiHistoryOrders" class="api-event-list"><div class="empty">Cliquez sur « Charger l’activité récente » · 1 requête API</div></div></article>
-    <article class="panel"><div class="head"><div><h2>Derniers dividendes</h2><p>Maximum 50 éléments</p></div><span class="badge" id="apiHistoryDividendCount">Sur demande</span></div><div id="apiHistoryDividends" class="api-event-list"><div class="empty">Cliquez sur « Charger l’activité récente » · 1 requête API</div></div></article>
-    <article class="panel"><div class="head"><div><h2>Derniers mouvements</h2><p>Maximum 50 éléments</p></div><span class="badge" id="apiHistoryTransactionCount">Sur demande</span></div><div id="apiHistoryTransactions" class="api-event-list"><div class="empty">Cliquez sur « Charger l’activité récente » · 1 requête API</div></div></article>
-  </div>
-    </div>
-  </details>
 </section>

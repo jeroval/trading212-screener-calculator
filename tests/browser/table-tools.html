@@ -28,7 +28,7 @@
     initializeDataTableTools();
     check(table.querySelectorAll('.table-sort-action').length === 4 && table.querySelectorAll('.table-filter-action').length === 4, 'chaque colonne reçoit un tri et un filtre');
     check(table.querySelectorAll('.table-sort-action .table-column-label').length === 4, 'le titre complet fait partie du bouton de tri');
-    check(sortMark(table.querySelector('.table-sort-action')) === '▲▼' && table.querySelector('.table-filter-action').textContent === '𜸈', 'les symboles demandés sont affichés');
+    check(sortMark(table.querySelector('.table-sort-action')) === '▲▼' && Boolean(table.querySelector('.table-filter-action .table-filter-icon')), 'les icones de tri et de filtre sont visibles');
 
     const amountSort = table.querySelector('th[data-table-column="2"] .table-sort-action');
     amountSort.click();

@@ -407,7 +407,15 @@ function enhanceDataTable(table) {
         });
         filterButton.type = 'button';
         filterButton.className = 'table-column-action table-filter-action';
-        filterButton.textContent = '𜸈';
+        const filterIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+            filterPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        filterIcon.classList.add('table-filter-icon');
+        filterIcon.setAttribute('viewBox', '0 0 16 16');
+        filterIcon.setAttribute('aria-hidden', 'true');
+        filterIcon.setAttribute('focusable', 'false');
+        filterPath.setAttribute('d', 'M2.5 3.5h11L9 8.2v4.1L7 13.5V8.2L2.5 3.5z');
+        filterIcon.appendChild(filterPath);
+        filterButton.appendChild(filterIcon);
         filterButton.setAttribute('aria-haspopup', 'dialog');
         filterButton.setAttribute('aria-expanded', 'false');
         filterButton.addEventListener('click', event => {

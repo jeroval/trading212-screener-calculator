@@ -165,7 +165,7 @@ function renderApiReport() {
     const warnings = Array.isArray(S.live.warnings) ? S.live.warnings : [];
     if (compatible) document.querySelector('#apiReportNotice').textContent = warnings.length ? `Données principales disponibles, mais ${warnings.length} enrichissement(s) indisponible(s) : ${warnings.join(' · ')}` : `Toutes les sources demandées ont répondu. Les événements récents restent séparés des agrégats de la source active (${sourceTitle()}) tant qu’ils ne sont pas rapprochés.`;
     renderApiReconciliation(account, currency);
-    if (!document.querySelector('.quality-api-details')?.open) return;
+    if (!document.querySelector('.api-diagnostics-details')?.open) return;
     renderApiQuota(S.live.apiUsage);
     renderApiMetadata(positions, currency);
     document.querySelector('#apiPositionCoverage').textContent = `${positions.length} position(s)`;
@@ -236,10 +236,11 @@ function applyApiSnapshot(snapshot) {
         renderSummaryMetrics();
         refreshCapitalView();
     });
-    runPanelRender('api-report', () => {
-        renderApiReport();
-        renderQualityDashboard()
+    runPanelRender('data', () => {
+        renderApiConnection();
+        renderApiReport()
     });
+    runPanelRender('api-report', renderQualityDashboard);
     runPanelRender('profile', renderProfile);
     runPanelRender('rebalance', rebalanceView);
     setApiMessage(`Synchronisation réussie : ${snapshot.positions?.length || 0} position(s) ouverte(s).`);

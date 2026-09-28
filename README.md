@@ -112,7 +112,7 @@ L’API fournit les positions, cours et résultats latents actuels. Le bouton **
 
 Les données API et les fichiers CSV locaux sont conservés dans deux jeux strictement séparés. Une connexion ou une actualisation API active le jeu API ; un import de fichier active le jeu CSV. Lorsque les deux existent, le sélecteur **Source active** permet de basculer toutes les vues et tous les calculs. Aucune opération API n’est fusionnée silencieusement avec une opération CSV.
 
-La page **Diagnostic API**, rangée dans **Données & configuration**, complète cette synchronisation avec des fonctions strictement en lecture seule :
+Le panneau replié **Diagnostics API avancés**, dans **Sources & imports**, complète cette synchronisation avec des fonctions strictement en lecture seule :
 
 - ventilation des liquidités disponibles, réservées et affectées aux paniers ;
 - gains réalisés et latents tels que déclarés par Trading 212 ;

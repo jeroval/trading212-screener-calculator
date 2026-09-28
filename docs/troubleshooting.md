@@ -18,7 +18,7 @@ Vérifiez que la clé est active, que l'environnement choisi est correct et que 
 
 ## Une synchronisation historique reste en attente
 
-Les rapports pluriannuels sont découpés par année et soumis aux quotas Trading 212. Consultez **Diagnostic API**, puis `logs/history.ndjson` et `logs/trading212-api.ndjson`. N'envoyez jamais ces fichiers sans vérifier qu'ils ne révèlent pas d'informations personnelles.
+Les rapports pluriannuels sont découpés par année et soumis aux quotas Trading 212. Ouvrez **Données & configuration → Sources & imports → Diagnostics API avancés**, puis `logs/history.ndjson` et `logs/trading212-api.ndjson`. N'envoyez jamais ces fichiers sans vérifier qu'ils ne révèlent pas d'informations personnelles.
 
 ## Réinitialiser les instantanés locaux
 

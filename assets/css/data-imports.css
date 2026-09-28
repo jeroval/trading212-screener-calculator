@@ -1954,6 +1954,8 @@ main.workspace:has(#data.active) .workspace-sticky-bar .import {
     font-size: 11px
 }
 
+.quality-section-head h3[tabindex="-1"]:focus { outline: 2px solid #6ea2ff88; outline-offset: 3px; border-radius: 2px }
+
 .quality-hero-actions {
     display: flex;
     align-items: center;
@@ -2053,8 +2055,9 @@ main.workspace:has(#data.active) .workspace-sticky-bar .import {
 
 .quality-overview-counts > :first-child { border-left: 0 }
 .quality-overview-counts > button { cursor: pointer }
+.quality-overview-counts > button.active,
 .quality-overview-counts > button:hover,
-.quality-overview-counts > button:focus-visible { background: #ffffff0c; outline: 0 }
+.quality-overview-counts > button:focus-visible { background: #6ea2ff16; outline: 0 }
 .quality-overview-counts strong { font-size: 18px; line-height: 1 }
 .quality-overview-counts span { color: var(--muted); font-size: 9px; line-height: 1.25 }
 .quality-overview-counts button[data-quality-filter="error"] strong { color: #ff91a6 }
@@ -2131,6 +2134,8 @@ main.workspace:has(#data.active) .workspace-sticky-bar .import {
 .quality-metric-details { border: 0; padding: 0; background: none; color: var(--blue); font-size: 9px; cursor: pointer }
 .quality-metric-details:hover { text-decoration: underline }
 
+.quality-issue-filters[hidden] { display: none }
+
 .quality-issue-filters {
     display: flex;
     flex-wrap: wrap;
@@ -2203,11 +2208,11 @@ main.workspace:has(#data.active) .workspace-sticky-bar .import {
 }
 
 .quality-method-note b { flex: 0 0 auto; color: var(--text) }
-.quality-api-details { margin: 0; padding: 0 12px }
-.quality-api-details > summary { min-height: 39px; color: var(--text); font-size: 10px; font-weight: 700 }
-.quality-api-details > summary small { margin-left: 7px; color: var(--muted); font-size: 9px; font-weight: 400 }
-.quality-api-details-content { display: grid; gap: 10px; padding: 0 0 12px }
-.quality-api-details-content > .panel { margin: 0 }
+.api-diagnostics-details { margin: 10px 0 0; padding: 0 12px }
+.api-diagnostics-details > summary { min-height: 39px; color: var(--text); font-size: 10px; font-weight: 700 }
+.api-diagnostics-details > summary small { margin-left: 7px; color: var(--muted); font-size: 9px; font-weight: 400 }
+.api-diagnostics-details-content { display: grid; gap: 10px; padding: 0 0 12px }
+.api-diagnostics-details-content > .panel { margin: 0 }
 
 .quality-detail-dialog {
     width: min(900px, calc(100vw - 32px));

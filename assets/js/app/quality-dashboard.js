@@ -145,7 +145,9 @@ function renderQualityIssueList(issues, hasData) {
         || filter === 'runtime' && issue.kind === 'runtime'
         || filter === 'error' && issue.level === 'error' && issue.kind !== 'runtime'
         || filter === 'warn' && issue.level === 'warn');
-    total.textContent = qualityNumber(issues.length);
+    total.textContent = qualityNumber(visible.length);
+    const resetControl = document.querySelector('#qualityFilterReset');
+    if (resetControl) resetControl.hidden = filter === 'all';
     list.innerHTML = visible.length ? visible.map(issue => {
         const count = issue.affectedCount ? `${qualityNumber(issue.affectedCount)} ${qualityText('opération(s)')}` : issue.kind === 'import' ? qualityText('Import à corriger') : qualityText('Détail');
         return `<button type="button" class="quality-issue-row" data-quality-open="${e(issue.id)}"><span class="quality-issue-severity" data-level="${e(issue.kind === 'runtime' ? 'runtime' : issue.level)}">${e(qualityText(issue.kind === 'runtime' ? 'Technique' : issue.level === 'error' ? 'Bloquant' : 'À vérifier'))}</span><span class="quality-issue-copy"><strong>${e(qualityText(issue.title))}</strong><small>${e(qualityText(issue.detail || ''))}</small></span><span class="quality-issue-count">${e(count)}</span><span class="quality-issue-arrow" aria-hidden="true">›</span></button>`
@@ -306,9 +308,14 @@ function initializeQualityDashboardEvents() {
     document.addEventListener('click', event => {
         const filter = event.target.closest?.('[data-quality-filter]');
         if (filter) {
+            const resetToAll = filter.dataset.qualityFilter === 'all';
             S.qualityFilter = filter.dataset.qualityFilter || 'all';
             renderQualityIssueList(S.qualityIssues || [], S.data.length > 0);
-            if (filter.closest('.quality-overview-counts')) document.querySelector('#qualityIssuesTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (filter.closest('.quality-overview-counts')) {
+                const heading = document.querySelector('#qualityIssuesTitle');
+                heading?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                heading?.focus({ preventScroll: true })
+            } else if (resetToAll) document.querySelector('#qualityIssuesTitle')?.focus({ preventScroll: true });
             return
         }
         const openButton = event.target.closest?.('[data-quality-open]');
@@ -339,19 +346,13 @@ function initializeQualityDashboardEvents() {
     document.querySelector('#qualityDetailDialog')?.addEventListener('click', event => {
         if (event.target === event.currentTarget) event.currentTarget.close()
     });
-    document.querySelector('.quality-api-details')?.addEventListener('toggle', event => {
-        if (event.currentTarget.open) {
-            renderApiReport();
-            renderQualityDashboard()
-        }
+    document.querySelector('.api-diagnostics-details')?.addEventListener('toggle', event => {
+        if (event.currentTarget.open) renderApiReport()
     });
     document.addEventListener('portfolio:languagechange', () => {
         if (location.hash === '#api-report') renderQualityDashboard()
     });
     document.addEventListener('portfolio:viewchange', event => {
-        if (event.detail?.id === 'api-report') {
-            renderApiReport();
-            renderQualityDashboard()
-        }
+        if (event.detail?.id === 'api-report') renderQualityDashboard()
     })
 }

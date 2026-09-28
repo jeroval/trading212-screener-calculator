@@ -75,10 +75,7 @@ function render() {
     runPanelRender('tax', taxView);
     runPanelRender('projections', projectionView);
     runPanelRender('rebalance', rebalanceView);
-    runPanelRender('api-report', () => {
-        renderApiReport();
-        renderQualityDashboard()
-    });
+    runPanelRender('api-report', renderQualityDashboard);
     runPanelRender('privacy', maskPrivateValues);
     requestAnimationFrame(validateDashboardRender)
 }

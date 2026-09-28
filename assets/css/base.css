@@ -1098,8 +1098,11 @@ aside {
     line-height: 1
 }
 
-.table-filter-action {
-    font-size: 15px
+.table-filter-icon {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: currentColor
 }
 
 .table-sort-action:hover,
