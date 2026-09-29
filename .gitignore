@@ -35,9 +35,3 @@ local-data/
 .env
 .env.*
 !.env.example
-
-# Configuration locale et mémoire des agents IA
-/.agents/
-/AGENTS.md
-/.github/agents/
-/docs/amelioration-continue.md
