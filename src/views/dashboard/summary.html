@@ -1,5 +1,25 @@
 <section class="view active" id="summary">
  <p class="view-period">Période des graphiques : <b id="summaryPeriod">—</b></p>
+ <section class="first-use-guide" id="firstUseWelcome" aria-labelledby="firstUseTitle" hidden>
+  <div class="first-use-copy">
+   <span class="first-use-kicker">PORTFOLIO STUDIO</span>
+   <h2 id="firstUseTitle">Commencez avec vos données</h2>
+   <p>Importez un export Trading 212 pour calculer vos indicateurs. Vos fichiers restent dans ce navigateur.</p>
+  </div>
+  <ol class="first-use-steps">
+   <li><span class="first-use-number">1</span><span><strong>Importer</strong><small>Ajoutez un ou plusieurs fichiers CSV.</small></span></li>
+   <li><span class="first-use-number">2</span><span><strong>Vérifier</strong><small>Contrôlez la couverture et les éventuelles anomalies.</small></span></li>
+   <li><span class="first-use-number">3</span><span><strong>Explorer</strong><small>Consultez le tableau de bord et les autres analyses.</small></span></li>
+  </ol>
+  <div class="first-use-actions">
+   <button class="first-use-primary" id="firstUseImport" type="button">Choisir les fichiers CSV</button>
+   <button class="first-use-secondary" id="firstUseApi" type="button">Configurer l’API (facultatif)</button>
+  </div>
+ </section>
+ <aside class="first-use-next" id="firstUseNextStep" aria-live="polite" hidden>
+  <div><strong>Vos données sont chargées.</strong><span>Vérifiez leur couverture et les alertes avant d’interpréter les résultats.</span></div>
+  <button class="first-use-secondary" id="firstUseCheck" type="button">Vérifier les données</button>
+ </aside>
  <section class="cards" id="historicalSummaryCards">
  <article>
   <small id="capitalMetricLabel">

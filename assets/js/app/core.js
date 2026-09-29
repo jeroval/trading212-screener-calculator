@@ -36,7 +36,7 @@ const S = {
         rangeHistory: [],
         privacy: false,
         live: null,
-        apiActivity: null,
+        apiReconciliation: null,
         rowReferences: new WeakMap(),
         qualityCache: null,
         qualityCheckedRows: null,

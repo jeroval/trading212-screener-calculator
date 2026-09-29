@@ -241,8 +241,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn('id="coveragePanel" hidden', data_view)
         self.assertIn('id="importHistoryPanel" hidden', data_view)
         self.assertIn('id="sourceDetails" hidden', data_view)
-        self.assertEqual(data_view.count("<details"), 1)
-        self.assertIn('<details class="panel api-diagnostics-details">', data_view)
+        self.assertEqual(data_view.count("<details"), 0)
+        self.assertNotIn("api-diagnostics-details", data_view)
         self.assertIn('id="apiHistorySync"', data_view)
         self.assertIn('id="historyComplete"', data_view)
         self.assertIn('class="coverage-actions"', data_view)
@@ -312,9 +312,12 @@ class CoverageInterfaceTests(unittest.TestCase):
         positions_view = view_source("positions")
         styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
         translations = translation_source()
-        data_tables = sum(source.count('class="data') for source in map(view_source, VIEW_FILES))
-
-        self.assertGreaterEqual(data_tables, 9)
+        data_grid_views = (
+            "tax", "rebalance", "data", "card", "positions", "api-report",
+            "dividends", "costs",
+        )
+        for view_name in data_grid_views:
+            self.assertIn('<table class="data', view_source(view_name), view_name)
         self.assertIn("function initializeDataTableTools", table_tools)
         self.assertIn("document.querySelectorAll('table.data')", table_tools)
         self.assertIn("function registerDataTableAdapter", table_tools)
@@ -662,7 +665,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         for path in sorted(VIEWS.rglob("*.html")):
             parser.feed(path.read_text(encoding="utf-8"))
         language_names_and_brands = {
-            "P", "Portfolio Studio", "Trading 212 Analytics", "API Trading 212",
+            "P", "Portfolio Studio", "PORTFOLIO STUDIO", "Trading 212 Analytics", "API Trading 212",
             "YTD", "MAX", "1A", "3M", "6M", "🇫🇷 Français", "🇬🇧 English (UK)",
             "Ex. 12500",
         }
@@ -677,19 +680,17 @@ class CoverageInterfaceTests(unittest.TestCase):
         conflicts = {source: values for source, values in values_by_source.items() if len(values) > 1}
         self.assertEqual(conflicts, {})
 
-    def test_maintained_api_report_controls_are_unique_and_read_only(self):
+    def test_advanced_api_tables_are_not_embedded_in_sources_and_imports(self):
         data = view_source("data")
-        identifiers = re.findall(r'id="([^"]+)"', data)
-        required = {
+        for identifier in (
             "apiQuotaRows", "apiEnrichedPositionRows", "apiPendingRows",
-            "apiReconciliationRows", "apiActivityLoad", "apiHistoryDividends",
-            "apiHistoryTransactions", "apiHistoryOrders",
-        }
-        self.assertTrue(required.issubset(identifiers))
-        self.assertEqual(len(identifiers), len(set(identifiers)))
+            "apiActivityLoad", "apiHistoryDividends", "apiHistoryTransactions",
+            "apiHistoryOrders", "api-diagnostics-details",
+        ):
+            self.assertNotIn(identifier, data)
         self.assertNotRegex(data, r'Créer|Annuler|Acheter|Vendre')
 
-    def test_quality_dashboard_keeps_api_diagnostics_in_data_and_keeps_drill_down(self):
+    def test_quality_dashboard_keeps_api_reconciliation_without_a_data_panel(self):
         data = view_source("data")
         report = view_source("api-report")
         index = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -709,8 +710,10 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Contrôle qualité", index)
         self.assertNotIn(">Diagnostic API</button>", index)
         self.assertIn("title: 'Contrôle qualité'", shell)
+        self.assertIn("S.apiReconciliation", application)
+        self.assertNotIn("api-diagnostics-details", data)
         self.assertNotIn("api-diagnostics-details", report)
-        self.assertEqual(data.count('<details class="panel api-diagnostics-details">'), 1)
+        self.assertEqual(data.count('<details class="panel api-diagnostics-details">'), 0)
         self.assertNotRegex(report, r"score\s*/\s*100|note globale")
 
     def test_every_hardcoded_id_selector_exists_in_the_assembled_interface(self):
@@ -758,7 +761,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         summary = view_source("summary")
         performance = view_source("performance")
         activity = view_source("activity")
-        data = view_source("data")
+        quality = view_source("api-report")
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertNotIn('id="accountXirr"', summary)
         self.assertNotIn('id="accountResidual"', summary)
@@ -771,8 +774,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Aucune perte sur la période", application)
         self.assertIn("Valeur totale API", application)
         self.assertIn("Résultat réalisé API", application)
-        self.assertIn("Sur demande", data)
-        self.assertIn("1 requête API", data)
+        self.assertIn("Aucune donnée à évaluer.", quality)
+        self.assertIn("Non évalué · API non connectée", application)
         self.assertIn("Confirmez ensuite que le premier dépôt correspond bien à l’ouverture du compte", application)
 
     def test_period_filtered_funding_and_results_are_explicit(self):

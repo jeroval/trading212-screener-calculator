@@ -13,6 +13,28 @@
       "problemMatcher": []
     },
     {
+      "label": "Portfolio Studio: diagnostiquer l'environnement",
+      "type": "process",
+      "command": "python3",
+      "args": ["-c", "import platform, sys; print('Système:', platform.platform()); print('Python:', sys.version)"],
+      "windows": {
+        "command": "py",
+        "args": ["-3", "-c", "import platform, sys; print('Système:', platform.platform()); print('Python:', sys.version)"]
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Portfolio Studio: vérifier la qualité",
+      "type": "process",
+      "command": "python3",
+      "args": ["-X", "faulthandler", "tools/verify.py"],
+      "windows": {
+        "command": "py",
+        "args": ["-3", "-X", "faulthandler", "tools/verify.py"]
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Portfolio Studio: serveur local",
       "type": "process",
       "command": "python3",
