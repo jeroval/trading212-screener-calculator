@@ -25,10 +25,7 @@ function qualityActiveImports() {
 
 function qualityApiWarnings() {
     if (S.activeSource !== 'api') return [];
-    const warnings = [
-        ...(Array.isArray(S.live?.warnings) ? S.live.warnings : []),
-        ...(Array.isArray(S.apiActivity?.warnings) ? S.apiActivity.warnings : [])
-    ];
+    const warnings = Array.isArray(S.live?.warnings) ? S.live.warnings : [];
     return [...new Set(warnings.map(value => String(value).trim()).filter(Boolean))]
 }
 
@@ -76,11 +73,11 @@ function qualityMetricRows(report, coverage) {
         incomeDetail = !incomeCount ? 'Aucun dividende ou intérêt trouvé.' : `${qualityNumber(incomeCount)} ligne(s) de revenu · les retenues ne prouvent pas le brut fiscal.`,
         currencyLevel = currencyCheck?.affectedCount ? 'warn' : hasData ? 'ok' : 'info',
         currencyState = !hasData ? 'Données requises' : currencyCheck?.affectedCount ? `${qualityNumber(currencyCheck.affectedCount)} ligne(s) exclue(s)` : `Montants convertibles en ${S.baseCurrency}`,
-        apiStatus = document.querySelector('#apiReconciliationStatus'),
+        apiStatus = S.apiReconciliation,
         apiRelevant = S.activeSource === 'api',
-        apiWarn = apiStatus?.classList.contains('warn'),
+        apiWarn = apiStatus?.level === 'warn',
         apiLevel = !apiRelevant || !S.live?.connected ? 'info' : apiWarn ? 'warn' : 'ok',
-        apiState = !apiRelevant ? 'Non évalué · source active différente' : !S.live?.connected ? 'Non évalué · API non connectée' : apiWarn ? 'Écart à examiner' : apiStatus?.textContent || 'Rapprochement évalué',
+        apiState = !apiRelevant ? 'Non évalué · source active différente' : !S.live?.connected ? 'Non évalué · API non connectée' : apiWarn ? 'Écart à examiner' : apiStatus?.status || 'Rapprochement évalué',
         snapshotCount = typeof rawSnapshotPoints === 'function' ? rawSnapshotPoints().length : 0,
         riskState = snapshotCount > 1 ? `${qualityNumber(snapshotCount)} instantanés API` : 'Non calculable avec les seules opérations',
         rows = [];
@@ -115,10 +112,10 @@ function qualityMetricRows(report, coverage) {
     }));
     rows.push(qualityMetricRow({
         id: 'api', name: 'Rapprochement API / export', level: apiLevel, state: apiState,
-        detail: !apiRelevant ? 'Ce contrôle est facultatif ; la source active n’est pas l’API Trading 212.' : apiWarn ? document.querySelector('#apiReconciliationNotice')?.textContent || 'Un écart API / historique est à vérifier.' : S.live?.connected ? 'Compare instantané actuel et données historiques compatibles.' : 'Ce contrôle est facultatif et ne bloque pas les calculs CSV.',
+        detail: !apiRelevant ? 'Ce contrôle est facultatif ; la source active n’est pas l’API Trading 212.' : apiWarn ? apiStatus?.notice || 'Un écart API / historique est à vérifier.' : S.live?.connected ? 'Compare instantané actuel et données historiques compatibles.' : 'Ce contrôle est facultatif et ne bloque pas les calculs CSV.',
         method: 'Comparaison en lecture seule des valeurs API et des agrégats locaux lorsque devise et couverture permettent un rapprochement.',
         impact: 'Une divergence peut venir d’une période incomplète, de conversions, de frais ou de définitions différentes.',
-        action: 'Ouvrir les détails Trading 212 ci-dessous pour examiner le rapprochement.'
+        action: 'Vérifier la couverture, les devises et les définitions des montants comparés.'
     }));
     rows.push(qualityMetricRow({
         id: 'risk', name: 'Performance de marché et risque', level: 'info', state: riskState,
@@ -167,6 +164,7 @@ function renderQualityIssueList(issues, hasData) {
 
 function renderQualityDashboard() {
     if (!document.querySelector('#qualitySourceLabel')) return;
+    updateApiReconciliation();
     initializeQualityDashboardEvents();
     const hasData = S.data.length > 0,
         activeImports = qualityActiveImports(),
@@ -175,8 +173,8 @@ function renderQualityDashboard() {
         report = hasData ? dataQuality(S.data, { includeRows: false }) : null,
         coverage = hasData ? coverageDiagnostics() : { mode: 'none', first: '', last: '', historyGaps: 0 },
         apiWarnings = qualityApiWarnings(),
-        reconciliationStatus = document.querySelector('#apiReconciliationStatus'),
-        reconciliationWarning = Boolean(S.activeSource === 'api' && S.live?.connected && reconciliationStatus?.classList.contains('warn')),
+        reconciliationStatus = S.apiReconciliation,
+        reconciliationWarning = Boolean(S.activeSource === 'api' && S.live?.connected && reconciliationStatus?.level === 'warn'),
         runtimeEvents = (S.runtimeDiagnostics || []).filter(item => item.event !== 'calculation_csv_import_failed' && item.event !== 'calculation_quality_warning'),
         issues = [];
 
@@ -199,14 +197,14 @@ function renderQualityDashboard() {
     if (apiWarnings.length) issues.push({
         id: 'api:partial', kind: 'api', level: 'warn', title: 'Réponse API partielle',
         detail: `${qualityNumber(apiWarnings.length)} enrichissement(s) ou endpoint(s) indisponible(s).`,
-        description: apiWarnings.join(' · '), method: 'État des réponses API du compte connecté et de l’activité récente.',
-        impact: 'Certaines métadonnées ou listes API peuvent manquer ; les valeurs disponibles ne sont pas complétées artificiellement.',
-        action: 'Réessayer la synchronisation ou consulter les détails techniques Trading 212.', affectedCount: 0
+        description: apiWarnings.join(' · '), method: 'État des réponses API reçues lors de la dernière synchronisation du compte.',
+        impact: 'Certaines données complémentaires peuvent manquer ; les valeurs disponibles ne sont pas complétées artificiellement.',
+        action: 'Relancer la synchronisation API et vérifier le message de connexion.', affectedCount: 0
     });
     if (reconciliationWarning) issues.push({
         id: 'api:reconciliation', kind: 'api', level: 'warn', title: 'Rapprochement API à examiner',
-        detail: reconciliationStatus.textContent || 'Les totaux comparés présentent un écart.',
-        description: document.querySelector('#apiReconciliationNotice')?.textContent || '',
+        detail: reconciliationStatus.status || 'Les totaux comparés présentent un écart.',
+        description: reconciliationStatus.notice || '',
         method: 'Rapprochement local/API : seuil min. 1 unité monétaire ou 0,1 % lorsque la comparaison est autorisée.',
         impact: 'La valeur reste affichée telle quelle ; aucun écart n’est corrigé automatiquement.',
         action: 'Vérifier la couverture, les devises, les montants exclus et les définitions des champs API.', affectedCount: 0
@@ -345,9 +343,6 @@ function initializeQualityDashboardEvents() {
     document.querySelector('#qualityDetailClose')?.addEventListener('click', () => document.querySelector('#qualityDetailDialog')?.close());
     document.querySelector('#qualityDetailDialog')?.addEventListener('click', event => {
         if (event.target === event.currentTarget) event.currentTarget.close()
-    });
-    document.querySelector('.api-diagnostics-details')?.addEventListener('toggle', event => {
-        if (event.currentTarget.open) renderApiReport()
     });
     document.addEventListener('portfolio:languagechange', () => {
         if (location.hash === '#api-report') renderQualityDashboard()

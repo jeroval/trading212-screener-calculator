@@ -54,59 +54,17 @@ function renderLivePortfolio() {
     maskPrivateValues()
 }
 
-function apiDate(value, withTime = false) {
-    if (!value) return '—';
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return '—';
-    return parsed.toLocaleString(uiLocale(), withTime ? { dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'short' })
-}
-
-function renderApiQuota(usage) {
-    const rows = document.querySelector('#apiQuotaRows'), summary = document.querySelector('#apiQuotaSummary');
-    if (!rows || !summary) return;
-    const quotas = Array.isArray(usage) ? usage : [], known = quotas.filter(item => finiteApiNumber(item.remaining) !== null);
-    summary.textContent = known.length ? `${Math.min(...known.map(item => Number(item.remaining)))} min. restant` : 'Non communiqué';
-    rows.innerHTML = quotas.length ? quotas.map(item => {
-        const reset = finiteApiNumber(item.reset), resetDate = reset === null ? '—' : apiDate(reset > 10_000_000_000 ? reset : reset * 1000, true);
-        return `<tr><td><code>${e(item.endpoint || '—')}</code></td><td>${finiteApiNumber(item.used) ?? '—'}</td><td>${finiteApiNumber(item.remaining) ?? '—'}</td><td>${finiteApiNumber(item.limit) ?? '—'}</td><td>${resetDate}</td></tr>`
-    }).join('') : '<tr><td colspan="5" class="empty">Trading 212 n’a fourni aucun compteur exploitable.</td></tr>'
-}
-
 function metadataByTicker() {
     return new Map((S.live?.metadata?.instruments || []).filter(item => item?.ticker).map(item => [String(item.ticker), item]))
 }
 
-function exchangesBySchedule() {
-    const lookup = new Map();
-    (S.live?.metadata?.exchanges || []).forEach(exchange => {
-        (exchange?.workingSchedules || []).forEach(schedule => {
-            if (schedule?.id !== null && schedule?.id !== undefined) lookup.set(String(schedule.id), exchange.name || '—')
-        })
-    });
-    return lookup
-}
-
-function renderApiMetadata(positions, currency) {
-    const target = document.querySelector('#apiMetadataBreakdown'), badge = document.querySelector('#apiMetadataCount');
-    if (!target || !badge) return;
-    const metadata = metadataByTicker(), exchanges = exchangesBySchedule(), totals = new Map(), currencies = new Map(), markets = new Map();
-    positions.forEach(position => {
-        const ticker = String(position.instrument?.ticker || ''), meta = metadata.get(ticker) || position.instrument || {}, value = finiteApiNumber(position.walletImpact?.currentValue) || 0;
-        const type = String(meta.type || 'Type inconnu'), instrumentCurrency = String(meta.currencyCode || meta.currency || 'Devise inconnue');
-        totals.set(type, (totals.get(type) || 0) + value);
-        currencies.set(instrumentCurrency, (currencies.get(instrumentCurrency) || 0) + value);
-        const market = exchanges.get(String(meta.workingScheduleId)) || 'Marché inconnu';
-        markets.set(market, (markets.get(market) || 0) + value)
-    });
-    badge.textContent = `${metadata.size}/${positions.length} enrichie(s)`;
-    const group = (title, values) => `<div class="quality-check"><b>${e(title)}</b><span>${[...values.entries()].sort((a, b) => b[1] - a[1]).map(([key, value]) => `${e(key)} : ${apiCurrency(value, currency)}`).join(' · ') || 'Indisponible'}</span></div>`;
-    target.innerHTML = group('Par type', totals) + group('Par devise de cotation', currencies) + group('Par place de cotation', markets)
-}
-
-function renderApiReconciliation(account, currency) {
-    const target = document.querySelector('#apiReconciliationRows'), status = document.querySelector('#apiReconciliationStatus'), notice = document.querySelector('#apiReconciliationNotice');
-    if (!target || !status || !notice) return;
-    const positions = Array.isArray(S.live?.positions) ? S.live.positions : [], investmentValue = finiteApiNumber(account.investments?.currentValue), accountLatent = finiteApiNumber(account.investments?.unrealizedProfitLoss),
+function updateApiReconciliation() {
+    if (!S.live?.connected) {
+        S.apiReconciliation = null;
+        return
+    }
+    const account = S.live.account || {}, currency = account.currency || 'EUR',
+        positions = Array.isArray(S.live.positions) ? S.live.positions : [], investmentValue = finiteApiNumber(account.investments?.currentValue), accountLatent = finiteApiNumber(account.investments?.unrealizedProfitLoss),
         positionValues = positions.map(position => finiteApiNumber(position.walletImpact?.currentValue)), positionLatents = positions.map(position => finiteApiNumber(position.walletImpact?.unrealizedProfitLoss)),
         positionsComplete = positionValues.every(value => value !== null) && positionLatents.every(value => value !== null),
         positionValue = positionsComplete ? positionValues.reduce((sum, value) => sum + value, 0) : null,
@@ -117,111 +75,11 @@ function renderApiReconciliation(account, currency) {
         apiRealized = finiteApiNumber(account.investments?.realizedProfitLoss), localRealized = S.a && !S.a.unknownRealized ? finiteApiNumber(S.a.realized) : null,
         comparable = apiRealized !== null && localRealized !== null && S.historyConfirmed && currency === S.baseCurrency,
         difference = comparable ? apiRealized - localRealized : null,
-        tolerance = Math.max(1, Math.abs(apiRealized || 0) * .001), coherent = difference !== null && Math.abs(difference) <= tolerance,
-        historyLabel = S.activeSource === 'api' ? 'Réalisé calculé depuis l’historique API' : 'Réalisé calculé depuis les CSV';
-    target.innerHTML = [
-        ['Réalisé déclaré par l’API', apiCurrencyOrDash(apiRealized, currency)],
-        [historyLabel, apiCurrencyOrDash(localRealized, S.baseCurrency)],
-        ['Écart comparable', difference === null ? 'Non calculable' : apiCurrency(difference, currency)],
-        ['Couverture locale', S.historyConfirmed ? 'Confirmée depuis l’ouverture' : 'Partielle ou non confirmée'],
-        ['Valeur des positions / investissements API', `${apiCurrencyOrDash(positionValue, currency)} / ${apiCurrencyOrDash(investmentValue, currency)}`],
-        ['Écart de valorisation interne', valueDifference === null ? 'Non calculable' : apiCurrency(valueDifference, currency)],
-        ['Écart de latent interne', latentDifference === null ? 'Non calculable' : apiCurrency(latentDifference, currency)]
-    ].map(([label, value]) => `<div class="quality-check"><b>${e(label)}</b><span>${e(value)}</span></div>`).join('');
-    status.textContent = !snapshotCoherent ? 'Instantané à contrôler' : !comparable ? 'Instantané cohérent · historique non comparable' : coherent ? 'Rapprochement cohérent' : 'Réalisé à contrôler';
-    status.className = `quality-status ${!snapshotCoherent || comparable && !coherent ? 'warn' : comparable ? 'ok' : 'info'}`;
-    notice.textContent = !snapshotCoherent ? 'La somme des positions ne correspond pas exactement aux totaux du compte. Vérifiez les champs absents et la fraîcheur de la réponse.' : currency !== S.baseCurrency ? `Instantané cohérent. Comparaison du réalisé bloquée : compte en ${currency}, historique local en ${S.baseCurrency}.` : !S.historyConfirmed ? 'Instantané cohérent. Comparaison du réalisé bloquée tant que l’historique depuis l’ouverture n’est pas confirmé.' : difference === null ? 'Instantané cohérent, mais au moins une valeur historique nécessaire est absente.' : coherent ? 'Instantané et réalisé sont dans une tolérance de 0,1 %, avec un minimum de 1 unité monétaire.' : 'L’instantané est cohérent, mais l’écart de réalisé reste affiché tel quel. Contrôlez la couverture, les conversions, les frais et la définition du réalisé API.'
-}
-
-function renderApiReport() {
-    const status = document.querySelector('#apiReportStatus');
-    if (!status) return;
-    const connected = Boolean(S.live?.connected), button = document.querySelector('#apiActivityLoad');
-    const compatible = S.connectorVersion >= 5;
-    status.textContent = connected ? compatible ? 'Connecté · lecture seule' : 'Connecteur à redémarrer' : 'Non connecté';
-    status.className = `api-status ${connected && compatible ? 'online' : 'offline'}`;
-    button.disabled = !connected || !compatible;
-    if (!connected) {
-        ['#apiReportTotal','#apiCashAvailable','#apiCashReserved','#apiCashPies','#apiRealized','#apiUnrealized'].forEach(selector => document.querySelector(selector).textContent = '—');
-        document.querySelector('#apiReportFreshness').textContent = 'Connectez l’API depuis Données & imports.';
-        document.querySelector('#apiPendingCount').textContent = '0';
-        document.querySelector('#apiPositionCoverage').textContent = '—';
-        document.querySelector('#apiEnrichedPositionRows').innerHTML = '<tr><td colspan="12" class="empty">Connexion API requise.</td></tr>';
-        document.querySelector('#apiPendingRows').innerHTML = '<tr><td colspan="10" class="empty">Connexion API requise.</td></tr>';
-        return
-    }
-    if (!compatible) document.querySelector('#apiReportNotice').textContent = 'Cette page nécessite une version récente du connecteur. Fermez-le puis utilisez le lanceur correspondant à votre système.';
-    const account = S.live.account || {}, investments = account.investments || {}, cash = account.cash || {}, currency = account.currency || 'EUR',
-        positions = Array.isArray(S.live.positions) ? S.live.positions : [], pending = Array.isArray(S.live.pendingOrders) ? S.live.pendingOrders : [],
-        metadata = metadataByTicker(), exchanges = exchangesBySchedule(), invested = finiteApiNumber(investments.currentValue) || 0,
-        grossLatent = positions.reduce((sum, position) => sum + Math.abs(finiteApiNumber(position.walletImpact?.unrealizedProfitLoss) || 0), 0);
-    document.querySelector('#apiReportFreshness').textContent = `Instantané du ${apiDate(S.live.syncedAt, true)} · ${S.live.environment === 'demo' ? 'compte démo' : 'compte réel'}`;
-    document.querySelector('#apiReportTotal').textContent = apiCurrencyOrDash(account.totalValue, currency);
-    document.querySelector('#apiCashAvailable').textContent = apiCurrencyOrDash(cash.availableToTrade, currency);
-    document.querySelector('#apiCashReserved').textContent = apiCurrencyOrDash(cash.reservedForOrders, currency);
-    document.querySelector('#apiCashPies').textContent = apiCurrencyOrDash(cash.inPies, currency);
-    document.querySelector('#apiRealized').textContent = apiCurrencyOrDash(investments.realizedProfitLoss, currency);
-    document.querySelector('#apiUnrealized').textContent = apiCurrencyOrDash(investments.unrealizedProfitLoss, currency);
-    const warnings = Array.isArray(S.live.warnings) ? S.live.warnings : [];
-    if (compatible) document.querySelector('#apiReportNotice').textContent = warnings.length ? `Données principales disponibles, mais ${warnings.length} enrichissement(s) indisponible(s) : ${warnings.join(' · ')}` : `Toutes les sources demandées ont répondu. Les événements récents restent séparés des agrégats de la source active (${sourceTitle()}) tant qu’ils ne sont pas rapprochés.`;
-    renderApiReconciliation(account, currency);
-    if (!document.querySelector('.api-diagnostics-details')?.open) return;
-    renderApiQuota(S.live.apiUsage);
-    renderApiMetadata(positions, currency);
-    document.querySelector('#apiPositionCoverage').textContent = `${positions.length} position(s)`;
-    document.querySelector('#apiEnrichedPositionRows').innerHTML = [...positions].sort((a, b) => (finiteApiNumber(b.walletImpact?.currentValue) || 0) - (finiteApiNumber(a.walletImpact?.currentValue) || 0)).map(position => {
-        const instrument = position.instrument || {}, meta = metadata.get(String(instrument.ticker || '')) || {}, wallet = position.walletImpact || {}, value = finiteApiNumber(wallet.currentValue), pnl = finiteApiNumber(wallet.unrealizedProfitLoss),
-            opened = position.createdAt ? new Date(position.createdAt) : null, age = opened && !Number.isNaN(opened.getTime()) ? Math.max(0, Math.floor((Date.now() - opened.getTime()) / 86_400_000)) : null,
-            weight = value !== null && invested ? value / invested : null, contribution = pnl !== null && grossLatent ? pnl / grossLatent : null;
-        const market = exchanges.get(String(meta.workingScheduleId)) || '—', extended = meta.extendedHours === true ? ' · étendus' : '';
-        return `<tr><td><b>${e(instrument.ticker || '—')}</b><br><small>${e(meta.name || instrument.name || instrument.isin || '')}</small></td><td>${e(meta.type || '—')}</td><td>${e(market + extended)}</td><td>${apiDate(position.createdAt)}</td><td>${age === null ? '—' : `${age} j`}</td><td>${weight === null ? '—' : P.format(weight)}</td><td>${finiteApiNumber(position.quantity)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityAvailableForTrading)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(position.quantityInPies)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(value,currency)}</td><td class="${pnl === null ? '' : pnl >= 0 ? 'positive' : 'negative'}">${apiCurrencyOrDash(pnl,currency)}</td><td class="${contribution === null ? '' : contribution >= 0 ? 'positive' : 'negative'}">${contribution === null ? '—' : P.format(contribution)}</td></tr>`
-    }).join('') || '<tr><td colspan="12" class="empty">Aucune position ouverte.</td></tr>';
-    document.querySelector('#apiPendingCount').textContent = String(pending.length);
-    document.querySelector('#apiPendingRows').innerHTML = pending.map(order => `<tr><td><b>${e(order.instrument?.ticker || order.ticker || '—')}</b></td><td>${e(order.side || '—')}</td><td>${e(order.type || '—')}</td><td>${apiDate(order.createdAt,true)}</td><td>${finiteApiNumber(order.quantity)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${finiteApiNumber(order.filledQuantity)?.toLocaleString(uiLocale(),{maximumFractionDigits:8}) ?? '—'}</td><td>${apiCurrencyOrDash(order.limitPrice,order.currency || currency)}</td><td>${apiCurrencyOrDash(order.stopPrice,order.currency || currency)}</td><td>${e(order.timeInForce || '—')}</td><td>${order.extendedHours === true ? 'Oui' : order.extendedHours === false ? 'Non' : '—'}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">Aucun ordre en attente.</td></tr>';
-    if (S.apiActivity) renderApiActivity();
-    maskPrivateValues()
-}
-
-function eventValue(item) {
-    const value = ['amount', 'value', 'total', 'paidAmount', 'filledValue'].map(key => finiteApiNumber(item?.[key])).find(value => value !== null), currency = item?.currency || item?.instrument?.currency;
-    return value === undefined ? '—' : currency ? apiCurrency(value, currency) : value.toLocaleString(uiLocale())
-}
-
-function renderApiEventList(category, targetId, badgeId) {
-    const payload = S.apiActivity?.[category] || {}, items = Array.isArray(payload.items) ? payload.items : [], target = document.querySelector(targetId), badge = document.querySelector(badgeId);
-    badge.textContent = `${items.length}${payload.hasMore ? '+' : ''}`;
-    target.innerHTML = items.map(item => {
-        const ticker = item.instrument?.ticker || item.ticker || item.reference || item.type || 'Événement', label = item.side || item.action || item.type || item.status || '', date = item.paidOn || item.createdAt || item.time || item.date;
-        return `<div class="api-event"><b>${e(ticker)}</b><strong>${e(eventValue(item))}</strong><small>${e(label)}</small><small>${apiDate(date,true)}</small><em>${payload.hasMore ? 'Page récente — historique supplémentaire disponible' : 'Page récente complète pour cette réponse'}</em></div>`
-    }).join('') || '<div class="empty">Aucun élément renvoyé.</div>'
-}
-
-function renderApiActivity() {
-    if (!S.apiActivity) return;
-    renderApiEventList('orders', '#apiHistoryOrders', '#apiHistoryOrderCount');
-    renderApiEventList('dividends', '#apiHistoryDividends', '#apiHistoryDividendCount');
-    renderApiEventList('transactions', '#apiHistoryTransactions', '#apiHistoryTransactionCount');
-    renderApiQuota(S.apiActivity.apiUsage || S.live?.apiUsage);
-    const warnings = Array.isArray(S.apiActivity.warnings) ? S.apiActivity.warnings : [];
-    if (warnings.length) document.querySelector('#apiReportNotice').textContent = `Activité partiellement disponible : ${warnings.join(' · ')}`;
-    document.querySelector('#apiActivityLoad').textContent = S.apiActivity.cached ? 'Activité récente en cache' : 'Actualiser l’activité récente'
-}
-
-async function loadApiActivity() {
-    const button = document.querySelector('#apiActivityLoad');
-    button.disabled = true;
-    button.textContent = 'Chargement de 3 sources…';
-    try {
-        S.apiActivity = await connectorRequest('activity');
-        renderApiActivity();
-        renderQualityDashboard();
-        setApiMessage('Activité API récente chargée en trois requêtes maximum.')
-    } catch (error) {
-        document.querySelector('#apiReportNotice').textContent = `Activité récente indisponible : ${error.message}`
-    } finally {
-        button.disabled = !S.live?.connected || S.connectorVersion < 5;
-        if (!S.apiActivity) button.textContent = 'Réessayer le chargement'
-    }
+        tolerance = Math.max(1, Math.abs(apiRealized || 0) * .001), coherent = difference !== null && Math.abs(difference) <= tolerance;
+    const status = !snapshotCoherent ? 'Instantan\u00e9 \u00e0 contr\u00f4ler' : !comparable ? 'Instantan\u00e9 coh\u00e9rent \u00b7 historique non comparable' : coherent ? 'Rapprochement coh\u00e9rent' : 'R\u00e9alis\u00e9 \u00e0 contr\u00f4ler',
+        level = !snapshotCoherent || comparable && !coherent ? 'warn' : comparable ? 'ok' : 'info',
+        notice = !snapshotCoherent ? 'La somme des positions ne correspond pas exactement aux totaux du compte. V\u00e9rifiez les champs absents et la fra\u00eecheur de la r\u00e9ponse.' : currency !== S.baseCurrency ? `Instantan\u00e9 coh\u00e9rent. Comparaison du r\u00e9alis\u00e9 bloqu\u00e9e : compte en ${currency}, historique local en ${S.baseCurrency}.` : !S.historyConfirmed ? 'Instantan\u00e9 coh\u00e9rent. Comparaison du r\u00e9alis\u00e9 bloqu\u00e9e tant que l\u2019historique depuis l\u2019ouverture n\u2019est pas confirm\u00e9.' : difference === null ? 'Instantan\u00e9 coh\u00e9rent, mais au moins une valeur historique n\u00e9cessaire est absente.' : coherent ? 'Instantan\u00e9 et r\u00e9alis\u00e9 sont dans une tol\u00e9rance de 0,1 %, avec un minimum de 1 unit\u00e9 mon\u00e9taire.' : 'L\u2019instantan\u00e9 est coh\u00e9rent, mais l\u2019\u00e9cart de r\u00e9alis\u00e9 reste affich\u00e9 tel quel. Contr\u00f4lez la couverture, les conversions, les frais et la d\u00e9finition du r\u00e9alis\u00e9 API.';
+    S.apiReconciliation = { status, level, notice }
 }
 
 function applyApiSnapshot(snapshot) {
@@ -238,7 +96,7 @@ function applyApiSnapshot(snapshot) {
     });
     runPanelRender('data', () => {
         renderApiConnection();
-        renderApiReport()
+        updateApiReconciliation()
     });
     runPanelRender('api-report', renderQualityDashboard);
     runPanelRender('profile', renderProfile);
@@ -422,12 +280,11 @@ async function disconnectTrading212() {
     try { await connectorRequest('session', { method: 'DELETE' }) } catch (_) { /* Session locale déjà arrêtée. */ }
     S.apiSession = false;
     S.live = null;
-    S.apiActivity = null;
     renderApiConnection();
     renderLivePortfolio();
     renderCoverage();
     renderAccountReconciliation();
-    renderApiReport();
+    updateApiReconciliation();
     renderQualityDashboard();
     refreshCapitalView();
     rebalanceView();

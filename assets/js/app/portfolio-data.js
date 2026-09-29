@@ -112,7 +112,7 @@ function renderDataManager() {
     renderDataQuality();
     renderCoverage();
     renderAccountReconciliation();
-    renderApiReport();
+    updateApiReconciliation();
     if (typeof renderQualityDashboard === 'function') renderQualityDashboard();
     setHistoryDateDefaults()
 }

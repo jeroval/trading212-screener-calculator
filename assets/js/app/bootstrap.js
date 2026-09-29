@@ -1,5 +1,17 @@
 'use strict';
 
+let firstUseReviewComplete = false;
+
+function updateFirstUseGuide() {
+    const hasData = Boolean(S.datasets.csv.length || S.datasets.api.length || S.live?.connected || S.apiSession),
+        welcome = document.querySelector('#firstUseWelcome'),
+        nextStep = document.querySelector('#firstUseNextStep'),
+        activeView = document.querySelector('.view.active')?.id;
+    if (hasData && ['data', 'api-report'].includes(activeView)) firstUseReviewComplete = true;
+    welcome.hidden = hasData;
+    nextStep.hidden = !hasData || firstUseReviewComplete
+}
+
 function renderSummaryMetrics() {
     const a = S.a,
         periodMonths = visible(),
@@ -46,6 +58,7 @@ function renderSummaryMetrics() {
 }
 
 function render() {
+    updateFirstUseGuide();
     runPanelRender('data', () => renderDataManager());
     runPanelRender('summary', () => {
         renderSourceAwareInterface();
@@ -237,6 +250,7 @@ document.querySelector('#projections').oninput = event => {
 };
 window.addEventListener('resize', resizeProjectionChart);
 document.addEventListener('portfolio:viewchange', event => {
+    updateFirstUseGuide();
     if (event.detail?.id === 'projections') requestAnimationFrame(resizeProjectionChart)
 });
 ['#rebalanceMode','#rebalanceUseCash'].forEach(selector => document.querySelector(selector).onchange = rebalanceView);
@@ -313,6 +327,9 @@ document.querySelector('#file').onchange = e => {
     })
 };
 document.querySelector('#addFiles').onclick = () => document.querySelector('#file').click();
+document.querySelector('#firstUseImport').onclick = () => document.querySelector('#file').click();
+document.querySelector('#firstUseApi').onclick = () => activateView('data');
+document.querySelector('#firstUseCheck').onclick = () => activateView('data');
 document.querySelector('#clearImports').onclick = () => {
     if (confirm('Vider toutes les données importées de cette session ?')) location.reload()
 };
@@ -333,7 +350,6 @@ document.querySelector('#apiConnect').onclick = connectTrading212;
 document.querySelector('#apiRefresh').onclick = refreshTrading212;
 document.querySelector('#apiDisconnect').onclick = disconnectTrading212;
 document.querySelector('#apiHistorySync').onclick = syncTrading212History;
-document.querySelector('#apiActivityLoad').onclick = loadApiActivity;
 const historyCompleteControl = document.querySelector('#historyComplete'),
     applyOpeningBalanceControl = document.querySelector('#applyOpeningBalance'),
     clearOpeningBalanceControl = document.querySelector('#clearOpeningBalance');
@@ -407,7 +423,7 @@ document.addEventListener('portfolio:languagechange', () => {
     else {
         renderDataManager();
         renderApiConnection();
-        renderApiReport();
+        updateApiReconciliation();
         renderQualityDashboard();
         renderLivePortfolio();
         refreshCapitalView();
@@ -423,6 +439,7 @@ privacyObserver.observe(document.querySelector('#viewHost'), { childList: true, 
 let savedPrivacy = false;
 try { savedPrivacy = localStorage.getItem('portfolioPrivacy') === '1' } catch (_) { /* Stockage local indisponible. */ }
 setPrivacy(savedPrivacy);
+updateFirstUseGuide();
 renderApiConnection();
 clientLog('info', 'application_loaded', {
     message: `Viewport ${window.innerWidth}x${window.innerHeight}`,
