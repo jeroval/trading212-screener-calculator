@@ -312,9 +312,12 @@ class CoverageInterfaceTests(unittest.TestCase):
         positions_view = view_source("positions")
         styles = (ROOT / "assets" / "css" / "base.css").read_text(encoding="utf-8")
         translations = translation_source()
-        data_tables = sum(source.count('class="data') for source in map(view_source, VIEW_FILES))
-
-        self.assertGreaterEqual(data_tables, 9)
+        data_grid_views = (
+            "tax", "rebalance", "data", "card", "positions", "api-report",
+            "dividends", "costs",
+        )
+        for view_name in data_grid_views:
+            self.assertIn('<table class="data', view_source(view_name), view_name)
         self.assertIn("function initializeDataTableTools", table_tools)
         self.assertIn("document.querySelectorAll('table.data')", table_tools)
         self.assertIn("function registerDataTableAdapter", table_tools)
@@ -662,7 +665,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         for path in sorted(VIEWS.rglob("*.html")):
             parser.feed(path.read_text(encoding="utf-8"))
         language_names_and_brands = {
-            "P", "Portfolio Studio", "Trading 212 Analytics", "API Trading 212",
+            "P", "Portfolio Studio", "PORTFOLIO STUDIO", "Trading 212 Analytics", "API Trading 212",
             "YTD", "MAX", "1A", "3M", "6M", "🇫🇷 Français", "🇬🇧 English (UK)",
             "Ex. 12500",
         }
@@ -758,7 +761,7 @@ class CoverageInterfaceTests(unittest.TestCase):
         summary = view_source("summary")
         performance = view_source("performance")
         activity = view_source("activity")
-        data = view_source("data")
+        quality = view_source("api-report")
         application = APPLICATION.read_text(encoding="utf-8")
         self.assertNotIn('id="accountXirr"', summary)
         self.assertNotIn('id="accountResidual"', summary)
@@ -771,8 +774,8 @@ class CoverageInterfaceTests(unittest.TestCase):
         self.assertIn("Aucune perte sur la période", application)
         self.assertIn("Valeur totale API", application)
         self.assertIn("Résultat réalisé API", application)
-        self.assertIn("Sur demande", data)
-        self.assertIn("1 requête API", data)
+        self.assertIn("Aucune donnée à évaluer.", quality)
+        self.assertIn("Non évalué · API non connectée", application)
         self.assertIn("Confirmez ensuite que le premier dépôt correspond bien à l’ouverture du compte", application)
 
     def test_period_filtered_funding_and_results_are_explicit(self):
