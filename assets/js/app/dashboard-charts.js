@@ -537,12 +537,12 @@ function renderPerformanceChart(data = performanceIndexData()) {
             return { ...point, drawdown: runningPeak > 0 ? point.baseValue / runningPeak - 1 : 0 }
         }),
         definitions = mode === 'drawdown'
-            ? [{ key: 'drawdown', label: 'Baisse depuis le dernier sommet', color: '#ff697e', get: point => point.drawdown }]
-            : [{ key: 'percent', label: 'Performance cumulée estimée', color: '#35d39e', get: point => point.cumulativeReturn }];
+            ? [{ key: 'drawdown', label: 'Baisse depuis le dernier sommet', color: 'var(--red)', get: point => point.drawdown }]
+            : [{ key: 'percent', label: 'Performance cumulée estimée', color: 'var(--green)', get: point => point.cumulativeReturn }];
     const values = definitions.flatMap(series => points.map(series.get).filter(Number.isFinite));
     if (points.length < 2 || !values.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = '<text x="490" y="195" text-anchor="middle" fill="#8e9dbb" font-size="13">Capital historique insuffisant pour calculer la performance</text>';
+        svg.innerHTML = '<text x="490" y="195" text-anchor="middle" fill="var(--muted)" font-size="13">Capital historique insuffisant pour calculer la performance</text>';
         legend.innerHTML = '';
         disableChartHover(svg);
         return
@@ -563,13 +563,13 @@ function renderPerformanceChart(data = performanceIndexData()) {
         chartPoints.forEach((item, index) => {
             const previous = chartPoints[index - 1];
             if (!previous || !Number.isFinite(previous.value) || !Number.isFinite(item.value)) return;
-            const color = mode === 'drawdown' ? (item.value < 0 ? '#ff697e' : '#8fa6ce') : item.value >= 0 ? '#35d39e' : '#ff697e';
+            const color = mode === 'drawdown' ? (item.value < 0 ? 'var(--red)' : '#8fa6ce') : item.value >= 0 ? 'var(--green)' : 'var(--red)';
             markup += `<line x1="${X(index - 1)}" y1="${Y(previous.value)}" x2="${X(index)}" y2="${Y(item.value)}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`
         });
         chartPoints.forEach((item, index) => {
             if (!Number.isFinite(item.value)) return;
-            const color = mode === 'drawdown' ? (item.value < 0 ? '#ff697e' : '#8fa6ce') : item.value >= 0 ? '#35d39e' : '#ff697e';
-            markup += `<circle cx="${X(index)}" cy="${Y(item.value)}" r="${item.point.observed ? 5 : 3.5}" fill="#101a2c" stroke="${color}" stroke-width="2"/>`
+            const color = mode === 'drawdown' ? (item.value < 0 ? 'var(--red)' : '#8fa6ce') : item.value >= 0 ? 'var(--green)' : 'var(--red)';
+            markup += `<circle cx="${X(index)}" cy="${Y(item.value)}" r="${item.point.observed ? 5 : 3.5}" fill="var(--card)" stroke="${color}" stroke-width="2"/>`
         })
     });
     const finalIndex = points.length - 1,
@@ -579,19 +579,19 @@ function renderPerformanceChart(data = performanceIndexData()) {
             labelWidth = Math.max(62, label.length * 8 + 18),
             labelX = Math.min(W - labelWidth - 5, X(finalIndex) + 12),
             labelY = Math.max(p.t + 2, Math.min(H - p.b - 30, Y(finalValue) - 14)),
-            labelColor = finalValue < 0 ? '#ff697e' : '#35d39e';
-        markup += `<g class="performance-end-label"><rect x="${labelX}" y="${labelY}" width="${labelWidth}" height="28" rx="7" fill="#101a2c" stroke="${labelColor}"/><text x="${labelX + labelWidth / 2}" y="${labelY + 19}" text-anchor="middle" fill="${labelColor}" font-size="14" font-weight="800">${e(label)}</text></g>`
+            labelColor = finalValue < 0 ? 'var(--red)' : 'var(--green)';
+        markup += `<g class="performance-end-label"><rect x="${labelX}" y="${labelY}" width="${labelWidth}" height="28" rx="7" fill="var(--card)" stroke="${labelColor}"/><text x="${labelX + labelWidth / 2}" y="${labelY + 19}" text-anchor="middle" fill="${labelColor}" font-size="14" font-weight="800">${e(label)}</text></g>`
     }
     const labelStep = Math.max(1, Math.ceil(points.length / 9));
     points.forEach((point, index) => {
         if (index % labelStep && index !== points.length - 1) return;
-        markup += `<text x="${X(index)}" y="${H - 14}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(point.label)}</text>`
+        markup += `<text x="${X(index)}" y="${H - 14}" text-anchor="middle" fill="var(--muted)" font-size="10">${e(point.label)}</text>`
     });
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = markup;
     legend.innerHTML = mode === 'drawdown'
-        ? '<span><i style="--legend-color:#ff697e"></i>Écart sous le dernier sommet</span><small>0 % : nouveau sommet · point agrandi : valorisation API observée</small>'
-        : '<span><i style="--legend-color:#35d39e"></i>Performance positive</span><span><i style="--legend-color:#ff697e"></i>Performance négative</span><small>Point agrandi : valorisation API observée</small>';
+        ? '<span><i style="--legend-color:var(--red)"></i>Écart sous le dernier sommet</span><small>0 % : nouveau sommet · point agrandi : valorisation API observée</small>'
+        : '<span><i style="--legend-color:var(--green)"></i>Performance positive</span><span><i style="--legend-color:var(--red)"></i>Performance négative</span><small>Point agrandi : valorisation API observée</small>';
     const hover = points.map((point, index) => {
         const primaryValue = definitions[0].get(point), rows = definitions.map(series => ({
             label: series.label,
@@ -599,10 +599,10 @@ function renderPerformanceChart(data = performanceIndexData()) {
             color: series.color
         }));
         if (index) {
-            rows.push({ label: 'Rendement de la période', value: percentOrDash(point.monthlyReturn), color: point.monthlyReturn >= 0 ? '#35d39e' : '#ff697e' });
+            rows.push({ label: 'Rendement de la période', value: percentOrDash(point.monthlyReturn), color: point.monthlyReturn >= 0 ? 'var(--green)' : 'var(--red)' });
             rows.push({ label: 'Capital interpolé', value: moneyOrDash(point.capital), color: '#a88bff' });
             rows.push({ label: 'Flux externe net', value: moneyOrDash(point.netFlow), color: '#f5b955' });
-            rows.push({ label: 'Qualité du point', value: point.observed ? 'Valorisation API observée' : 'Valorisation historique estimée', color: point.observed ? '#35d39e' : '#f5b955' })
+            rows.push({ label: 'Qualité du point', value: point.observed ? 'Valorisation API observée' : 'Valorisation historique estimée', color: point.observed ? 'var(--green)' : '#f5b955' })
         }
         return {
             x: X(index), y: Number.isFinite(primaryValue) ? Y(primaryValue) : p.t + (H - p.t - p.b) / 2,
@@ -717,18 +717,18 @@ function capitalSeriesDefinitions() {
     const history = S.a ? periodChartMonths() : [], lifetimeHistory = S.a ? chartMonths() : [];
     return [
         {
-            key: 'interpolated', label: 'Capital interpolé · historique estimé', color: '#a88bff', dash: '7 5',
+            key: 'interpolated', label: 'Capital interpolé · historique estimé', color: 'var(--capital-line)', dash: '7 5',
             help: 'Historique estimé en additionnant la trésorerie reconstruite et les positions valorisées par interpolation géométrique entre les prix d’achat, de vente et les prix API disponibles. Le dernier point est remplacé par la valeur totale observée lors de la dernière synchronisation API — positions plus trésorerie : il ne s’agit donc pas d’une interpolation et cette valeur est fiable à l’heure indiquée.',
             data: S.a ? interpolatedCapitalChartPoints() : [], get: point => point.estimatedValue,
             currency: () => S.baseCurrency
         },
         {
-            key: 'contrib', label: 'Flux externes nets · cumul depuis l’origine', color: '#f5b955',
+            key: 'contrib', label: 'Flux externes nets · cumul depuis l’origine', color: 'var(--amber)',
             help: 'Dépôts cumulés moins retraits et paiements par carte depuis l’ouverture du compte, aux dates de la période affichée. L’écart avec le capital interpolé représente ainsi la performance cumulée approximative.',
             data: lifetimeHistory, get: point => point.contrib, currency: () => S.baseCurrency
         },
         {
-            key: 'pnl', label: 'Résultat net réalisé', color: '#35d39e',
+            key: 'pnl', label: 'Résultat net réalisé', color: 'var(--green)',
             help: 'Cumul des résultats de ventes, dividendes, intérêts et cashback, diminués des frais documentés depuis le début de la période affichée. Le latent est exclu.',
             data: history, get: point => point.pnlCum ?? point.pnlDocumentedCum, currency: () => S.baseCurrency
         }
@@ -780,6 +780,7 @@ function renderCapitalSeriesLegend(series) {
         if (!row || !input || !label || !period || !value) return;
         const point = item.data.filter(entry => Number.isFinite(item.get(entry))).at(-1);
         row.classList.toggle('selected', selected.has(item.key));
+        row.style.setProperty('--series-color', item.color);
         label.innerHTML = `${e(item.label)} ${metricInfoButton(item.label, item.help)}`;
         period.textContent = point
             ? (point.observedDate ? formatDay(point.observedDate) : point.date ? formatDay(point.date) : intervalLabel(point))
@@ -789,23 +790,27 @@ function renderCapitalSeriesLegend(series) {
     })
 }
 
-function line() {
-    const svg = document.querySelector('#capitalChart'), series = selectedCapitalSeries(), W = 760, H = 310,
-        p = { l: 53, r: 15, t: 18, b: 38 }, subtitle = document.querySelector('#capitalChartSubtitle'),
+function line({ updateLegend = true } = {}) {
+    const svg = document.querySelector('#capitalChart'), series = selectedCapitalSeries(),
+        W = svg.clientWidth || 760, H = svg.clientHeight || 310,
+        p = { l: 66, r: 30, t: 18, b: 34 },
         pointKey = point => point.key || point.month;
-    renderCapitalSeriesLegend(series);
-    if (subtitle) subtitle.textContent = !series.length
-        ? 'Cochez une ou plusieurs courbes à afficher'
-        : series.length > 1
-            ? 'Comparaison superposée sur une même échelle monétaire'
-            : series[0].key === 'interpolated'
-                ? (series[0].data.at(-1)?.observed
-                    ? 'Historique estimé par interpolation · dernière valeur observée lors de la synchronisation API'
-                    : 'Estimation : trésorerie reconstruite + positions interpolées entre les prix de transaction')
-                : series[0].help;
+    if (updateLegend) {
+        renderCapitalSeriesLegend(series);
+        const subtitle = document.querySelector('#capitalChartSubtitle');
+        if (subtitle) subtitle.textContent = !series.length
+            ? 'Cochez une ou plusieurs courbes à afficher'
+            : series.length > 1
+                ? 'Comparaison superposée sur une même échelle monétaire'
+                : series[0].key === 'interpolated'
+                    ? (series[0].data.at(-1)?.observed
+                        ? 'Historique estimé par interpolation · dernière valeur observée lors de la synchronisation API'
+                        : 'Estimation : trésorerie reconstruite + positions interpolées entre les prix de transaction')
+                    : series[0].help
+    }
     if (!series.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Cochez au moins une courbe</text>';
+        svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="var(--muted)" font-size="12">Cochez au moins une courbe</text>';
         disableChartHover(svg);
         return
     }
@@ -814,7 +819,7 @@ function line() {
         values = series.flatMap(item => item.data.map(item.get).filter(Number.isFinite));
     if (!domain.length || !values.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb" font-size="13">Aucune valeur calculable dans la période affichée</text>';
+        svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="var(--muted)" font-size="11">Aucune valeur calculable dans la période affichée</text>';
         disableChartHover(svg);
         return
     }
@@ -831,15 +836,16 @@ function line() {
             dash = (item.dash || partial) ? ` stroke-dasharray="${item.dash || '4 4'}"` : '';
         if (path) s += `<polyline points="${path}" fill="none" stroke="${item.color}" stroke-width="3"${dash}/>`;
         known.forEach(entry => {
-            s += `<circle cx="${X(entry.index)}" cy="${Y(entry.value)}" r="3.5" fill="#121b2c" stroke="${item.color}" stroke-width="2"/>`
+            s += `<circle cx="${X(entry.index)}" cy="${Y(entry.value)}" r="3.5" fill="var(--card)" stroke="${item.color}" stroke-width="2"/>`
         })
     });
-    const labelStep = Math.max(1, Math.ceil(domain.length / 12));
-    domain.forEach((key, index) => {
-        if (index % labelStep !== 0 && index !== domain.length - 1) return;
+    const labelCount = Math.min(domain.length, 12, Math.max(2, Math.floor((W - p.l - p.r) / 72) + 1));
+    for (let labelIndex = 0; labelIndex < labelCount; labelIndex++) {
+        const index = labelCount === 1 ? 0 : Math.round(labelIndex * (domain.length - 1) / (labelCount - 1));
+        const key = domain[index];
         const point = series.map(item => seriesMaps.get(item.key).get(key)).find(Boolean);
-        s += `<text x="${X(index)}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${point ? intervalLabel(point) : e(key)}</text>`
-    });
+        s += `<text x="${X(index)}" y="${H-12}" text-anchor="middle" fill="var(--muted)" font-size="11">${point ? intervalLabel(point) : e(key)}</text>`
+    }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = s;
     const hover = domain.map((key, index) => {
@@ -880,7 +886,7 @@ function allocationPerformanceScale(positions) {
 }
 
 function allocationPerformanceColor(returnPct, scale) {
-    if (!Number.isFinite(returnPct)) return '#4b5568';
+    if (!Number.isFinite(returnPct)) return 'var(--control-line)';
     const interpolate = (from, to, ratio) => `rgb(${from.map((value, index) => Math.round(value + (to[index] - value) * ratio)).join(' ')})`,
         yellow = [245, 190, 55];
     if (returnPct >= 0) {
@@ -1078,9 +1084,14 @@ function heat() {
         startCost: 0,
         endCost: 0
     }))));
-    let finiteValues = values.filter(Number.isFinite),
-        max = Math.max(.0001, ...finiteValues.map(Math.abs)),
-        color = v => !Number.isFinite(v) || !v ? '#19243a' : v > 0 ? `rgba(53,211,158,${.18+.72*Math.min(1,v/max)})` : `rgba(255,105,126,${.18+.72*Math.min(1,-v/max)})`;
+    const finiteValues = values.filter(Number.isFinite),
+        max = Math.max(.0001, ...finiteValues.map(Math.abs));
+    const cellBackground = value => {
+        if (!Number.isFinite(value) || value === 0) return 'var(--card2)';
+        const tone = value > 0 ? 'var(--green)' : 'var(--red)',
+            intensity = 6 + 24 * Math.min(1, Math.abs(value) / max);
+        return `color-mix(in srgb, ${tone} ${intensity}%, var(--card))`
+    };
     const header = ms.map(x => `<th>${mn(x.month)}</th>`).join('');
     const body = ls.map(line => {
         const cells = ms.map(month => {
@@ -1090,7 +1101,7 @@ function heat() {
                 endCost: 0
             });
             const label = value === null ? '—' : metric === 'pct' ? P.format(value) : money.format(value);
-            return `<td style="background:${color(value)}" title="${label}">${label}</td>`
+            return `<td style="background:${cellBackground(value)}" title="${label}">${label}</td>`
         }).join('');
         return `<tr data-capital="${capital(line)}"><td><b>${e(line.ticker)}</b><br><small>${e(line.name)}</small><small class="heat-capital">${line.status==='open'?'Capital actuel':'Capital historique'} : ${money.format(capital(line))}</small></td>${cells}</tr>`
     }).join('');

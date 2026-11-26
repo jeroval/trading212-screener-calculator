@@ -175,6 +175,8 @@ La tâche VS Code démarre automatiquement le serveur local sur le port `8000`.
 
 La description des responsabilités, de l’ordre de chargement et des conventions de nommage se trouve dans [`docs/architecture.md`](docs/architecture.md).
 
+La palette, la hiérarchie visuelle et les contrôles de lisibilité sont documentés dans [`docs/DESIGN.md`](docs/DESIGN.md).
+
 Les décisions structurantes sont consignées dans [`docs/adr/`](docs/adr/). Le [`contrat de l’API locale`](docs/api-contract.md) et le [`guide de dépannage`](docs/troubleshooting.md) complètent la documentation destinée aux mainteneurs.
 
 Pour vérifier l'ensemble du dépôt avec une seule commande :

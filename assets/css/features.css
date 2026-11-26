@@ -33,7 +33,7 @@
     padding: 10px;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: #0e1728
+    background: var(--card)
 }
 
 .api-event b,
@@ -55,8 +55,8 @@
 }
 
 .rebalance-dashboard {
-    --rebalance-blue: #6ea2ff;
-    --rebalance-green: #35d39e;
+    --rebalance-blue: var(--accent);
+    --rebalance-green: var(--green);
     --rebalance-red: #ff7587
 }
 
@@ -83,7 +83,7 @@
     gap: 0;
     border: 1px solid var(--line);
     border-radius: 16px;
-    background: linear-gradient(145deg, #17233a, #111a2b);
+    background: var(--card);
     box-shadow: 0 12px 32px #0004;
     overflow-x: hidden;
     overflow-y: auto;
@@ -131,7 +131,7 @@
     padding: 6px 10px;
     border: 1px solid #2b3a53;
     border-radius: 10px;
-    background: #101a2b
+    background: var(--card)
 }
 
 .rebalance-source-strip i {
@@ -140,12 +140,12 @@
     flex: 0 0 auto;
     border-radius: 50%;
     background: var(--rebalance-blue);
-    box-shadow: 0 0 0 4px #6ea2ff17
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 9%, transparent)
 }
 
 .rebalance-source-strip p {
     overflow: hidden;
-    color: #9aabc8;
+    color: var(--muted);
     font-size: 10px;
     text-overflow: ellipsis;
     white-space: nowrap
@@ -188,8 +188,8 @@
     place-items: center;
     border: 1px solid #42699d;
     border-radius: 9px;
-    color: #a9c8ff;
-    background: #172943;
+    color: var(--accent);
+    background: var(--accent-surface);
     font-size: 11px;
     font-weight: 850
 }
@@ -222,7 +222,7 @@
     gap: 2px 14px;
     padding: 7px 0;
     border-bottom: 1px solid #273650aa;
-    color: #b9c5d9;
+    color: var(--muted);
     font-size: 10px;
     font-weight: 700
 }
@@ -262,7 +262,7 @@
     min-width: 0;
     height: 38px;
     border-color: #334765;
-    background: #101c2f
+    background: var(--card)
 }
 
 .rebalance-input-suffix,
@@ -296,7 +296,7 @@
     padding: 8px 10px;
     border: 1px solid #2d3d57;
     border-radius: 10px;
-    background: #101b2d;
+    background: var(--card);
     cursor: pointer
 }
 
@@ -310,7 +310,7 @@
     appearance: none;
     border: 1px solid #3d506e;
     border-radius: 99px;
-    background: #202d43;
+    background: var(--card2);
     transition: background .18s ease, border-color .18s ease
 }
 
@@ -328,7 +328,7 @@
 
 .rebalance-cash-toggle input:checked {
     border-color: #4f86d8;
-    background: #2b5b9f
+    background: var(--accent)
 }
 
 .rebalance-cash-toggle input:checked::before {
@@ -370,7 +370,7 @@
 .rebalance-cash-amount {
     align-self: center;
     margin-left: auto;
-    color: #dce7f8;
+    color: var(--text);
     font-size: clamp(12px, 1vw, 14px);
     font-variant-numeric: tabular-nums;
     white-space: nowrap
@@ -383,8 +383,8 @@
 .rebalance-reset {
     min-height: 36px;
     border-color: #395174;
-    color: #c8d7ef;
-    background: #18263c;
+    color: var(--text);
+    background: var(--card2);
     white-space: nowrap
 }
 
@@ -515,7 +515,7 @@
     padding: 9px 10px;
     border: 1px solid #2d3d57;
     border-radius: 10px;
-    background: #101b2d
+    background: var(--card)
 }
 
 .rebalance-balance-reading[data-level="excellent"] {
@@ -576,7 +576,7 @@
     height: 6px;
     overflow: hidden;
     border-radius: 99px;
-    background: #26334a
+    background: var(--card2)
 }
 
 .rebalance-balance-track i {
@@ -603,7 +603,7 @@
 }
 
 .rebalance-balance-reading-foot span {
-    color: #c4d0e3;
+    color: var(--muted);
     font-variant-numeric: tabular-nums
 }
 
@@ -635,7 +635,7 @@
     border: 1px solid #3a4960;
     border-radius: 999px;
     color: var(--muted);
-    background: #111d30;
+    background: var(--card);
     font-size: 10px;
     font-weight: 800;
     font-variant-numeric: tabular-nums
@@ -644,13 +644,13 @@
 .rebalance-target-total.valid {
     border-color: #26765d;
     color: var(--rebalance-green);
-    background: #153126
+    background: var(--success-surface)
 }
 
 .rebalance-target-total.invalid {
     border-color: #884858;
-    color: #ff9aaa;
-    background: #351d25
+    color: var(--red);
+    background: var(--error-surface)
 }
 
 .rebalance-scroll {
@@ -759,7 +759,7 @@
     height: 38px;
     padding-left: 9px;
     border-color: #3b5478;
-    background: #101d31;
+    background: var(--card);
     text-align: right
 }
 
@@ -816,8 +816,8 @@
     padding: 8px 11px;
     border: 1px solid #4f4b3d;
     border-radius: 9px;
-    color: #b8b09a;
-    background: #211e16;
+    color: var(--muted);
+    background: var(--warning-surface);
     font-size: 9px;
     line-height: 1.4
 }
@@ -1080,7 +1080,7 @@
 
     .rebalance-table th:first-child {
         z-index: 3;
-        background: #111d30
+        background: var(--card)
     }
 
     .rebalance-table td:first-child {
@@ -1103,7 +1103,7 @@
 .realized-cards article {
     padding: 15px;
     min-height: 105px;
-    background: linear-gradient(145deg, var(--card2), var(--card));
+    background: var(--card);
     border: 1px solid var(--line);
     border-radius: 13px;
     box-shadow: 0 12px 30px #0004
@@ -1144,7 +1144,7 @@
     border: 1px solid #344967;
     border-radius: 13px;
     background:
-        linear-gradient(110deg, #17243a 0%, #111c2f 58%, #101a2b 100%)
+        linear-gradient(110deg, var(--card2) 0%, var(--card) 58%, var(--card) 100%)
 }
 
 .profile-hero-copy,
@@ -1166,7 +1166,7 @@
 }
 
 .profile-eyebrow {
-    color: #9dbcf3;
+    color: var(--accent);
     font-size: 11px;
     font-weight: 650;
     letter-spacing: .05em;
@@ -1182,7 +1182,7 @@
 .profile-hero p {
     max-width: 920px;
     margin-top: 4px;
-    color: #b4c1d8;
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.4
 }
@@ -1206,7 +1206,7 @@
     gap: 1px;
     margin: 12px -16px -13px;
     border-top: 1px solid #31435e;
-    background: #31435e
+    background: var(--card2)
 }
 
 .profile-trait {
@@ -1216,7 +1216,7 @@
     gap: 0 8px;
     min-width: 0;
     padding: 9px 16px;
-    background: #0d1829cc
+    background: var(--card)
 }
 
 .profile-trait>i {
@@ -1226,7 +1226,7 @@
     height: 22px;
     border-radius: 50%;
     background: var(--profile-soft);
-    color: #aac7ff;
+    color: var(--accent);
     font-size: 13px;
     font-style: normal
 }
@@ -1364,7 +1364,7 @@
 }
 
 .profile-chart-legend .drawdown {
-    color: #a98cff
+    color: #6d28d9
 }
 
 .profile-chart-legend .buy {
@@ -1377,7 +1377,7 @@
 
 .profile-drawdown-footer>strong {
     overflow: hidden;
-    color: #c9d5e9;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 600;
     text-align: right;
@@ -1406,7 +1406,7 @@
 
 .profile-kpi-table th {
     width: 46%;
-    color: #b9c8e1;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 550;
     text-align: left
@@ -1433,14 +1433,14 @@
 
 .profile-kpi-table td strong {
     display: block;
-    color: #eff4ff;
+    color: var(--accent);
     font-size: 15px;
     font-weight: 700;
     font-variant-numeric: tabular-nums
 }
 
 .profile-kpi-table tr:nth-last-child(-n+2) td strong {
-    color: #d8c9ff
+    color: #6d28d9
 }
 
 .profile-inline-separator {
@@ -1454,11 +1454,11 @@
     min-height: 38px;
     padding: 6px 12px;
     border-top: 1px solid var(--line);
-    background: #0b1525
+    background: var(--bg)
 }
 
 .profile-scope-note>span {
-    color: #8fa7cc;
+    color: var(--muted);
     font-size: 14px
 }
 
@@ -1470,7 +1470,7 @@
 }
 
 .profile-scope-note b {
-    color: #b7c7e0;
+    color: var(--muted);
     font-weight: 600
 }
 
@@ -1498,7 +1498,7 @@
 }
 
 .profile-holding-row>strong {
-    color: #b9c8e1;
+    color: var(--muted);
     font-size: 11px
 }
 
@@ -1507,32 +1507,32 @@
     height: 20px;
     overflow: hidden;
     border-radius: 5px;
-    background: #26324a66
+    background: color-mix(in srgb, var(--card2) 40%, transparent)
 }
 
 .profile-holding-segment {
     display: grid;
     min-width: 0;
     place-items: center;
-    color: #eef4ff;
+    color: var(--accent);
     font-size: 10px;
     font-variant-numeric: tabular-nums
 }
 
 .profile-holding-segment:nth-child(1) {
-    background: #57749d
+    background: #dbeafe
 }
 
 .profile-holding-segment:nth-child(2) {
-    background: #557fb8
+    background: #c7d2fe
 }
 
 .profile-holding-segment:nth-child(3) {
-    background: #4f8fba
+    background: #bae6fd
 }
 
 .profile-holding-segment:nth-child(4) {
-    background: #3f9c9c
+    background: #a7f3d0
 }
 
 .profile-holding-legend {
@@ -1560,7 +1560,7 @@
     flex-direction: column;
     overflow: hidden;
     border-radius: 7px;
-    background: #0a1424
+    background: var(--bg)
 }
 
 .profile-asset-group>header {
@@ -1570,7 +1570,7 @@
     min-height: 24px;
     padding: 5px 7px;
     border-top: 3px solid var(--asset-color);
-    color: #d7e2f3;
+    color: var(--text);
     font-size: 10px
 }
 
@@ -1601,7 +1601,7 @@
     gap: 5px;
     padding: 3px 6px;
     overflow: hidden;
-    background: color-mix(in srgb, var(--asset-color) 19%, #101a2b)
+    background: color-mix(in srgb, var(--asset-color) 19%, var(--card))
 }
 
 .profile-position-tile strong,
@@ -1616,7 +1616,7 @@
 }
 
 .profile-position-tile small {
-    color: #b7c6dc;
+    color: var(--muted);
     font-size: 10px;
     font-variant-numeric: tabular-nums
 }
@@ -1822,10 +1822,10 @@
 
 /* Frais et change ------------------------------------------------------ */
 .cost-dashboard {
-    --cost-blue: #6ea2ff;
-    --cost-amber: #f5b955;
-    --cost-purple: #a88bff;
-    --cost-grey: #8fa1bb
+    --cost-blue: var(--accent);
+    --cost-amber: var(--warning-text);
+    --cost-purple: #6d28d9;
+    --cost-grey: var(--muted)
 }
 
 .cost-dashboard.active {
@@ -1841,13 +1841,13 @@
     padding: 6px 11px;
     border: 1px solid #38527a;
     border-radius: 9px;
-    background: #0d192b;
-    color: #a9bddb;
+    background: var(--card);
+    color: var(--muted);
     font-size: 10px
 }
 
 .cost-scope-note>span:first-child {
-    color: #8bb8ff;
+    color: var(--accent);
     font-size: 14px
 }
 
@@ -1858,11 +1858,11 @@
 }
 
 .cost-scope-note b {
-    color: #dbe9ff
+    color: var(--accent)
 }
 
 .cost-scope-note>strong {
-    color: #dce8fa;
+    color: var(--text);
     white-space: nowrap
 }
 
@@ -1935,7 +1935,7 @@
 
 .cost-metrics-table th {
     width: 46%;
-    color: #bac8dd;
+    color: var(--muted);
     font-size: 10px;
     font-weight: 650;
     text-align: left
@@ -1956,7 +1956,7 @@
 
 .cost-metrics-table td>strong {
     display: block;
-    color: #edf4ff;
+    color: var(--accent);
     font-size: 14px;
     font-variant-numeric: tabular-nums
 }
@@ -1973,7 +1973,7 @@
 }
 
 .cost-metrics-table .cost-tax-summary {
-    color: #a9b8ce
+    color: var(--muted)
 }
 
 .cost-metrics-table .cost-tax-summary>b {
@@ -1983,7 +1983,7 @@
 }
 
 .cost-component-rows tr {
-    background: linear-gradient(90deg, #16243a55, transparent 58%)
+    background: linear-gradient(90deg, color-mix(in srgb, var(--card2) 33%, transparent), transparent 58%)
 }
 
 .cost-component-rows tr:not(.selected) {
@@ -2036,7 +2036,7 @@
 
 .cost-metrics-table .cost-rate-row th,
 .cost-metrics-table .cost-rate-row td {
-    border-top: 1px dashed #6ea2ff65
+    border-top: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent)
 }
 
 .cost-metrics-table .cost-rate-row td>strong {
@@ -2070,7 +2070,7 @@
 }
 
 .cost-currency-table td>b {
-    color: #e5edfa
+    color: var(--text)
 }
 
 .cost-currency-table td>small {
@@ -2192,10 +2192,10 @@
 
 /* Dividendes et intérêts ----------------------------------------------- */
 .income-dashboard {
-    --income-green: #35d39e;
-    --income-blue: #6ea2ff;
-    --income-purple: #a88bff;
-    --income-amber: #f5b955
+    --income-green: var(--green);
+    --income-blue: var(--accent);
+    --income-purple: #6d28d9;
+    --income-amber: var(--warning-text)
 }
 
 .income-dashboard.active {
@@ -2216,14 +2216,14 @@
     padding: 7px 11px;
     border: 1px solid #355070;
     border-radius: 10px;
-    background: #101c2f;
-    color: #b9c7dc;
+    background: var(--card);
+    color: var(--muted);
     font-size: 10px
 }
 
 .income-scope-note>span {
     flex: 0 0 auto;
-    color: #8fb2e8;
+    color: var(--accent);
     font-size: 14px
 }
 
@@ -2234,12 +2234,12 @@
 }
 
 .income-scope-note b {
-    color: #dbe8fa
+    color: var(--text)
 }
 
 .income-scope-note>strong {
     flex: 0 0 auto;
-    color: #9eb1cf;
+    color: var(--muted);
     font-size: 10px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap
@@ -2373,7 +2373,7 @@
 
 .income-metrics-table th {
     width: 45%;
-    color: #bac8dd;
+    color: var(--muted);
     font-size: 10px;
     font-weight: 600;
     text-align: left
@@ -2395,7 +2395,7 @@
 
 .income-metrics-table td>strong {
     display: block;
-    color: #edf4ff;
+    color: var(--accent);
     font-size: 14px;
     font-variant-numeric: tabular-nums
 }
@@ -2407,7 +2407,7 @@
 
 .income-metrics-table .income-calculation-row th,
 .income-metrics-table .income-calculation-row td {
-    background: #09142645
+    background: color-mix(in srgb, var(--bg) 27%, transparent)
 }
 
 .income-metrics-table .income-calculation-row th {
@@ -2510,7 +2510,7 @@
 
 .income-payer-name strong,
 .income-payer-value b {
-    color: #dbe6f7;
+    color: var(--text);
     font-size: 10px
 }
 
@@ -2530,7 +2530,7 @@
     height: 3px;
     overflow: hidden;
     border-radius: 999px;
-    background: #27364d
+    background: var(--card2)
 }
 
 .income-payer-track i {
@@ -2579,7 +2579,7 @@
 
 .income-country-row strong,
 .income-country-row>b {
-    color: #dbe6f7;
+    color: var(--text);
     font-size: 10px
 }
 
@@ -2613,7 +2613,7 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background: #172238
+    background: var(--card2)
 }
 
 .income-payment-table :is(th, td) {
@@ -2649,7 +2649,7 @@
     padding: 3px 6px;
     border: 1px solid #6e83aa55;
     border-radius: 999px;
-    color: #c4d3e9;
+    color: var(--muted);
     font-size: 8px;
     font-weight: 700
 }
@@ -2660,8 +2660,8 @@
 }
 
 .income-kind.interest {
-    border-color: #6ea2ff66;
-    color: #9abaff
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    color: var(--accent)
 }
 
 .income-chart-panel.panel-expanded #incomeChart {
@@ -2799,14 +2799,14 @@
     flex-wrap: wrap;
     padding: 14px;
     margin-top: 14px;
-    background: #111d31;
+    background: var(--card);
     border: 1px solid var(--line);
     border-radius: 11px
 }
 
 .projection-dashboard {
-    --projection-blue: #6ea2ff;
-    --projection-green: #35d39e
+    --projection-blue: var(--accent);
+    --projection-green: var(--green)
 }
 
 .projection-dashboard.active {
@@ -2852,7 +2852,7 @@
 .projection-summary {
     border: 1px solid var(--line);
     border-radius: 14px;
-    background: linear-gradient(145deg, var(--card2), var(--card));
+    background: var(--card);
     box-shadow: 0 12px 30px #0004
 }
 
@@ -2888,14 +2888,14 @@
 }
 
 .projection-input-grid label>span {
-    color: #c3cee1;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 700
 }
 
 .projection-input-grid label>small {
     min-height: 11px;
-    color: #7184a5;
+    color: var(--muted);
     font-size: 9px
 }
 
@@ -2905,7 +2905,7 @@
     height: 46px;
     padding: 9px 12px;
     border-color: #334765;
-    background: #101c2f;
+    background: var(--card);
     font-size: 16px;
     font-weight: 750;
     font-variant-numeric: tabular-nums
@@ -2913,7 +2913,7 @@
 
 .projection-input-grid input:focus {
     border-color: var(--projection-blue);
-    outline: 2px solid #6ea2ff2b;
+    outline: 2px solid color-mix(in srgb, var(--accent) 17%, transparent);
     outline-offset: 1px
 }
 
@@ -3053,8 +3053,8 @@
     padding: 8px 11px;
     border: 1px solid #4f4b3d;
     border-radius: 9px;
-    background: #211e16;
-    color: #b8b09a;
+    background: var(--warning-surface);
+    color: var(--muted);
     font-size: 9px;
     line-height: 1.4
 }
@@ -3231,8 +3231,8 @@
     flex: 0 0 29px;
     height: 29px;
     border-radius: 50%;
-    background: #213d69;
-    color: #a9c9ff;
+    background: var(--accent-surface);
+    color: var(--accent);
     font-weight: 800
 }
 
@@ -3288,7 +3288,7 @@
 
 .tax-withholding-note {
     margin: 10px 0 0;
-    color: #d7b66f;
+    color: var(--warning-text);
     font-size: 10px;
     line-height: 1.4
 }
@@ -3311,7 +3311,7 @@
 .tax-year-examples span {
     padding: 9px 11px;
     border-radius: 8px;
-    background: #111d31;
+    background: var(--card);
     color: var(--muted);
     font-size: 12px
 }
@@ -3331,7 +3331,7 @@
     padding: 7px 9px;
     border: 1px solid var(--line);
     border-radius: 7px;
-    color: #9fc2ff;
+    color: var(--accent);
     font-size: 11px;
     text-decoration: none
 }
@@ -3363,8 +3363,8 @@
     margin-top: 12px;
     padding: 12px 14px;
     border: 1px solid #765d2d;
-    background: #2b2112;
-    color: #f4cc81;
+    background: var(--warning-surface);
+    color: var(--warning-text);
     border-radius: 9px;
     font-size: 12px
 }
@@ -3384,18 +3384,18 @@
 }
 
 .confidence.high {
-    background: #143d35;
-    color: #73e7bf
+    background: var(--success-surface);
+    color: var(--green)
 }
 
 .confidence.medium {
-    background: #403418;
-    color: #f0c86c
+    background: var(--warning-surface);
+    color: var(--warning-text)
 }
 
 .confidence.low {
-    background: #45232d;
-    color: #ff9aaa
+    background: var(--error-surface);
+    color: var(--red)
 }
 
 .check {
@@ -3414,11 +3414,11 @@
 }
 
 .tax-dashboard {
-    --tax-blue: #6ea2ff;
-    --tax-blue-soft: #9fc2ff;
+    --tax-blue: var(--accent);
+    --tax-blue-soft: var(--accent);
     --tax-cyan: #55c9e8;
-    --tax-green: #35d39e;
-    --tax-amber: #f5b955;
+    --tax-green: var(--green);
+    --tax-amber: var(--warning-text);
     --tax-paper: #142036;
     --tax-paper-strong: #17253d;
     min-width: 0
@@ -3485,8 +3485,8 @@
 
 .tax-hero-actions button {
     border-color: #315783;
-    background: #172b47;
-    color: #dce9ff
+    background: var(--accent-surface);
+    color: var(--accent)
 }
 
 .tax-pdf-control {
@@ -3509,8 +3509,8 @@
     padding: 12px 14px;
     border: 1px solid #604e29;
     border-radius: 9px;
-    background: linear-gradient(90deg, #2a2418, #171e2d 64%);
-    color: #ead8ad
+    background: linear-gradient(90deg, var(--warning-surface), var(--card) 64%);
+    color: var(--warning-text)
 }
 
 .tax-document-badge {
@@ -3518,7 +3518,7 @@
     padding: 4px 8px;
     border: 1px solid #8b7139;
     border-radius: 999px;
-    color: #f4cc81;
+    color: var(--warning-text);
     font-size: 11px;
     font-weight: 850;
     letter-spacing: .06em;
@@ -3530,13 +3530,13 @@
 }
 
 .tax-scope strong {
-    color: #fff1d1;
+    color: var(--warning-text);
     font-size: 13px
 }
 
 .tax-scope p {
     margin: 2px 0 0;
-    color: #c4b999;
+    color: var(--warning-text);
     font-size: 12px;
     line-height: 1.45
 }
@@ -3564,12 +3564,12 @@
     gap: 12px;
     padding: 16px 18px;
     border-bottom: 1px solid #345178;
-    background: linear-gradient(135deg, #1c3151, #17253d 62%, #152034)
+    background: var(--card2)
 }
 
 .tax-ifu-header h2 {
     margin: 2px 0;
-    color: #f2f6ff;
+    color: var(--accent);
     font-size: 20px
 }
 
@@ -3622,8 +3622,8 @@
     height: 27px;
     border: 1px solid #4679b5;
     border-radius: 7px;
-    background: #173252;
-    color: #a9ccff;
+    background: var(--accent-surface);
+    color: var(--accent);
     font-size: 12px;
     font-weight: 850
 }
@@ -3631,7 +3631,7 @@
 .tax-ifu-section-title h3,
 .tax-side-title h2 {
     margin: 0 0 1px;
-    color: #e9effb;
+    color: var(--text);
     font-size: 16px
 }
 
@@ -3644,14 +3644,14 @@
     margin-bottom: 9px;
     border: 1px solid #345178;
     border-radius: 8px;
-    background: #101c2f
+    background: var(--card)
 }
 
 .tax-detected-total>span {
     display: flex;
     align-items: center;
     gap: 5px;
-    color: #c5d3e8;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 750
 }
@@ -3659,7 +3659,7 @@
 .tax-detected-total>strong {
     grid-row: 1 / span 2;
     grid-column: 2;
-    color: #f2f6ff;
+    color: var(--accent);
     font-size: 20px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap
@@ -3687,7 +3687,7 @@
     min-height: 64px;
     padding: 10px 12px;
     border-bottom: 1px solid #293b57;
-    background: #152239
+    background: var(--card2)
 }
 
 .tax-case-row:last-child {
@@ -3700,8 +3700,8 @@
     min-height: 32px;
     border: 1px solid #537db2;
     border-radius: 5px;
-    background: #101c30;
-    color: #b9d4ff;
+    background: var(--card);
+    color: var(--accent);
     font-size: 13px;
     letter-spacing: .03em
 }
@@ -3717,20 +3717,20 @@
 }
 
 .tax-case-row>div>strong {
-    color: #dce5f4;
+    color: var(--text);
     font-size: 14px;
     line-height: 1.35
 }
 
 .tax-case-row>div>small {
     margin-top: 3px;
-    color: #a2b1c8;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.35
 }
 
 .tax-case-row>output {
-    color: #f1f5fd;
+    color: var(--text);
     font-size: 14px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -3742,18 +3742,18 @@
     justify-self: end;
     padding: 5px 8px;
     border-radius: 999px;
-    background: #2c3444;
-    color: #b9c3d4;
+    background: var(--card2);
+    color: var(--muted);
     font-size: 10px;
     font-weight: 800;
     line-height: 1.15;
     text-align: center
 }
 
-.tax-case-row.calculated>span { background: #123c34; color: #75dfbd }
-.tax-case-row.review>span { background: #403418; color: #f0c86c }
-.tax-case-row.option>span { background: #20365c; color: #9fc2ff }
-.tax-case-row.unavailable>output { color: #8fa0b9; font-weight: 650 }
+.tax-case-row.calculated>span { background: var(--success-surface); color: var(--green) }
+.tax-case-row.review>span { background: var(--warning-surface); color: var(--warning-text) }
+.tax-case-row.option>span { background: var(--accent-surface); color: var(--accent) }
+.tax-case-row.unavailable>output { color: var(--muted); font-weight: 650 }
 
 .tax-capital-summary,
 .tax-foreign-grid {
@@ -3769,14 +3769,14 @@
     padding: 10px 12px;
     border: 1px solid #2f4565;
     border-radius: 7px;
-    background: #101c2f
+    background: var(--card)
 }
 
 .tax-capital-summary span,
 .tax-foreign-grid span,
 .tax-foreign-grid small {
     display: block;
-    color: #8fa1bb;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.4
 }
@@ -3785,7 +3785,7 @@
 .tax-foreign-grid strong {
     display: block;
     margin-top: 3px;
-    color: #eaf0fb;
+    color: var(--text);
     font-size: 18px;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere
@@ -3797,11 +3797,11 @@
 
 .tax-foreign-grid .accent {
     border-color: #3c7567;
-    background: #102b2a
+    background: var(--success-surface)
 }
 
 .tax-foreign-grid .accent strong {
-    color: #6ee0bb
+    color: var(--green)
 }
 
 .tax-form-hint {
@@ -3811,19 +3811,19 @@
     margin-top: 7px;
     padding: 10px 12px;
     border-left: 3px solid var(--tax-blue);
-    background: #101c2f
+    background: var(--card)
 }
 
 .tax-form-hint strong {
     flex: 0 0 auto;
-    color: #b8d3ff;
+    color: var(--accent);
     font-size: 12px
 }
 
 .tax-form-hint p,
 .tax-credit-rule {
     margin: 0;
-    color: #93a4bd;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5
 }
@@ -3831,7 +3831,7 @@
 .tax-credit-rule {
     padding-left: 9px;
     border-left: 2px solid var(--tax-amber);
-    color: #d3bd8c
+    color: var(--warning-text)
 }
 
 .tax-rate-reference {
@@ -3886,7 +3886,7 @@
     height: 24px;
     border: 1px solid #355c8d;
     border-radius: 50%;
-    color: #9fc2ff;
+    color: var(--accent);
     font-size: 10px;
     font-weight: 800
 }
@@ -3897,20 +3897,20 @@
 }
 
 .tax-route b {
-    color: #dfe7f5;
+    color: var(--text);
     font-size: 13px
 }
 
 .tax-route small {
     margin-top: 3px;
-    color: #a2b1c8;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.45
 }
 
 .tax-account-card {
     border-color: #604e29;
-    background: linear-gradient(145deg, #1b2434, #242116)
+    background: linear-gradient(145deg, var(--card), var(--warning-surface))
 }
 
 .tax-account-case {
@@ -3921,14 +3921,14 @@
     padding: 10px;
     border: 1px solid #69552b;
     border-radius: 7px;
-    background: #181b20
+    background: var(--card)
 }
 
 .tax-account-case>b {
     padding: 6px;
     border-radius: 5px;
-    background: #453718;
-    color: #f3ca72;
+    background: var(--warning-surface);
+    color: var(--warning-text);
     text-align: center
 }
 
@@ -3938,13 +3938,13 @@
 }
 
 .tax-account-case strong {
-    color: #efe6cf;
+    color: var(--warning-text);
     font-size: 12px
 }
 
 .tax-account-case small,
 .tax-account-card>p {
-    color: #c3b99f;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5
 }
@@ -3959,7 +3959,7 @@
     gap: 8px 14px;
     margin: 0;
     padding: 0;
-    color: #aebbd0;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
     list-style: none
@@ -3999,7 +3999,7 @@
 }
 
 .tax-audit-details>summary span {
-    color: #dfe7f5;
+    color: var(--text);
     font-size: 15px;
     font-weight: 800
 }
@@ -4070,8 +4070,8 @@
     padding: 10px 12px;
     border: 1px solid #3a4557;
     border-radius: 8px;
-    background: #111827;
-    color: #8797af;
+    background: var(--card);
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.5
 }
@@ -4205,7 +4205,7 @@
 
 /* Fiscalité : nouveau rapport déclaratif, vertical et lisible sur mobile. */
 .tax-dashboard.tax-v2 {
-    --tax-blue: #78aaff;
+    --tax-blue: var(--accent);
     --tax-green: #37d3a3;
     display: grid;
     align-content: start;
@@ -4266,7 +4266,7 @@
     gap: 12px;
     padding: 13px 15px;
     border-color: #2d405e;
-    background: #111c2e;
+    background: var(--card);
     color: var(--text)
 }
 
@@ -4275,13 +4275,13 @@
 }
 
 .tax-dashboard.tax-v2 .tax-scope strong {
-    color: #eaf0fb;
+    color: var(--text);
     font-size: 14px
 }
 
 .tax-dashboard.tax-v2 .tax-scope p {
     margin: 3px 0 0;
-    color: #a8b5c9;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5
 }
@@ -4297,8 +4297,8 @@
     padding: 11px 13px;
     border: 1px solid #9a7130;
     border-radius: 8px;
-    background: #2a2418;
-    color: #f0d69e;
+    background: var(--warning-surface);
+    color: var(--warning-text);
     font-size: 12px;
     line-height: 1.5
 }
@@ -4309,13 +4309,13 @@
     padding: 12px 14px;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: linear-gradient(145deg, #17243a, #111b2d)
+    background: var(--card)
 }
 
 .tax-dashboard.tax-v2 .tax-overview article>span,
 .tax-dashboard.tax-v2 .tax-capital-metrics article>span {
     display: block;
-    color: #99a9c3;
+    color: var(--muted);
     font-size: 10px;
     font-weight: 800;
     letter-spacing: .075em;
@@ -4327,7 +4327,7 @@
 .tax-dashboard.tax-v2 .tax-capital-metrics strong {
     display: block;
     margin-top: 6px;
-    color: #f0f4fc;
+    color: var(--text);
     font-size: clamp(18px, 2vw, 25px);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere
@@ -4337,7 +4337,7 @@
 .tax-dashboard.tax-v2 .tax-capital-metrics small {
     display: block;
     margin-top: 4px;
-    color: #8e9fba;
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.4
 }
@@ -4363,8 +4363,8 @@
     height: 28px;
     border: 1px solid #4c75aa;
     border-radius: 8px;
-    background: #152744;
-    color: #a9caff;
+    background: var(--accent-surface);
+    color: var(--accent);
     font-size: 12px;
     font-weight: 850
 }
@@ -4372,13 +4372,13 @@
 .tax-dashboard.tax-v2 .tax-section-heading h3,
 .tax-dashboard.tax-v2 .tax-documents h3 {
     margin: 1px 0 2px;
-    color: #eaf0fb;
+    color: var(--text);
     font-size: 16px
 }
 
 .tax-dashboard.tax-v2 .tax-section-heading p {
     margin: 0;
-    color: #95a5be;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.45
 }
@@ -4393,7 +4393,7 @@
 }
 
 .tax-dashboard.tax-v2 .tax-income-table th:first-child {
-    color: #dfe7f5;
+    color: var(--text);
     text-align: left
 }
 
@@ -4404,7 +4404,7 @@
 
 .tax-dashboard.tax-v2 .tax-income-table td:last-child {
     min-width: 280px;
-    color: #a5b3c9;
+    color: var(--muted);
     white-space: normal
 }
 
@@ -4413,14 +4413,14 @@
     padding: 10px 12px;
     border-left: 3px solid #577bac;
     border-radius: 0 6px 6px 0;
-    background: #111d30;
-    color: #a7b5ca;
+    background: var(--card);
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.55
 }
 
 .tax-dashboard.tax-v2 .tax-note strong {
-    color: #dce8f9
+    color: var(--text)
 }
 
 .tax-dashboard.tax-v2 .tax-capital-metrics {
@@ -4431,7 +4431,7 @@
 
 .tax-dashboard.tax-v2 .tax-capital-metrics .tax-highlight {
     border-color: #315b8d;
-    background: linear-gradient(145deg, #172b48, #122038)
+    background: var(--card2)
 }
 
 .tax-dashboard.tax-v2 .tax-country-taxes {
@@ -4439,7 +4439,7 @@
     overflow: hidden;
     border: 1px solid #2d405e;
     border-radius: 9px;
-    background: #111c2e
+    background: var(--card)
 }
 
 .tax-dashboard.tax-v2 .tax-country-taxes-heading {
@@ -4453,7 +4453,7 @@
 
 .tax-dashboard.tax-v2 .tax-country-taxes-heading h3 {
     margin: 0;
-    color: #e1eafa;
+    color: var(--text);
     font-size: 13px;
     font-weight: 800
 }
@@ -4461,7 +4461,7 @@
 .tax-dashboard.tax-v2 .tax-country-taxes-heading p,
 .tax-dashboard.tax-v2 .tax-country-taxes-heading>small {
     margin: 4px 0 0;
-    color: #8fa1bb;
+    color: var(--muted);
     font-size: 10px;
     line-height: 1.4
 }
@@ -4490,7 +4490,7 @@
 
 .tax-dashboard.tax-v2 .tax-country-taxes-table thead tr:first-child th:not(:first-child) {
     text-align: center;
-    color: #dce8f9
+    color: var(--text)
 }
 
 .tax-dashboard.tax-v2 .tax-country-taxes-table thead tr:nth-child(2) th,
@@ -4510,7 +4510,7 @@
 
 .tax-dashboard.tax-v2 .tax-country-name strong,
 .tax-dashboard.tax-v2 .tax-country-amount strong {
-    color: #e7eefb;
+    color: var(--text);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere
@@ -4518,18 +4518,18 @@
 
 .tax-dashboard.tax-v2 .tax-country-name small,
 .tax-dashboard.tax-v2 .tax-country-amount small {
-    color: #8fa1bb;
+    color: var(--muted);
     font-size: 9px;
     line-height: 1.3
 }
 
 .tax-dashboard.tax-v2 .tax-country-amount small.partial {
-    color: #f5b955
+    color: var(--warning-text)
 }
 
 .tax-dashboard.tax-v2 .tax-country-taxes-table tfoot td {
     border-top: 1px solid #435979;
-    background: #16243a;
+    background: var(--card2);
     font-weight: 800
 }
 
@@ -4544,7 +4544,7 @@
 
 .tax-dashboard.tax-v2 .tax-detail-body>p:first-child {
     margin: 0 0 8px;
-    color: #a8b5c9;
+    color: var(--muted);
     font-size: 11px
 }
 
@@ -4569,13 +4569,13 @@
 }
 
 .tax-dashboard.tax-v2 .tax-audit-details>summary span {
-    color: #e1eafa;
+    color: var(--text);
     font-size: 13px;
     font-weight: 800
 }
 
 .tax-dashboard.tax-v2 .tax-audit-details>summary small {
-    color: #8fa1bb;
+    color: var(--muted);
     font-size: 11px
 }
 
@@ -4583,7 +4583,7 @@
     grid-column: 1 / -1;
     margin: 0;
     padding: 0 14px 12px;
-    color: #efcd82;
+    color: var(--warning-text);
     font-size: 12px
 }
 
@@ -4591,23 +4591,23 @@
     padding: 13px 15px;
     border: 1px solid #52472f;
     border-radius: 8px;
-    background: #211f1b
+    background: var(--warning-surface)
 }
 
 .tax-dashboard.tax-v2 .tax-foreign-explainer strong {
-    color: #f0d79e;
+    color: var(--warning-text);
     font-size: 14px
 }
 
 .tax-dashboard.tax-v2 .tax-foreign-explainer p {
     margin: 5px 0 8px;
-    color: #c2b99f;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.55
 }
 
 .tax-dashboard.tax-v2 .tax-foreign-explainer a {
-    color: #9fc2ff;
+    color: var(--accent);
     font-size: 12px;
     font-weight: 750
 }
@@ -4621,7 +4621,7 @@
 }
 
 .tax-dashboard.tax-v2 .tax-country-tools label {
-    color: #c6d2e4;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 750
 }
@@ -4632,7 +4632,7 @@
 
 .tax-dashboard.tax-v2 .tax-country-tools small {
     grid-column: 1 / -1;
-    color: #8f9fb7;
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.45
 }
@@ -4654,7 +4654,7 @@
 
 .tax-dashboard.tax-v2 .tax-country-table th:first-child {
     min-width: 190px;
-    color: #dfe7f5
+    color: var(--text)
 }
 
 .tax-dashboard.tax-v2 .tax-country-table td:nth-child(2),
@@ -4665,7 +4665,7 @@
 
 .tax-dashboard.tax-v2 .tax-country-table td:last-child {
     min-width: 270px;
-    color: #a3b1c6;
+    color: var(--muted);
     white-space: normal
 }
 
@@ -4680,18 +4680,18 @@
 .tax-dashboard.tax-v2 .tax-withholding-summary h4,
 .tax-dashboard.tax-v2 .tax-return-flow h4 {
     margin: 0 0 3px;
-    color: #e2eaf7;
+    color: var(--text);
     font-size: 14px
 }
 
 .tax-dashboard.tax-v2 .tax-withholding-summary p {
     margin: 0;
-    color: #8e9fb8;
+    color: var(--muted);
     font-size: 11px
 }
 
 .tax-dashboard.tax-v2 .tax-withholding-summary>strong {
-    color: #b5c9e7;
+    color: var(--muted);
     font-size: 11px;
     text-align: right
 }
@@ -4703,7 +4703,7 @@
 .tax-dashboard.tax-v2 .tax-withholding-table td:first-child small {
     display: block;
     margin-top: 3px;
-    color: #8394ae;
+    color: var(--muted);
     font-size: 10px
 }
 
@@ -4718,7 +4718,7 @@
 
 .tax-dashboard.tax-v2 .tax-case-reference td:nth-child(1) {
     min-width: 190px;
-    color: #bfd5f4;
+    color: var(--accent);
     font-weight: 750
 }
 
@@ -4761,24 +4761,24 @@
     padding: 10px;
     border: 1px solid #2a3c58;
     border-radius: 7px;
-    background: #121e31;
+    background: var(--card);
     counter-increment: tax-step
 }
 
 .tax-dashboard.tax-v2 .tax-return-flow li::before {
     content: counter(tax-step, decimal-leading-zero);
-    color: #7fa8e3;
+    color: var(--accent);
     font-size: 10px;
     font-weight: 850
 }
 
 .tax-dashboard.tax-v2 .tax-return-flow li b {
-    color: #dfe8f6;
+    color: var(--text);
     font-size: 12px
 }
 
 .tax-dashboard.tax-v2 .tax-return-flow li small {
-    color: #98a8bf;
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.45
 }
@@ -4811,22 +4811,22 @@
     padding: 7px 9px;
     border: 1px solid #314869;
     border-radius: 6px;
-    background: #111c2e;
-    color: #a9c9fb;
+    background: var(--card);
+    color: var(--accent);
     font-size: 11px;
     text-decoration: none
 }
 
 .tax-dashboard.tax-v2 .tax-official-links a:hover {
     border-color: #5b83b6;
-    color: #e6f0ff
+    color: var(--accent)
 }
 
 .tax-dashboard.tax-v2 .tax-disclaimer {
     padding: 11px 13px;
     border-color: #3a4557;
-    background: #111827;
-    color: #95a3b7;
+    background: var(--card);
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.55
 }
@@ -4908,7 +4908,7 @@ nav {
     position: sticky;
     top: 0;
     z-index: 10;
-    background: #080d19ee;
+    background: var(--bg);
     backdrop-filter: blur(10px)
 }
 
@@ -4977,7 +4977,7 @@ nav {
 
 /* Performance ---------------------------------------------------------- */
 .performance-view {
-    --performance-accent: #35d39e;
+    --performance-accent: var(--green);
     --performance-blue: #8fa6ce
 }
 
@@ -5011,7 +5011,7 @@ nav {
     border-left: 5px solid #f5b955;
     border-radius: 10px;
     background: #f5b9551a;
-    color: #f2d89f;
+    color: var(--warning-text);
     line-height: 1.5
 }
 
@@ -5030,7 +5030,7 @@ nav {
 .performance-estimation-warning strong {
     display: block;
     margin-bottom: 3px;
-    color: #ffd986;
+    color: var(--warning-text);
     font-size: 14px
 }
 
@@ -5058,34 +5058,34 @@ nav {
     border: 1px solid #f5b95555;
     border-radius: 9px;
     background: #f5b9550d;
-    color: #d9b86d;
+    color: var(--warning-text);
     font-size: 11px;
     line-height: 1.45
 }
 
 .performance-quality-bar strong {
     flex: 0 0 auto;
-    color: #f5b955
+    color: var(--warning-text)
 }
 
 .performance-quality-bar.ok {
     border-color: #35d39e55;
     background: #35d39e0d;
-    color: #9ccfbd
+    color: var(--green)
 }
 
 .performance-quality-bar.ok strong {
-    color: #65dca9
+    color: var(--green)
 }
 
 .performance-quality-bar.info {
-    border-color: #6ea2ff55;
-    background: #6ea2ff0d;
-    color: #a9bde2
+    border-color: color-mix(in srgb, var(--accent) 33%, transparent);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    color: var(--muted)
 }
 
 .performance-quality-bar.info strong {
-    color: #8fb6ff
+    color: var(--accent)
 }
 
 .performance-eyebrow {
@@ -5110,7 +5110,7 @@ nav {
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 13px;
-    background: #141f33;
+    background: var(--card);
     box-shadow: 0 12px 30px #0004
 }
 
@@ -5120,7 +5120,7 @@ nav {
 
 .performance-kpi.primary {
     border-color: var(--line);
-    background: #141f33
+    background: var(--card)
 }
 
 .performance-kpi.risk {
@@ -5171,12 +5171,12 @@ nav {
 
 .performance-kpi-secondary small {
     min-height: 0;
-    color: #91a2c0;
+    color: var(--muted);
     font-size: 9px
 }
 
 .performance-kpi-secondary b {
-    color: #dbe7ff;
+    color: var(--accent);
     font-size: 14px;
     font-variant-numeric: tabular-nums
 }
@@ -5216,7 +5216,7 @@ nav {
     padding: 3px;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: #0d1728
+    background: var(--card)
 }
 
 .performance-chart-mode button {
@@ -5231,7 +5231,7 @@ nav {
 
 .performance-chart-mode button.active {
     background: #ffffff12;
-    color: #eef5ff
+    color: var(--accent)
 }
 
 .performance-index-chart {
@@ -5264,7 +5264,7 @@ nav {
 
 .performance-chart-legend small {
     margin-left: auto;
-    color: #7183a5
+    color: var(--muted)
 }
 
 .performance-zero-line {
@@ -5290,19 +5290,19 @@ nav {
 }
 
 .performance-heatmap-scale .loss {
-    color: #ff8292
+    color: var(--red)
 }
 
 .performance-heatmap-scale .gain {
-    color: #65dca9
+    color: var(--green)
 }
 
 .performance-heatmap-scale .best {
-    color: #ffd166
+    color: var(--warning-text)
 }
 
 .performance-heatmap-scale .worst {
-    color: #ff405d
+    color: var(--red)
 }
 
 .performance-heatmap-scroll {
@@ -5331,7 +5331,7 @@ nav {
 .performance-month-heatmap thead th {
     height: 28px;
     border-color: transparent;
-    color: #8fa6ce;
+    color: var(--muted);
     font-size: 10px;
     text-transform: capitalize
 }
@@ -5341,9 +5341,9 @@ nav {
     left: 0;
     z-index: 1;
     width: 96px;
-    border-color: #6ea2ff33;
-    background: #101b2ef5;
-    color: #dbe7ff;
+    border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+    background: var(--card);
+    color: var(--accent);
     font-size: 12px
 }
 
@@ -5359,19 +5359,19 @@ nav {
 }
 
 .performance-month-heatmap .heatmap-year-return.positive {
-    color: #65dca9
+    color: var(--green)
 }
 
 .performance-month-heatmap .heatmap-year-return.negative {
-    color: #ff8292
+    color: var(--red)
 }
 
 .performance-month-heatmap .heatmap-year-return.neutral {
-    color: #aebbd2
+    color: var(--muted)
 }
 
 .performance-month-heatmap td {
-    color: #b9c5d9;
+    color: var(--muted);
     background: #ffffff05;
     font-weight: 750;
     transition: transform .15s ease, border-color .15s ease, background .15s ease
@@ -5385,30 +5385,30 @@ nav {
 }
 
 .performance-month-heatmap td.positive {
-    color: #65dca9
+    color: var(--green)
 }
 
 .performance-month-heatmap td.negative {
-    color: #ff8292
+    color: var(--red)
 }
 
 .performance-month-heatmap td.best {
     border-color: #ffd16655;
-    color: #ffd166
+    color: var(--warning-text)
 }
 
 .performance-month-heatmap td.worst {
     border-color: #ff405d66;
-    color: #ff405d
+    color: var(--red)
 }
 
 .performance-month-heatmap td.neutral {
-    color: #aebbd2;
+    color: var(--muted);
     background: #ffffff08
 }
 
 .performance-month-heatmap td.unavailable {
-    color: #63718d;
+    color: var(--muted);
     background: transparent
 }
 
@@ -5443,7 +5443,7 @@ nav {
     padding: 14px;
     border: 1px solid var(--line);
     border-radius: 12px;
-    background: linear-gradient(145deg, #172238, #101a2b)
+    background: var(--card)
 }
 
 .performance-risk-cards small,
@@ -5488,7 +5488,7 @@ nav {
     padding: 12px 14px;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: #0d1728
+    background: var(--card)
 }
 
 .performance-drawdown-summary>span {
@@ -5530,11 +5530,11 @@ nav {
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: #0d1728
+    background: var(--card)
 }
 
 .performance-drawdown-steps>span {
-    color: #7183a5
+    color: var(--muted)
 }
 
 .performance-drawdown-steps small {
@@ -5573,7 +5573,7 @@ nav {
     gap: 12px;
     padding: 15px 17px;
     cursor: pointer;
-    color: #dbe7ff;
+    color: var(--accent);
     font-weight: 750;
     list-style-position: inside
 }
@@ -5595,7 +5595,7 @@ nav {
 .performance-advanced-grid article {
     min-height: 108px;
     padding: 14px;
-    background: #121d30
+    background: var(--card)
 }
 
 .performance-advanced-grid small,
@@ -5649,7 +5649,7 @@ nav {
 }
 
 .performance-indicator-list dt {
-    color: #9aa9c2;
+    color: var(--muted);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: .035em;
@@ -5669,7 +5669,7 @@ nav {
 }
 
 .performance-indicator-list dd strong {
-    color: #e6efff;
+    color: var(--accent);
     font-size: 14px;
     font-variant-numeric: tabular-nums
 }
@@ -5685,7 +5685,7 @@ nav {
     padding: 10px 12px 9px;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
-    background: #0d172866
+    background: color-mix(in srgb, var(--bg) 40%, transparent)
 }
 
 .performance-drawdown-diagram-heading {
@@ -5696,7 +5696,7 @@ nav {
 }
 
 .performance-drawdown-diagram-heading span {
-    color: #9aa9c2;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 750;
     letter-spacing: .045em;
@@ -5730,26 +5730,26 @@ nav {
 }
 
 .performance-drawdown-fall {
-    stroke: #ff697e;
+    stroke: var(--red);
     stroke-width: 3
 }
 
 .performance-drawdown-rise {
-    stroke: #35d39e;
+    stroke: var(--green);
     stroke-width: 3
 }
 
 .performance-drawdown-peak-dot,
 .performance-drawdown-recovery-dot {
     fill: #101a2c;
-    stroke: #35d39e;
+    stroke: var(--green);
     stroke-width: 2;
     vector-effect: non-scaling-stroke
 }
 
 .performance-drawdown-trough-dot {
     fill: #101a2c;
-    stroke: #ff697e;
+    stroke: var(--red);
     stroke-width: 2;
     vector-effect: non-scaling-stroke
 }
@@ -5774,7 +5774,7 @@ nav {
 }
 
 .performance-drawdown-point strong {
-    color: #dbe7ff;
+    color: var(--accent);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     text-transform: none
@@ -5791,7 +5791,7 @@ nav {
     position: absolute;
     top: 2px;
     left: 50%;
-    color: #7183a5;
+    color: var(--muted);
     font-size: 8px;
     letter-spacing: .03em;
     text-transform: uppercase;
@@ -5825,7 +5825,7 @@ nav {
     padding: 6px 8px;
     border: 1px solid var(--line);
     border-radius: 6px;
-    background: #101a2ce8;
+    background: var(--card);
     box-shadow: 0 3px 10px #0006;
     text-align: center
 }
@@ -5857,7 +5857,7 @@ nav {
 }
 
 .performance-drawdown-phase.fall strong {
-    color: #ff8292
+    color: var(--red)
 }
 
 .performance-drawdown-phase.rise {
@@ -5867,7 +5867,7 @@ nav {
 }
 
 .performance-drawdown-phase.rise strong {
-    color: #35d39e
+    color: var(--green)
 }
 
 .trading-scope-note {
@@ -5876,8 +5876,8 @@ nav {
     min-height: 38px;
     margin: 0 0 12px;
     padding: 9px 12px;
-    border-color: #6ea2ff45;
-    background: #6ea2ff0c;
+    border-color: color-mix(in srgb, var(--accent) 27%, transparent);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
     font-size: 11px
 }
 
@@ -5889,7 +5889,7 @@ nav {
 .trading-scope-note.warn {
     border-color: #f5b95555;
     background: #f5b9550b;
-    color: #e4c983
+    color: var(--warning-text)
 }
 
 .trading-extremes small {
@@ -5937,7 +5937,7 @@ nav {
     padding: 3px;
     border: 1px solid var(--line);
     border-radius: 9px;
-    background: #0d1728
+    background: var(--card)
 }
 
 .trading-chart-mode button {
@@ -5952,7 +5952,7 @@ nav {
 .trading-chart-mode button.active {
     border: 0;
     color: var(--text);
-    background: #213353
+    background: var(--accent-surface)
 }
 
 #tradingChart {
@@ -5968,11 +5968,11 @@ nav {
 }
 
 #tradingChart .trading-bar.positive-bar {
-    fill: #35d39e
+    fill: var(--green)
 }
 
 #tradingChart .trading-bar.negative-bar {
-    fill: #ff697e
+    fill: var(--red)
 }
 
 #tradingChart .trading-cumulative-line {
@@ -6011,15 +6011,15 @@ nav {
     width: 13px;
     height: 7px;
     border-radius: 3px;
-    background: #35d39e
+    background: var(--green)
 }
 
 .trading-chart-legend i.loss {
-    background: #ff697e
+    background: var(--red)
 }
 
 .trading-chart-legend i.buy {
-    background: #6ea2ff
+    background: var(--accent)
 }
 
 .trading-chart-legend i.cumulative {
@@ -6165,13 +6165,13 @@ nav {
 .trading-contribution-track i.gain {
     left: 50%;
     width: var(--contribution-width);
-    background: #35d39e
+    background: var(--green)
 }
 
 .trading-contribution-track i.loss {
     right: 50%;
     width: var(--contribution-width);
-    background: #ff697e
+    background: var(--red)
 }
 
 .trade-distribution {
@@ -6202,11 +6202,11 @@ nav {
     width: 100%;
     min-height: 3px;
     border-radius: 4px 4px 0 0;
-    background: #35d39e
+    background: var(--green)
 }
 
 .trade-distribution-bin.loss i {
-    background: #ff697e
+    background: var(--red)
 }
 
 .trade-distribution-bin small {
@@ -6635,21 +6635,21 @@ nav {
 
 .tax-dashboard.tax-v2 .tax-scope {
     border-color: #2d405e;
-    background: #111c2e;
+    background: var(--card);
     color: var(--text)
 }
 
 .tax-dashboard.tax-v2 .tax-document-badge {
     border-color: #355783;
-    color: #a9c9fb
+    color: var(--accent)
 }
 
 .tax-dashboard.tax-v2 .tax-scope strong {
-    color: #eaf0fb
+    color: var(--text)
 }
 
 .tax-dashboard.tax-v2 .tax-scope p {
-    color: #a8b5c9
+    color: var(--muted)
 }
 
 .tax-dashboard.tax-v2 .tax-statement {
@@ -6668,14 +6668,14 @@ nav {
     gap: 12px;
     margin: 0;
     padding: 9px 14px;
-    background: #111c2e;
-    color: #dce6f5;
+    background: var(--card);
+    color: var(--text);
     font-size: 12px;
     font-weight: 800
 }
 
 .tax-dashboard.tax-v2 .tax-statement-group>h3 small {
-    color: #8fa1bb;
+    color: var(--muted);
     font-size: 10px;
     font-weight: 600;
     text-align: right
@@ -6698,8 +6698,8 @@ nav {
     padding: 4px 7px;
     border: 1px solid #314869;
     border-radius: 5px;
-    background: #111c2e;
-    color: #adc9ef;
+    background: var(--card);
+    color: var(--accent);
     font-size: 10px;
     font-weight: 800;
     white-space: nowrap
@@ -6716,14 +6716,14 @@ nav {
 }
 
 .tax-dashboard.tax-v2 .tax-statement-copy strong {
-    color: #dfe7f5;
+    color: var(--text);
     font-size: 12px;
     line-height: 1.4
 }
 
 .tax-dashboard.tax-v2 .tax-statement-copy small {
     margin-top: 2px;
-    color: #8fa1bb;
+    color: var(--muted);
     font-size: 10px;
     line-height: 1.4
 }
@@ -6734,13 +6734,13 @@ nav {
     flex-wrap: wrap;
     gap: 3px 5px;
     margin-top: 4px;
-    color: #91a5c1;
+    color: var(--muted);
     font-size: 10px;
     line-height: 1.4
 }
 
 .tax-dashboard.tax-v2 .tax-statement-forms a {
-    color: #9bc8ff;
+    color: var(--accent);
     font-weight: 700;
     text-decoration: underline;
     text-decoration-color: #567aa7;
@@ -6748,7 +6748,7 @@ nav {
 }
 
 .tax-dashboard.tax-v2 .tax-statement-forms a:hover {
-    color: #d1e6ff;
+    color: var(--accent);
     text-decoration-color: currentColor
 }
 
@@ -6759,12 +6759,12 @@ nav {
 }
 
 .tax-dashboard.tax-v2 .tax-statement-forms-pending {
-    color: #c4ad7a
+    color: var(--warning-text)
 }
 
 .tax-dashboard.tax-v2 .tax-statement-value {
     grid-area: value;
-    color: #f0f4fc;
+    color: var(--text);
     font-size: 17px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -6777,7 +6777,7 @@ nav {
     place-items: center;
     width: 16px;
     height: 16px;
-    color: #a9c9fb;
+    color: var(--accent);
     font-size: 12px;
     line-height: 16px;
     vertical-align: 1px
@@ -6785,7 +6785,7 @@ nav {
 
 .tax-dashboard.tax-v2 .tax-checks h3 {
     margin: 0 0 9px;
-    color: #eaf0fb;
+    color: var(--text);
     font-size: 14px
 }
 
@@ -6794,17 +6794,17 @@ nav {
     gap: 7px;
     margin: 0;
     padding-left: 18px;
-    color: #a7b5ca;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5
 }
 
 .tax-dashboard.tax-v2 .tax-checks li::marker {
-    color: #78aaff
+    color: var(--accent)
 }
 
 .tax-dashboard.tax-v2 .tax-checks li strong {
-    color: #dce6f5
+    color: var(--text)
 }
 
 .tax-dashboard.tax-v2 .tax-official-links {
@@ -6817,7 +6817,7 @@ nav {
 
 .tax-dashboard.tax-v2 .tax-return-flow h3 {
     margin: 0;
-    color: #eaf0fb;
+    color: var(--text);
     font-size: 14px
 }
 
@@ -7473,7 +7473,7 @@ nav {
 
 .position-summary-row:hover,
 .position-summary-row.expanded {
-    background: #6ea2ff0a
+    background: color-mix(in srgb, var(--accent) 4%, transparent)
 }
 
 .position-line-toggle {
@@ -7494,7 +7494,7 @@ nav {
 }
 
 .position-chevron {
-    color: var(--blue);
+    color: var(--accent);
     font-size: 18px;
     line-height: 1;
     transition: transform .16s ease
@@ -7510,14 +7510,14 @@ nav {
 
 .position-detail-row > td {
     padding: 0 8px 12px;
-    background: #08122566
+    background: color-mix(in srgb, var(--bg) 40%, transparent)
 }
 
 .position-detail {
     padding: 12px 14px;
-    border: 1px solid #6ea2ff33;
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
     border-radius: 10px;
-    background: #0d1728
+    background: var(--card)
 }
 
 .position-detail-heading {
@@ -7571,7 +7571,7 @@ nav {
 }
 
 .position-operation.sell {
-    color: #f5b955
+    color: var(--warning-text)
 }
 
 .position-operation + small {
@@ -7669,13 +7669,13 @@ nav {
 }
 
 .legal-view {
-    --legal-accent: #6ea2ff
+    --legal-accent: var(--accent)
 }
 
 .legal-hero {
     margin-bottom: 14px;
-    border-color: #6ea2ff55;
-    background: linear-gradient(135deg, #17243b, #111b2d)
+    border-color: color-mix(in srgb, var(--accent) 33%, transparent);
+    background: var(--card)
 }
 
 .legal-kicker {
@@ -7693,7 +7693,7 @@ nav {
 .legal-hero>p,
 .legal-section>p,
 .legal-section li {
-    color: #aebbd2;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.65
 }
@@ -7707,14 +7707,14 @@ nav {
     border: 1px solid #f5b95566;
     border-radius: 9px;
     background: #f5b9550d;
-    color: #e8c879;
+    color: var(--warning-text);
     font-size: 11px;
     line-height: 1.5
 }
 
 .legal-alert strong {
     flex: 0 0 auto;
-    color: #ffd986
+    color: var(--warning-text)
 }
 
 .legal-grid {
@@ -7734,7 +7734,7 @@ nav {
 
 .legal-section h3 {
     margin: 16px 0 5px;
-    color: #dbe7ff;
+    color: var(--accent);
     font-size: 12px
 }
 
@@ -7767,11 +7767,11 @@ nav {
     grid-template-columns: minmax(130px, .45fr) minmax(0, 1fr);
     gap: 12px;
     padding: 10px 11px;
-    background: #0d1728
+    background: var(--card)
 }
 
 .legal-data-list strong {
-    color: #dbe7ff;
+    color: var(--accent);
     font-size: 11px
 }
 
@@ -7786,10 +7786,10 @@ nav {
     margin: 8px 0 12px;
     padding: 10px 12px;
     overflow-x: auto;
-    border: 1px solid #6ea2ff33;
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
     border-radius: 8px;
-    background: #091426;
-    color: #9fc0ff;
+    background: var(--bg);
+    color: var(--accent);
     font-size: 11px;
     white-space: nowrap
 }
@@ -7797,7 +7797,7 @@ nav {
 .legal-link {
     display: inline-flex;
     margin-top: 8px;
-    color: #8fb6ff;
+    color: var(--accent);
     font-size: 11px;
     font-weight: 700;
     text-decoration: none
@@ -7810,46 +7810,91 @@ nav {
 
 .legal-version {
     margin: 14px 2px 0;
-    color: #7183a5;
+    color: var(--muted);
     font-size: 10px;
     text-align: right
 }
 
 .first-use-guide {
     display: grid;
-    grid-template-columns: minmax(220px, .85fr) minmax(300px, 1.15fr);
-    gap: 20px 28px;
-    margin: 0 0 18px;
-    padding: clamp(18px, 3vw, 28px);
-    border: 1px solid #6ea2ff3b;
-    border-radius: 14px;
-    background: linear-gradient(120deg, #13223a, #101a2b 65%, #101c2d);
-    box-shadow: 0 12px 32px #03081230
+    grid-template-columns: minmax(0, 1fr) minmax(0, .96fr);
+    align-items: center;
+    gap: 28px clamp(20px, 4vw, 58px);
+    margin: 0 0 14px;
+    padding: clamp(20px, 4vw, 52px);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 90% 8%, rgba(37, 99, 235, .08), transparent 56%), var(--card);
+    box-shadow: var(--panel-shadow)
 }
 
 .first-use-copy h2 {
-    margin: 7px 0 8px;
+    max-width: 13ch;
+    margin: 0 0 14px;
     color: var(--text);
-    font-size: clamp(20px, 2.4vw, 26px)
+    font-size: clamp(28px, 3.6vw, 54px);
+    line-height: 1.06;
+    letter-spacing: -.045em
 }
 
 .first-use-copy p {
     max-width: 460px;
     margin: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 15px;
     line-height: 1.55
 }
 
-.first-use-kicker {
-    color: #8fb6ff;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: .12em
+.first-use-preview {
+    margin: 0;
+    padding: clamp(14px, 2vw, 22px);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--glass);
+    box-shadow: var(--panel-shadow);
+    backdrop-filter: blur(12px)
+}
+
+.first-use-preview figcaption {
+    display: grid;
+    gap: 5px
+}
+
+.first-use-preview small {
+    color: var(--muted)
+}
+
+.first-use-preview svg {
+    display: block;
+    height: auto;
+    margin-top: 12px
+}
+
+.first-use-chart-grid {
+    fill: none;
+    stroke: var(--line)
+}
+
+.first-use-chart-area {
+    fill: color-mix(in srgb, var(--capital-line) 10%, transparent)
+}
+
+.first-use-chart-line,
+.first-use-chart-point {
+    fill: none;
+    stroke: var(--capital-line);
+    stroke-width: 2.5;
+    stroke-linejoin: round
+}
+
+.first-use-chart-point {
+    fill: var(--card)
 }
 
 .first-use-steps {
     display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
     margin: 0;
     padding: 0;
@@ -7858,20 +7903,23 @@ nav {
 
 .first-use-steps li {
     display: flex;
-    align-items: center;
-    gap: 11px
+    align-items: flex-start;
+    gap: 11px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--glass)
 }
 
-.first-use-number {
+.first-use-icon {
     display: grid;
     width: 29px;
     height: 29px;
     flex: 0 0 29px;
     place-items: center;
-    border: 1px solid #6ea2ff55;
-    border-radius: 50%;
-    background: #6ea2ff16;
-    color: #a9c7ff;
+    border-radius: 8px;
+    background: var(--accent-surface);
+    color: var(--accent);
     font-size: 12px;
     font-weight: 800
 }
@@ -7883,12 +7931,12 @@ nav {
 
 .first-use-steps strong {
     color: var(--text);
-    font-size: 12px
+    font-size: 13px
 }
 
 .first-use-steps small {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.4
 }
 
@@ -7897,43 +7945,38 @@ nav {
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    grid-column: 1 / -1
+    margin-top: 22px
 }
 
 .first-use-primary,
 .first-use-secondary {
     min-height: 39px;
     padding: 0 14px;
-    border: 1px solid #6ea2ff65;
+    border: 1px solid var(--control-line);
     border-radius: 8px;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 750;
     cursor: pointer
 }
 
 .first-use-primary {
-    background: #3977df;
-    color: #fff
+    border-color: var(--action);
+    background: var(--action);
+    color: var(--accent-ink)
 }
 
 .first-use-primary:hover {
-    background: #4a88f0
+    background: var(--accent-hover)
 }
 
 .first-use-secondary {
-    background: #13213a;
-    color: #b8cfff
+    background: var(--card);
+    color: var(--accent)
 }
 
 .first-use-secondary:hover {
-    background: #1a2d4b
-}
-
-.first-use-primary:focus-visible,
-.first-use-secondary:focus-visible {
-    outline: 3px solid #a8c6ff;
-    outline-offset: 2px
+    background: var(--accent-surface)
 }
 
 .first-use-next {
@@ -7941,11 +7984,12 @@ nav {
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    margin: 0 0 16px;
+    margin: 0 0 14px;
     padding: 13px 15px;
-    border: 1px solid #42c99a55;
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--green);
     border-radius: 10px;
-    background: #10251f
+    background: var(--card)
 }
 
 .first-use-next > div {
@@ -7954,13 +7998,13 @@ nav {
 }
 
 .first-use-next strong {
-    color: #c6f5e3;
-    font-size: 12px
+    color: var(--text);
+    font-size: 13px
 }
 
 .first-use-next span {
-    color: #a7c6bb;
-    font-size: 11px;
+    color: var(--muted);
+    font-size: 12px;
     line-height: 1.45
 }
 
@@ -7970,8 +8014,8 @@ nav {
         gap: 17px
     }
 
-    .first-use-actions {
-        grid-column: auto
+    .first-use-steps {
+        grid-template-columns: 1fr
     }
 
     .first-use-actions button {

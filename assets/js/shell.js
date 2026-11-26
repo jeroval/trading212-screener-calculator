@@ -1,6 +1,6 @@
 'use strict';
 
-  const ASSET_VERSION = 'asset-d0f91c60e03f';
+  const ASSET_VERSION = 'asset-49da608165f2';
 const VIEW_ROOT = 'src/views';
 const APPLICATION_SCRIPTS = [
   'assets/js/app/core.js',
@@ -57,7 +57,11 @@ function activateView(viewId, updateHistory = true) {
     element.classList.toggle('active', active);
     element.hidden = !active;
   });
-  document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === view.id));
+  document.querySelectorAll('.tool-nav .tab').forEach(button => {
+    const active = button.dataset.view === view.id;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-current', active ? 'page' : 'false');
+  });
   document.querySelector('#pageTitle').textContent = localizedTitle;
   document.title = `${localizedTitle} · Portfolio Studio`;
   document.querySelector('.toolbar').hidden = !view.usesPeriodControls;

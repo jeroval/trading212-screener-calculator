@@ -1,8 +1,8 @@
 .card-dashboard {
-    --card-blue: #6ea2ff;
-    --card-green: #35d39e;
-    --card-amber: #f5b955;
-    --card-grey: #8fa1bb
+    --card-blue: var(--accent);
+    --card-green: var(--green);
+    --card-amber: var(--warning-text);
+    --card-grey: var(--muted)
 }
 
 .card-dashboard.active {
@@ -22,13 +22,13 @@
     padding: 6px 11px;
     border: 1px solid #38527a;
     border-radius: 9px;
-    background: #0d192b;
-    color: #a9bddb;
+    background: var(--card);
+    color: var(--muted);
     font-size: 10px
 }
 
 .card-scope-note>span:first-child {
-    color: #8bb8ff;
+    color: var(--accent);
     font-size: 14px
 }
 
@@ -40,11 +40,11 @@
 }
 
 .card-scope-note b {
-    color: #dbe9ff
+    color: var(--accent)
 }
 
 .card-scope-note>strong {
-    color: #dce8fa;
+    color: var(--text);
     font-variant-numeric: tabular-nums;
     white-space: nowrap
 }
@@ -147,7 +147,7 @@
 }
 
 .card-chart-legend i.fee {
-    background: var(--card-amber)
+    background: var(--amber)
 }
 
 .card-chart-legend i.cashback {
@@ -175,7 +175,7 @@
 
 .card-metrics-table th {
     width: 49%;
-    color: #bac8dd;
+    color: var(--muted);
     font-size: 10px;
     font-weight: 600;
     text-align: left
@@ -196,15 +196,15 @@
 
 .card-metrics-table td>strong {
     display: block;
-    color: #edf4ff;
+    color: var(--accent);
     font-size: 14px;
     font-variant-numeric: tabular-nums
 }
 
 .card-metrics-table .card-total-row th,
 .card-metrics-table .card-total-row td {
-    border-bottom: 2px solid #6ea2ff78;
-    background: #6ea2ff10
+    border-bottom: 2px solid color-mix(in srgb, var(--accent) 47%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent)
 }
 
 .card-metrics-table .card-total-row td>strong {
@@ -214,7 +214,7 @@
 
 .card-calculation-row th,
 .card-calculation-row td {
-    background: #09142645
+    background: color-mix(in srgb, var(--bg) 27%, transparent)
 }
 
 .card-calculation-row th {
@@ -303,7 +303,7 @@
 
 .card-category-name strong,
 .card-category-value b {
-    color: #dbe6f7;
+    color: var(--text);
     font-size: 10px
 }
 
@@ -323,7 +323,7 @@
     grid-column: 1 / -1;
     overflow: hidden;
     border-radius: 999px;
-    background: #27364d
+    background: var(--card2)
 }
 
 .card-category-track i {
@@ -348,7 +348,7 @@
     position: sticky;
     z-index: 2;
     top: 0;
-    background: #172238
+    background: var(--card2)
 }
 
 .card-transactions :is(th, td) {
@@ -387,14 +387,14 @@
     padding: 3px 6px;
     border: 1px solid #6e83aa55;
     border-radius: 999px;
-    color: #c4d3e9;
+    color: var(--muted);
     font-size: 8px;
     font-weight: 700
 }
 
 .card-kind.payment {
-    border-color: #6ea2ff66;
-    color: #9abaff
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    color: var(--accent)
 }
 
 .card-kind.reward {

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests de disposition du tableau de bord</title></head>
+<body>
+  <pre id="results">Tests en cours…</pre>
+  <script src="../../assets/js/generated/views-bundle.js"></script>
+  <script>
+    const results = [];
+    function check(condition, label) {
+      results.push({ condition, label });
+    }
+
+    function loadLayout(width, height) {
+      return new Promise(resolve => {
+        const frame = document.createElement('iframe');
+        frame.width = width;
+        frame.height = height;
+        frame.addEventListener('load', () => resolve(frame.contentDocument), { once: true });
+        frame.srcdoc = `<!doctype html>
+          <meta charset="utf-8">
+          <link rel="stylesheet" href="../../assets/css/base.css">
+          <link rel="stylesheet" href="../../assets/css/features.css">
+          <link rel="stylesheet" href="../../assets/css/data-imports.css">
+          <link rel="stylesheet" href="../../assets/css/shell.css">
+          <link rel="stylesheet" href="../../assets/css/responsive.css">
+          <div class="app-layout">
+            <aside class="sidebar"><nav class="tool-nav"><button class="tab active">Tableau de bord</button></nav></aside>
+            <main class="workspace">
+              <div class="workspace-sticky-bar">
+                <header class="workspace-header">
+                  <div class="workspace-title"><h1>Tableau de bord</h1></div>
+                  <div class="actions"><label class="import">Importer CSV<input type="file"></label></div>
+                </header>
+                <div class="toolbar">
+                  <div id="periods"><button>1A</button></div>
+                  <div class="chart-controls"><span class="range-label">janv. → nov.</span><div class="zoom"><input type="range"></div></div>
+                </div>
+              </div>
+              <div id="viewHost">${window.PORTFOLIO_VIEWS.summary}</div>
+            </main>
+          </div>`;
+        document.body.append(frame);
+      });
+    }
+
+    Promise.all([loadLayout(1440, 1000), loadLayout(390, 844)]).then(([desktop, mobile]) => {
+      const query = (doc, selector) => doc.querySelector(selector);
+      const bounds = (doc, selector) => query(doc, selector).getBoundingClientRect();
+      query(desktop, '#firstUseNextStep').hidden = false;
+      const panel = bounds(desktop, '#capitalEvolutionPanel');
+      const chart = bounds(desktop, '#capitalChart');
+      const legend = bounds(desktop, '.capital-side-panel');
+      check(chart.height >= 225 && Math.max(chart.bottom, legend.bottom) <= panel.bottom,
+        'Le graphique et sa légende tiennent dans le panneau après import');
+      check(bounds(desktop, '#historicalSummaryCards article').height < chart.height,
+        'La rangée des indicateurs laisse la place au graphique');
+
+      query(mobile, '#firstUseWelcome').hidden = false;
+      check(bounds(mobile, '#firstUseImport').bottom < mobile.defaultView.innerHeight,
+        'Le bouton d’import initial est visible sur un écran de 390 × 844');
+      check(query(mobile, '.first-use-preview figcaption').textContent.includes('Exemple avec données fictives'),
+        'Le graphique d’accueil est identifié comme un exemple');
+      check(bounds(mobile, '#capitalEvolutionPanel').height === 0,
+        'Le graphique vide est masqué sur l’écran de premier import');
+      query(mobile, '#firstUseWelcome').hidden = true;
+      query(mobile, '#firstUseNextStep').hidden = false;
+      check(bounds(mobile, '.first-use-preview').height === 0,
+        'Le graphique d’exemple disparaît après import');
+      const cards = [...mobile.querySelectorAll('#historicalSummaryCards article')].map(card => card.getBoundingClientRect());
+      check(cards[0].top === cards[1].top && cards[2].top === cards[3].top && cards[0].top < cards[2].top,
+        'Les indicateurs se réorganisent sur deux lignes après import sur mobile');
+      const failures = results.filter(result => !result.condition).length;
+      document.body.dataset.status = failures ? 'failed' : 'passed';
+      document.getElementById('results').textContent = [
+        ...results.map(({ condition, label }) => (condition ? 'OK — ' : 'ÉCHEC — ') + label),
+        `${failures} failure(s)`
+      ].join('\n');
+    });
+  </script>
+</body>
+</html>

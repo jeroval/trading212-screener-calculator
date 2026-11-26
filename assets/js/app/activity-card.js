@@ -73,7 +73,7 @@ function renderCardTimeline(months) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     if (!buckets.length || !buckets.some(bucket => bucket.spend || bucket.cashback || bucket.fees || bucket.unknown)) {
         disableChartHover(svg);
-        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#8e9dbb">Aucune opération carte sur cette période</text>`;
+        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--muted)">Aucune opération carte sur cette période</text>`;
         return buckets
     }
     const plotHeight = H - p.t - p.b, Y = value => p.t + (maximum - value) / maximum * plotHeight,
@@ -96,7 +96,7 @@ function renderCardTimeline(months) {
             markup += `<circle class="card-cashback-point" cx="${center.toFixed(1)}" cy="${Y(bucket.cashback).toFixed(1)}" r="4" fill="#35d39e"></circle>`
         }
         if (labelIndices.has(index)) {
-            markup += `<text class="card-axis-label" x="${center}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(intervalLabel(bucket))}</text>`
+            markup += `<text class="card-axis-label" x="${center}" y="${H-12}" text-anchor="middle" fill="var(--muted)" font-size="10">${e(intervalLabel(bucket))}</text>`
         }
         const rows = [
             { label: 'Dépenses carte', value: money.format(bucket.spend), color: '#6ea2ff' },

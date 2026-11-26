@@ -17,12 +17,12 @@ function renderCostTimeline(months) {
     document.querySelectorAll('[data-cost-series]').forEach(input => input.closest('tr')?.classList.toggle('selected', input.checked));
     if (!series.length) {
         disableChartHover(svg);
-        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#8e9dbb">Cochez au moins un coût à afficher</text>`;
+        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--muted)">Cochez au moins un coût à afficher</text>`;
         return buckets
     }
     if (!buckets.length || !totals.some(Boolean)) {
         disableChartHover(svg);
-        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#8e9dbb">Aucun coût documenté sur cette période</text>`;
+        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--muted)">Aucun coût documenté sur cette période</text>`;
         return buckets
     }
     const maximum = Math.max(1, ...totals), plotHeight = H - p.t - p.b,
@@ -45,7 +45,7 @@ function renderCostTimeline(months) {
             stack = end
         });
         if (labelIndices.has(index)) {
-            markup += `<text class="cost-axis-label" x="${center}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(intervalLabel(bucket))}</text>`
+            markup += `<text class="cost-axis-label" x="${center}" y="${H-12}" text-anchor="middle" fill="var(--muted)" font-size="10">${e(intervalLabel(bucket))}</text>`
         }
         hover.push({
             x: center, y: Y(total), color: '#f5b955', title: intervalLabel(bucket),
@@ -250,7 +250,7 @@ function renderIncomeTimeline(months) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     if (!buckets.length || !totalAbsolute) {
         disableChartHover(svg);
-        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#8e9dbb">Aucun dividende ou intérêt sur cette période</text>`;
+        svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--muted)">Aucun dividende ou intérêt sur cette période</text>`;
         legend.innerHTML = '';
         return
     }
@@ -282,7 +282,7 @@ function renderIncomeTimeline(months) {
             else negativeStack = end
         });
         const labelEvery = Math.max(1, Math.ceil(buckets.length / 8));
-        if (index % labelEvery === 0 || index === buckets.length - 1) markup += `<text x="${center}" y="${H-12}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(intervalLabel(bucket))}</text>`;
+        if (index % labelEvery === 0 || index === buckets.length - 1) markup += `<text x="${center}" y="${H-12}" text-anchor="middle" fill="var(--muted)" font-size="10">${e(intervalLabel(bucket))}</text>`;
         const total = series.reduce((sum, item) => sum + (bucket[item.key] || 0), 0),
             rows = series.filter(item => bucket[item.key]).map(item => ({ label: item.label, value: money.format(bucket[item.key]), color: item.color }));
         rows.push({ label: 'Total', value: money.format(total), color: '#dbe7fa' });

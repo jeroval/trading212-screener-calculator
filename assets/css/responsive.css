@@ -76,8 +76,8 @@
     vertical-align: middle;
     border: 1px solid #6e9fe866;
     border-radius: 7px;
-    background: #10203a;
-    color: #9fc2ff;
+    background: var(--accent-surface);
+    color: var(--accent);
     font-size: 20px;
     font-weight: 800;
     line-height: 1;
@@ -91,9 +91,9 @@
 #viewHost details > summary:hover::before,
 #viewHost details > summary:focus-visible::before {
     border-color: #78aaff;
-    background: #244a7d;
-    color: #fff;
-    box-shadow: 0 0 0 3px #6ea2ff33
+    background: var(--accent-surface);
+    color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent)
 }
 
 #viewHost details > summary:focus-visible {
@@ -132,7 +132,7 @@
 
 #viewHost .tax-audit-details > summary:hover,
 #viewHost .tax-audit-details > summary:focus-visible {
-    background: #6ea2ff0d
+    background: color-mix(in srgb, var(--accent) 5%, transparent)
 }
 
 .position-line-toggle:focus-visible {
@@ -149,8 +149,8 @@
     place-items: center;
     border: 1px solid #6e9fe866;
     border-radius: 7px;
-    background: #10203a;
-    color: #9fc2ff;
+    background: var(--accent-surface);
+    color: var(--accent);
     font-size: 20px;
     font-weight: 800;
     transition: transform .16s ease, color .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease
@@ -160,9 +160,9 @@
 .position-line-toggle:focus-visible .position-chevron,
 .position-summary-row.expanded .position-chevron {
     border-color: #78aaff;
-    background: #244a7d;
-    color: #fff;
-    box-shadow: 0 0 0 3px #6ea2ff33
+    background: var(--accent-surface);
+    color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent)
 }
 
 @media(max-width:700px) {
@@ -196,7 +196,7 @@
     .workspace-sticky-bar {
         max-height: calc(100vh - 61px);
         padding-top: 7px;
-        padding-bottom: 4px;
+        padding-bottom: 8px;
         overflow-y: auto;
         overscroll-behavior: contain
     }
@@ -215,23 +215,15 @@
     }
 
     .actions {
-        display: flex;
-        width: 100%;
         gap: 6px;
-        padding-bottom: 2px;
-        overflow-x: auto;
-        scrollbar-width: thin
+        flex-wrap: wrap
     }
 
     .actions button,
-    .actions .import,
-    .actions .language-picker {
-        min-width: max-content;
-        min-height: 38px;
-        flex: 0 0 auto;
+    .actions .import {
+        min-height: 36px;
         display: grid;
         place-items: center;
-        padding: 8px;
         text-align: center;
         line-height: 1.1
     }
@@ -241,7 +233,7 @@
         min-width: 0
     }
 
-    #periods {
+    .workspace-sticky-bar #periods {
         display: grid;
         grid-template-columns: repeat(5, 1fr);
         width: 100%
@@ -262,10 +254,6 @@
     .chart-controls {
         justify-content: flex-start;
         width: 100%
-    }
-
-    .range-label {
-        flex-basis: 100%
     }
 
     .drag-hint {

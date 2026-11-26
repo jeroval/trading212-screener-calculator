@@ -23,18 +23,16 @@ function renderSummaryMetrics() {
         periodReturn = periodComplete ? periodMonths.reduce((factor, month) => factor * (1 + month.returnPct), 1) - 1 : null,
         periodEnd = periodMonths.at(-1),
         account = S.activeSource === 'api' && S.live?.connected ? S.live.account || {} : {}, currency = account.currency || S.baseCurrency,
-        apiTotal = finiteApiNumber(account.totalValue), apiRealized = finiteApiNumber(account.investments?.realizedProfitLoss);
+        apiTotal = finiteApiNumber(account.totalValue), apiRealized = finiteApiNumber(account.investments?.realizedProfitLoss),
+        capital = document.querySelector('#capital');
     if (apiTotal !== null) {
         document.querySelector('#capitalMetricLabel').textContent = 'Valeur totale API';
-        document.querySelector('#capital').textContent = apiCurrency(apiTotal, currency);
-        document.querySelector('#capital').classList.toggle('positive', apiTotal > 0);
-        document.querySelector('#capital').classList.toggle('negative', apiTotal < 0);
+        capital.textContent = apiCurrency(apiTotal, currency);
         document.querySelector('#capitalMetricDetail').textContent = 'Positions + trésorerie · instantané actuel'
     } else {
         document.querySelector('#capitalMetricLabel').textContent = 'Capital reconstitué CSV';
         document.querySelector('#capitalMetricDetail').textContent = !a ? 'Historique ou instantané API requis' : periodEnd?.capital === null ? `${periodExcluded} montant(s) sans conversion fiable` : 'Valeur reconstituée en fin de période';
-        if (!a || !periodEnd || periodEnd.capital === null) document.querySelector('#capital').textContent = 'Non calculable';
-        else val('#capital', periodEnd.capital)
+        capital.textContent = !a || !periodEnd || periodEnd.capital === null ? 'Non calculable' : moneyOrDash(periodEnd.capital)
     }
     document.querySelector('#returnMetricLabel').textContent = 'Rendement réalisé estimé';
     if (!a || periodReturn === null) document.querySelector('#return').textContent = 'Non calculable';
@@ -417,6 +415,10 @@ taxView();
 renderDataManager();
 renderProfile();
 refreshCapitalView();
+const capitalChart = document.querySelector('#capitalChart');
+new ResizeObserver(() => {
+    if (capitalChart.clientWidth) line({ updateLegend: false })
+}).observe(capitalChart);
 rebalanceView();
 document.addEventListener('portfolio:languagechange', () => {
     if (S.a) render();

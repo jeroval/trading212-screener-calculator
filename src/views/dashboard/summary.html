@@ -2,19 +2,27 @@
  <p class="view-period">Période des graphiques : <b id="summaryPeriod">—</b></p>
  <section class="first-use-guide" id="firstUseWelcome" aria-labelledby="firstUseTitle" hidden>
   <div class="first-use-copy">
-   <span class="first-use-kicker">PORTFOLIO STUDIO</span>
-   <h2 id="firstUseTitle">Commencez avec vos données</h2>
+   <h2 id="firstUseTitle">Suivez l’évolution de votre portefeuille</h2>
    <p>Importez un export Trading 212 pour calculer vos indicateurs. Vos fichiers restent dans ce navigateur.</p>
+   <div class="first-use-actions">
+    <button class="first-use-primary" id="firstUseImport" type="button">Choisir les fichiers CSV</button>
+    <button class="first-use-secondary" id="firstUseApi" type="button">Configurer l’API (facultatif)</button>
+   </div>
   </div>
+  <figure class="first-use-preview">
+   <figcaption><strong>Évolution du capital</strong><small>Exemple avec données fictives</small></figcaption>
+   <svg viewBox="0 0 380 132" aria-hidden="true" focusable="false">
+    <path class="first-use-chart-grid" d="M12 24H368 M12 55H368 M12 86H368 M12 117H368"/>
+    <path class="first-use-chart-area" d="M12 104 65 95 110 98 161 70 212 76 259 52 312 58 367 25V117H12Z"/>
+    <path class="first-use-chart-line" d="M12 104 65 95 110 98 161 70 212 76 259 52 312 58 367 25"/>
+    <circle class="first-use-chart-point" cx="367" cy="25" r="4"/>
+   </svg>
+  </figure>
   <ol class="first-use-steps">
-   <li><span class="first-use-number">1</span><span><strong>Importer</strong><small>Ajoutez un ou plusieurs fichiers CSV.</small></span></li>
-   <li><span class="first-use-number">2</span><span><strong>Vérifier</strong><small>Contrôlez la couverture et les éventuelles anomalies.</small></span></li>
-   <li><span class="first-use-number">3</span><span><strong>Explorer</strong><small>Consultez le tableau de bord et les autres analyses.</small></span></li>
+   <li><span class="first-use-icon" aria-hidden="true">↓</span><span><strong>Importer</strong><small>Ajoutez un ou plusieurs fichiers CSV.</small></span></li>
+   <li><span class="first-use-icon" aria-hidden="true">✓</span><span><strong>Vérifier</strong><small>Contrôlez la couverture et les éventuelles anomalies.</small></span></li>
+   <li><span class="first-use-icon" aria-hidden="true">↗</span><span><strong>Explorer</strong><small>Consultez le tableau de bord et les autres analyses.</small></span></li>
   </ol>
-  <div class="first-use-actions">
-   <button class="first-use-primary" id="firstUseImport" type="button">Choisir les fichiers CSV</button>
-   <button class="first-use-secondary" id="firstUseApi" type="button">Configurer l’API (facultatif)</button>
-  </div>
  </section>
  <aside class="first-use-next" id="firstUseNextStep" aria-live="polite" hidden>
   <div><strong>Vos données sont chargées.</strong><span>Vérifiez leur couverture et les alertes avant d’interpréter les résultats.</span></div>
@@ -83,9 +91,9 @@
      <section>
       <h3>Dernières valeurs du graphique</h3>
       <div class="capital-series-legend" id="lineMetrics">
-       <label class="capital-series-row selected" data-series-row="interpolated" style="--series-color:#a88bff"><input type="checkbox" value="interpolated" data-capital-series checked aria-label="Afficher le capital interpolé"><span><span class="metric-label" data-series-label>Capital interpolé</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
-       <label class="capital-series-row" data-series-row="contrib" style="--series-color:#f5b955"><input type="checkbox" value="contrib" data-capital-series aria-label="Afficher les flux externes nets"><span><span class="metric-label" data-series-label>Flux externes nets</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
-       <label class="capital-series-row" data-series-row="pnl" style="--series-color:#35d39e"><input type="checkbox" value="pnl" data-capital-series aria-label="Afficher le résultat net réalisé"><span><span class="metric-label" data-series-label>Résultat net réalisé</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
+       <label class="capital-series-row selected" data-series-row="interpolated"><input type="checkbox" value="interpolated" data-capital-series checked aria-label="Afficher le capital interpolé"><span><span class="metric-label" data-series-label>Capital interpolé</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
+       <label class="capital-series-row" data-series-row="contrib"><input type="checkbox" value="contrib" data-capital-series aria-label="Afficher les flux externes nets"><span><span class="metric-label" data-series-label>Flux externes nets</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
+       <label class="capital-series-row" data-series-row="pnl"><input type="checkbox" value="pnl" data-capital-series aria-label="Afficher le résultat net réalisé"><span><span class="metric-label" data-series-label>Résultat net réalisé</span><small data-series-period>—</small></span><strong data-series-value>—</strong></label>
       </div>
      </section>
     </aside>

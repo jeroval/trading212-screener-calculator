@@ -80,7 +80,7 @@ function renderTradingChart(data) {
     svg.setAttribute('aria-label', resultMode ? 'Graphique des gains, pertes et du résultat réalisé cumulé' : 'Graphique des montants achetés et vendus');
     if (!buckets.length) {
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="#8e9dbb">Aucune opération d’achat ou de vente sur cette période</text>';
+        svg.innerHTML = '<text x="380" y="155" text-anchor="middle" fill="var(--muted)">Aucune opération d’achat ou de vente sur cette période</text>';
         legend.innerHTML = '';
         return
     }
@@ -99,7 +99,7 @@ function renderTradingChart(data) {
         markup += `<rect class="trading-bar positive-bar" x="${x}" y="${zero-positiveHeight}" width="${barWidth}" height="${Math.max(positiveValue ? 1 : 0,positiveHeight)}" rx="3"></rect>`;
         markup += `<rect class="trading-bar negative-bar" x="${x}" y="${zero}" width="${barWidth}" height="${Math.max(negativeValue ? 1 : 0,negativeHeight)}" rx="3"></rect>`;
         const labelEvery = Math.max(1, Math.ceil(buckets.length / 8));
-        if (index % labelEvery === 0 || index === buckets.length - 1) markup += `<text x="${center}" y="${H-13}" text-anchor="middle" fill="#7e8caa" font-size="10">${e(intervalLabel(bucket))}</text>`;
+        if (index % labelEvery === 0 || index === buckets.length - 1) markup += `<text x="${center}" y="${H-13}" text-anchor="middle" fill="var(--muted)" font-size="10">${e(intervalLabel(bucket))}</text>`;
         hover.push({ x: center, y: resultMode ? zero - positiveHeight : zero, color: resultMode ? '#35d39e' : '#6ea2ff', title: intervalLabel(bucket), rangeStart: bucket.rangeStart, rangeEnd: bucket.rangeEnd, rows: resultMode ? [
             { label: 'Gains réalisés', value: money.format(bucket.grossGains), color: '#35d39e' },
             { label: 'Pertes réalisées', value: money.format(-bucket.grossLosses), color: '#ff697e' },
@@ -544,7 +544,7 @@ function renderProfileDecisionChart(timeline) {
     if (!timeline.points.length || timeline.points.filter(point => Number.isFinite(point.drawdown)).length < 3) {
         disableChartHover(svg);
         svg.setAttribute('viewBox', '0 0 760 140');
-        svg.innerHTML = '<text x="380" y="70" text-anchor="middle" fill="#8e9dbb">Historique de valorisation insuffisant</text>';
+        svg.innerHTML = '<text x="380" y="70" text-anchor="middle" fill="var(--muted)">Historique de valorisation insuffisant</text>';
         status.textContent = 'Historique requis';
         status.className = 'quality-status warn';
         summary.textContent = 'Réaction aux baisses non mesurable';

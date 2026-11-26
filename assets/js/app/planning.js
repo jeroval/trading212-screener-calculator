@@ -157,8 +157,8 @@ function projectionChart(series) {
         })
     });
     let tick = Math.max(1, Math.ceil(years / 8));
-    for (let year = 0; year <= years; year += tick) out += `<text x="${X(year)}" y="${H-13}" text-anchor="middle" fill="#7e8caa" font-size="10">${year} ans</text>`;
-    if (years % tick) out += `<text x="${X(years)}" y="${H-13}" text-anchor="middle" fill="#7e8caa" font-size="10">${years} ans</text>`;
+    for (let year = 0; year <= years; year += tick) out += `<text x="${X(year)}" y="${H-13}" text-anchor="middle" fill="var(--muted)" font-size="10">${year} ans</text>`;
+    if (years % tick) out += `<text x="${X(years)}" y="${H-13}" text-anchor="middle" fill="var(--muted)" font-size="10">${years} ans</text>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = out;
     enableChartHover(svg, series.map(point => ({

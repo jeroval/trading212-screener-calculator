@@ -28,7 +28,7 @@ function axes(width, height, padding, minimum, maximum, formatValue) {
     for (let index = 0; index < 5; index++) {
         const y = padding.t + (height - padding.t - padding.b) * index / 4;
         const value = maximum - (maximum - minimum) * index / 4;
-        markup += `<line x1="${padding.l}" y1="${y}" x2="${width-padding.r}" y2="${y}" stroke="#273650"/><text x="${padding.l-7}" y="${y+4}" text-anchor="end" fill="#7e8caa" font-size="10">${formatValue(value)}</text>`
+        markup += `<line x1="${padding.l}" y1="${y}" x2="${width-padding.r}" y2="${y}" stroke="var(--line)"/><text x="${padding.l-7}" y="${y+4}" text-anchor="end" fill="var(--muted)" font-size="11">${formatValue(value)}</text>`
     }
     return markup
 }
